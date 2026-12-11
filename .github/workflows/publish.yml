@@ -66,6 +66,9 @@ jobs:
           name: build-cache-${{ hashFiles('lectures/Project.toml', 'lectures/Manifest.toml', 'requirements.txt') }}
           path: _build
           if_no_artifact_found: warn
+      - name: Clear cached HTML and stale Sphinx environment
+        shell: bash
+        run: rm -rf _build/html _build/.doctrees
       # Build Assets (Download Notebooks and PDF via LaTeX)
       # - name: Build PDF from LaTeX
       #   shell: bash -l {0}
@@ -88,9 +91,6 @@ jobs:
           mkdir -p _build/html/_notebooks
           rsync -r  _build/jupyter/ _build/html/_notebooks/
       # Build Website
-      - name: Clear stale error logs
-        shell: bash
-        run: rm -rf _build/html/reports
       - name: Build HTML
         shell: bash -l {0}
         run: |
@@ -115,10 +115,9 @@ jobs:
           echo "No notebook execution errors found."
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: quantecon/actions/publish-gh-pages@v0.6.0
+        uses: quantecon/actions/publish-gh-pages@v0
         with:
           build-dir: _build/html
-          cname: julia.quantecon.org
           create-release-assets: 'true'
           asset-name: 'lecture-julia-html'
           github-token: ${{ secrets.GITHUB_TOKEN }}
