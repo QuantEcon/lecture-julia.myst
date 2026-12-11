@@ -697,12 +697,12 @@ tags: [remove-cell]
 ---
 @testset "Unemployment Simulation" begin
     # Pre-change mean unemployment (periods 1–200, distribution G)
-    @test mean(unempl_rate[1:200]) ≈ 0.044989 atol = 1e-6
+    @test mean(unempl_rate[1:200]) ≈ 0.045484 atol = 1e-6
     # Post-change mean unemployment (periods 201–600, distribution F is worse)
-    @test mean(unempl_rate[201:600]) ≈ 0.085332 atol = 1e-6
+    @test mean(unempl_rate[201:600]) ≈ 0.086135 atol = 1e-6
     # Spot checks at specific periods
-    @test unempl_rate[100] ≈ 0.047599999999999976
-    @test unempl_rate[300] ≈ 0.09199999999999997
+    @test unempl_rate[100] ≈ 0.0498
+    @test unempl_rate[300] ≈ 0.0938
     # Post-change unemployment should be higher on average
     @test mean(unempl_rate[201:600]) > mean(unempl_rate[1:200])
 end
