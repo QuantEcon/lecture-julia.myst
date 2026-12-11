@@ -575,6 +575,7 @@ $$
 K_t = \hat\Sigma_t G^{\top} S_t^{-1}, \quad \mu_{t+1} = \hat\mu_t + K_t\nu_t, \quad \Sigma_{t+1} = \hat\Sigma_t - K_t G \hat\Sigma_t
 $$
 
+(filter_loglik)=
 ### Log-Likelihood
 
 Under the Gaussian assumption, the innovation $\nu_t = y_t - G\hat\mu_t$ is distributed as

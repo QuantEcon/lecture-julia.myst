@@ -35,15 +35,17 @@ How does its answer change if productivity is more persistent?
 We will answer both questions in a real business cycle (RBC) model.
 A first-order perturbation gives us a linear approximation to the household's policy near the deterministic steady state.
 We will work through Klein's generalized Schur method {cite}`klein2000`, then use [MatrixEquationsAD.jl](https://github.com/QuantEcon/MatrixEquationsAD.jl) to differentiate the consumption response.
+Finally, we will use the same policy to evaluate a likelihood for observations on consumption and output.
 
 ```{code-cell} julia
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["DifferentiationInterface", "Enzyme", "ForwardDiff", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Plots
+using Pkg; pkgs = ["DifferentiationInterface", "Enzyme", "ForwardDiff", "MatrixEquations", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Plots, Random
+using MatrixEquations: lyapd
 using MatrixEquationsAD: klein_map
-using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, jacobian
+using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant, jacobian, value_and_gradient
 import Enzyme, ForwardDiff
 ```
 
@@ -226,9 +228,6 @@ $$
 With $n_x$ stable roots, no roots on the unit circle, and $Z_x$ invertible, this linear system has a unique solution for $dg_x$ and $dh_x$.
 Following the implicit differentiation approach of {cite}`dssm`, the [`klein_map` rule](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/) solves this system directly.
 
-The same idea applies to stationary state covariances. With independent unit-variance innovations, the covariance $P$ solves $P = h_x P h_x' + \eta\eta'$.
-The package supplies a differentiable solver for this equation as [`lyapd(h_x, eta * eta')`](https://quantecon.github.io/MatrixEquationsAD.jl/stable/lyapd/).
-
 For the IRF we differentiate the whole calculation, from the coefficients in `rbc_matrices` through `klein_map` to the simulated path.
 Each row of the Jacobian is a horizon and each column is a parameter.
 As in the [parameters-to-policy example](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/#Quick-start:-parameters-to-policy), we can choose the AD backend through DifferentiationInterface.
@@ -256,4 +255,93 @@ At impact the slope is about $1.22$ percentage points per unit of $\rho$. Increa
 The household consumes more immediately because the same productivity gain now lasts longer.
 
 For other sensitivities of simulated paths, see {ref}`simm_lss_diff`.
-Composing the policy with a {doc}`differentiable filter <differentiable_filters>` gives the log-likelihood gradient for maximum likelihood estimation. Adding the log-prior gradient gives the log-posterior gradient used by Hamiltonian Monte Carlo.
+
+## A Likelihood for Consumption and Output
+
+Suppose we observe consumption and output in log deviations from steady state, each with independent measurement error of standard deviation $\tau>0$.
+The consumption policy gives the first row of the observation matrix $G$. Log production, $\alpha \hat k_t + a_t$, gives the second.
+Our observation equation is
+
+$$
+d_t = G\hat x_t + \tau v_t, \qquad
+G = \begin{bmatrix}g_{x,1} & g_{x,2}\\ \alpha & 1\end{bmatrix}, \qquad
+v_t \overset{\mathrm{iid}}{\sim} N(0,I_2),
+$$
+
+with $v_t$ independent of the productivity shocks. We add both noise scales to the parameter vector, so $\theta = (\alpha,\beta,\delta,\rho,\sigma,\tau)$.
+Start the state in its stationary distribution $N(0,P_0)$. Its covariance solves $P_0 = h_x P_0 h_x' + \eta\eta'$, which `MatrixEquations.lyapd` computes with a [derivative rule from MatrixEquationsAD](https://quantecon.github.io/MatrixEquationsAD.jl/stable/lyapd/).
+
+```{code-cell} julia
+function rbc_state_space(theta)
+    A, B = rbc_matrices(theta[1:4])
+    (; g_x, h_x) = klein_map(A, B)
+    alpha, sigma, tau = theta[1], theta[5], theta[6]
+    G = vcat(g_x, [alpha 1.0])
+    eta = [0.0, sigma]
+    Q = eta * eta'
+    P0 = lyapd(h_x, Q)
+    return (; h_x, G, eta, Q, tau, P0)
+end
+```
+
+Draw one history of the two states, then measure consumption and output along that history.
+
+```{code-cell} julia
+theta = [p; 0.01; 0.002]
+(; h_x, G, eta, tau, P0) = rbc_state_space(theta)
+rng = Xoshiro(123)
+T = 80
+x = zeros(2, T)
+x[:, 1] = cholesky(Symmetric(P0)).L * randn(rng, 2)
+for t in 2:T
+    x[:, t] = h_x * x[:, t - 1] + eta * randn(rng)
+end
+observations = G * x + tau * randn(rng, 2, T)
+plot(1:T, 100 * observations', label = ["Consumption" "Output"],
+     xlabel = "Period", ylabel = "Observed deviation (%)")
+```
+
+The {doc}`Kalman filter <../introduction_dynamics/kalman>` gives the state mean $\mu_t$ and covariance $P_t$ conditional on observations through $t-1$, starting from $\mu_1=0$ and $P_1=P_0$.
+The next observation has forecast error $\nu_t=d_t-G\mu_t$ and covariance $S_t=G P_t G' + \tau^2 I_2$. Independent measurement errors keep $S_t$ nonsingular even though the two series share one productivity shock.
+Following the {ref}`log-likelihood calculation in Differentiable Filters <filter_loglik>`, we accumulate the Gaussian log densities of these errors,
+
+$$
+\ell(\theta) = -\frac{1}{2}\sum_{t=1}^T
+\left[2\log(2\pi) + \log\det S_t + \nu_t' S_t^{-1}\nu_t\right].
+$$
+
+One Cholesky factorization per period gives the log determinant and the solves for the forecast error and the Kalman gain. Here $K_t=P_t G' S_t^{-1}$ updates the current state estimate, and multiplication by $h_x$ forecasts the next period.
+
+```{code-cell} julia
+function kalman_loglik(theta, observations)
+    (; h_x, G, Q, tau, P0) = rbc_state_space(theta)
+    mu = zeros(eltype(theta), 2)
+    P = P0
+    R = Diagonal([tau^2, tau^2])
+    loglik = zero(eltype(theta))
+    for obs in eachcol(observations)
+        nu = obs - G * mu
+        PGt = P * G'
+        F = cholesky(Symmetric(G * PGt + R))
+        loglik -= (length(obs) * log(2 * pi) + logdet(F) + dot(nu, F \ nu)) / 2
+        K = (F \ PGt')'
+        mu = h_x * (mu + K * nu)
+        P = h_x * (P - K * PGt') * h_x' + Q
+    end
+    return loglik
+end
+```
+
+The gradient of $\ell$ is the **score**. Since the log likelihood is a scalar, reverse mode gives all six partial derivatives in one backward pass. At the parameters that generated this sample, `Constant(observations)` holds the observed log deviations fixed as the policy, stationary covariance, and forecasts change with $\theta$.
+
+```{code-cell} julia
+backend = AutoEnzyme(mode = Enzyme.Reverse)
+loglik, score = value_and_gradient(kalman_loglik, backend, theta, Constant(observations))
+println("Log likelihood = ", round(loglik; digits = 2))
+for (name, value) in zip((:alpha, :beta, :delta, :rho, :sigma, :tau), score)
+    println(name, " = ", round(value; digits = 2))
+end
+```
+
+At the generating parameters the score averages to zero across samples. For this sample, the positive score for $\rho$ means a small increase in persistence would raise the likelihood with the other five parameters held fixed.
+A maximum likelihood optimizer can use this score directly. Adding the log-prior gradient gives the log-posterior gradient used by Hamiltonian Monte Carlo {cite}`dssm`.
