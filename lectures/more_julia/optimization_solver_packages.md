@@ -115,7 +115,7 @@ However, since most of the algorithms require derivatives, you will often want t
 ```{code-cell} julia
 f(x) = (1.0 - x[1])^2 + 100.0 * (x[2] - x[1]^2)^2
 x_iv = [0.0, 0.0]
-results = optimize(f, x_iv, LBFGS(), autodiff = :forward) # i.e. use ForwardDiff.jl
+results = optimize(f, x_iv, LBFGS(), autodiff = Optimization.AutoForwardDiff()) # i.e. use ForwardDiff.jl
 println("minimum = $(results.minimum) with argmin = $(results.minimizer) in " *
         "$(results.iterations) iterations")
 ```
@@ -468,7 +468,7 @@ In the above case, the algorithm used finite differences to calculate the Jacobi
 Alternatively, if `f(x)` is written generically, you can use auto-differentiation with a single setting.
 
 ```{code-cell} julia
-results = nlsolve(f, [0.1; 1.2], autodiff = :forward)
+results = nlsolve(f, [0.1; 1.2], autodiff = Optimization.AutoForwardDiff())
 
 println("converged=$(NLsolve.converged(results)) at root=$(results.zero) in " *
         "$(results.iterations) iterations and $(results.f_calls) function calls")
@@ -482,7 +482,7 @@ function f!(F, x) # modifies the first argument
     F[2] = sin(x[2] * exp(x[1]) - 1)
 end
 
-results = nlsolve(f!, [0.1; 1.2], autodiff = :forward)
+results = nlsolve(f!, [0.1; 1.2], autodiff = Optimization.AutoForwardDiff())
 
 println("converged=$(NLsolve.converged(results)) at root=$(results.zero) in " *
         "$(results.iterations) iterations and $(results.f_calls) function calls")

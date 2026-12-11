@@ -302,7 +302,7 @@ tags: [remove-cell]
     @test sol_1[1, end] ≈ 0.34813470404712177
     @test sol_1[4, end] ≈ 0.006459495184292572
     @test sol_1[5, end] ≈ 1.5159227863101612
-    @test sum(sol_1[end][1:4]) ≈ 1.0 atol = 1e-6
+    @test sum(sol_1[1:4, end]) ≈ 1.0 atol = 1e-6
 end
 ```
 
@@ -524,11 +524,11 @@ plot!(sol_late; idxs = [5, 1, 2, 4],
 tags: [remove-cell]
 ---
 @testset "Lockdown Trajectories (seed=42)" begin
-    @test sol_early[1, end] ≈ 0.21759884096926546
-    @test sol_early[4, end] ≈ 0.0076782625797112885
-    @test sol_late[1, end] ≈ 0.2176937939731066
-    @test sol_late[4, end] ≈ 0.007802737034823627
-    @test sum(sol_early[end][1:4]) ≈ 1.0 atol = 1e-6
+    @test sol_early[1, end] ≈ 0.21591928915281797
+    @test sol_early[4, end] ≈ 0.007689781826436446
+    @test sol_late[1, end] ≈ 0.21721736470441938
+    @test sol_late[4, end] ≈ 0.007811101988468552
+    @test sum(sol_early[1:4, end]) ≈ 1.0 atol = 1e-6
 end
 ```
 
@@ -587,11 +587,11 @@ This shows that there are significant differences after a year, but by 550 days 
 
 In the above code given the return from `solve` on an `EnsembleProblem` , e.g. `ensemble_sol = solve(...)`
 
-* You can access the i'th simulation as `ensemble_sol[i]`, which then has all of the standard [solution handling](https://diffeq.sciml.ai/stable/basics/solution/) features
-* You can evaluate at a real time period, `t`, with `ensemble_sol[i](t)`.  Or access the 4th element with `ensemble_sol[i](t)[4]`
+* You can access the i'th simulation as `ensemble_sol.u[i]`, which then has all of the standard [solution handling](https://diffeq.sciml.ai/stable/basics/solution/) features
+* You can evaluate at a real time period, `t`, with `ensemble_sol.u[i](t)`.  Or access the 4th element with `ensemble_sol.u[i](t)[4]`
 * If the `t` was not exactly one of the `saveat` values (if specified) or the adaptive timesteps (if it was not), then it will use interpolation
-* Alternatively, to access the results of the ODE as a grid exactly at the timesteps, where `j` is timestep index, use `ensemble_sol[i][j]` or the 4th element with `ensemble_sol[i][4, j]`
-* Warning: unless you have chosen a `saveat` grid, the timesteps will not be aligned between simulations.   That is, `ensemble_sol[i_1].t` wouldn't match `ensemble_sol[i_2].t`.  In that case, use interpolation with `ensemble_sol[i_1](t)` etc.
+* Alternatively, to access the results of the ODE as a grid exactly at the timesteps, where `j` is timestep index, use `ensemble_sol.u[i][:, j]` or the 4th element with `ensemble_sol.u[i][4, j]`
+* Warning: unless you have chosen a `saveat` grid, the timesteps will not be aligned between simulations.   That is, `ensemble_sol.u[i_1].t` wouldn't match `ensemble_sol.u[i_2].t`.  In that case, use interpolation with `ensemble_sol.u[i_1](t)` etc.
 
 ## Reinfection
 

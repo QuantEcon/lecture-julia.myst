@@ -33,9 +33,9 @@ jobs:
             ghostscript               \
             cm-super 
       - name: Set up Julia
-        uses: julia-actions/setup-julia@v2
+        uses: julia-actions/setup-julia@v3
         with:
-          version: 1.12.3
+          version: '1.13.5'
       - name: Install IJulia and Setup Project
         shell: bash
         run: |
@@ -43,12 +43,13 @@ jobs:
           julia --project=lectures --threads auto -e 'using Pkg; Pkg.instantiate();'
       # Download Jupyter Book Cache
       - name: Download "build" folder (cache)
-        uses: dawidd6/action-download-artifact@v14
+        uses: dawidd6/action-download-artifact@v28
         with:
           workflow: cache.yml
           branch: main
-          name: build-cache
+          name: build-cache-${{ hashFiles('lectures/Project.toml', 'lectures/Manifest.toml', 'requirements.txt') }}
           path: _build
+          if_no_artifact_found: warn
       # Build Assets (Download Notebooks and PDF via LaTeX)
       # - name: Build PDF from LaTeX
       #   shell: bash -l {0}
@@ -61,7 +62,7 @@ jobs:
         run: |
           jb build lectures --path-output ./ --builder=custom --custom-builder=jupyter
           zip -r download-notebooks.zip _build/jupyter
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: download-notebooks
           path: download-notebooks.zip
@@ -129,7 +130,7 @@ jobs:
           publish_dir: _build/html/
           cname: julia.quantecon.org
       - name: Upload "_build" folder (cache)
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-publish
           path: _build
