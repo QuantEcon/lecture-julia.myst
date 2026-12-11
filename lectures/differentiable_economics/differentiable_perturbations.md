@@ -1,0 +1,259 @@
+---
+jupytext:
+  text_representation:
+    extension: .md
+    format_name: myst
+kernelspec:
+  display_name: Julia
+  language: julia
+  name: julia
+---
+
+(diff_perturbations)=
+```{raw} html
+<div id="qe-notebook-header" style="text-align:right;">
+        <a href="https://quantecon.org/" title="quantecon.org">
+                <img style="width:250px;display:inline;" src="https://assets.quantecon.org/img/qe-menubar-logo.svg" alt="QuantEcon">
+        </a>
+</div>
+```
+
+# Differentiable Perturbations
+
+```{index} single: Differentiable Perturbations
+```
+
+```{contents} Contents
+:depth: 2
+```
+
+## Overview
+
+When productivity rises temporarily, how much does a household raise consumption today?
+How does its answer change if productivity is more persistent?
+
+We will answer both questions in a real business cycle (RBC) model.
+A first-order perturbation gives us a linear approximation to the household's policy near the deterministic steady state.
+We will work through Klein's generalized Schur method {cite}`klein2000`, then use [MatrixEquationsAD.jl](https://github.com/QuantEcon/MatrixEquationsAD.jl) to differentiate the consumption response.
+
+```{code-cell} julia
+---
+tags: [hide-output]
+---
+using Pkg; pkgs = ["DifferentiationInterface", "Enzyme", "ForwardDiff", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Plots
+using MatrixEquationsAD: klein_map
+using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, jacobian
+import Enzyme, ForwardDiff
+```
+
+## First-Order Perturbation
+
+Let $x_t$ collect the $n_x$ states known when the household makes its decision, and $y_t$ the $n_y$ controls it chooses.
+Stack them as $z_t = (x_t', y_t')'$.
+Many models can be written as a system of equilibrium conditions with parameters $p$,
+
+$$
+\mathbb E_t f(z_{t+1}, z_t; p) = 0.
+$$
+
+Choose coordinates for $z_t$, taking logs of any positive variables we want to measure in proportional deviations.
+At a deterministic steady state $\bar z$, we have $f(\bar z, \bar z; p) = 0$.
+Write $\hat z_t = z_t - \bar z$ in these coordinates.
+Let $A$ and $B$ be the Jacobians of $f$ with respect to its first and second arguments at the steady state.
+The first-order equilibrium conditions are
+
+$$
+A \mathbb E_t \hat z_{t+1} + B \hat z_t = 0.
+$$
+
+Suppose the solution has a policy $y_t = g(x_t)$ and a state transition $x_{t+1} = h(x_t) + \eta \varepsilon_{t+1}$.
+Their Jacobians at the steady state, $g_x$ and $h_x$, give the first-order solution
+
+$$
+\hat y_t = g_x \hat x_t, \qquad
+\hat x_{t+1} = h_x \hat x_t + \eta \varepsilon_{t+1},
+$$
+
+where $\varepsilon_{t+1}$ has conditional mean zero and $\eta$ gives the shock loadings.
+Once we have $g_x$ and $h_x$, this is the {doc}`linear state space model <../introduction_dynamics/linear_models>`.
+For a general treatment of perturbation see {cite}`schmittgrohe2004`.
+
+## A Real Business Cycle Model
+
+A household with log utility discounts future utility by $\beta$.
+Capital $k_t$ and log productivity $a_t$ are known at date $t$.
+Output is $e^{a_t} k_t^\alpha$ and a fraction $\delta$ of capital depreciates each period.
+The resource constraint, productivity process, and consumption Euler equation are
+
+$$
+\begin{aligned}
+c_t + k_{t+1} &= e^{a_t} k_t^\alpha + (1-\delta) k_t, \\
+a_{t+1} &= \rho a_t + \sigma \varepsilon_{t+1}, \qquad
+    \varepsilon_{t+1} \overset{\mathrm{iid}}{\sim} N(0,1), \\
+\frac{1}{c_t} &= \beta \mathbb E_t \left[
+    \frac{1-\delta + \alpha e^{a_{t+1}} k_{t+1}^{\alpha-1}}{c_{t+1}}\right].
+\end{aligned}
+$$
+
+At the steady state $\bar a=0$, the Euler equation gives the marginal product of capital
+$m = \alpha \bar k^{\alpha-1} = 1/\beta - 1 + \delta$.
+Output per unit of capital is $s = m/\alpha$, so consumption per unit of capital is $s-\delta$.
+
+Define $\hat k_t = \log(k_t/\bar k)$ and $\hat c_t = \log(c_t/\bar c)$.
+Using $1-\delta+\alpha s=1/\beta$, the three equations become, to first order,
+
+$$
+\begin{aligned}
+\hat k_{t+1} &= \beta^{-1}\hat k_t + s a_t - (s-\delta)\hat c_t,\\
+\mathbb E_t a_{t+1} &= \rho a_t,\\
+\mathbb E_t \hat c_{t+1} - \hat c_t
+    &= \beta m \left[(\alpha-1)\hat k_{t+1} + \mathbb E_t a_{t+1}\right].
+\end{aligned}
+$$
+
+Capital for next period is chosen at $t$, which is why $\hat k_{t+1}$ is already known in the Euler equation.
+With columns ordered as $(\hat k_t, a_t, \hat c_t)$, we can read off $A$ and $B$ one row at a time.
+We use the parameter order $p = (\alpha,\beta,\delta,\rho)$. The shock scale $\sigma$ enters only through $\eta = (0,\sigma)'$ at first order.
+
+```{code-cell} julia
+function rbc_matrices(p)
+    alpha, beta, delta, rho = p
+    m = 1 / beta - 1 + delta
+    s = m / alpha
+    A = [1.0                 0.0      0.0
+         0.0                 1.0      0.0
+         beta*m*(1-alpha)   -beta*m   1.0]
+    B = [-1/beta  -s    s-delta
+          0.0     -rho  0.0
+          0.0      0.0 -1.0]
+    return A, B
+end
+
+p = [0.36, 0.99, 0.025, 0.90]
+A, B = rbc_matrices(p);
+```
+
+## Computing the Policy
+
+Klein's method selects the paths that converge back to the steady state when future shocks are zero.
+First take the generalized Schur (QZ) decomposition $A=QSZ'$ and $B=QTZ'$.
+With our sign convention, a mode with time multiplier $\lambda$ satisfies $(\lambda A+B)v=0$.
+Julia stores the generalized eigenvalue pairs $(s_i,t_i)$ of $(A,B)$ in `F.alpha` and `F.beta`. The time multiplier is $-t_i/s_i$, so we select $|t_i|<|s_i|$.
+A unique stable policy requires one stable mode per state (the Blanchard-Kahn count), two in this model.
+
+```{code-cell} julia
+F = schur(A, B)
+stable = abs.(F.beta) .< abs.(F.alpha)
+count(stable)
+```
+
+Reorder the stable modes to the front and denote the leading $n_x \times n_x$ blocks of $S$ and $T$ by $S_{11}$ and $T_{11}$.
+A convergent path has zero coordinates in the unstable block of $Z'\hat z_t$. Let $w_t$ collect its stable coordinates.
+Partition the stable columns of $Z$ into state rows $Z_x$ and control rows $Z_y$.
+Then $\hat x_t = Z_x w_t$, $\hat y_t = Z_y w_t$, and $S_{11}\mathbb E_t w_{t+1} = -T_{11}w_t$.
+If $Z_x$ is invertible, the solution in the model's own coordinates is
+
+$$
+g_x = Z_y Z_x^{-1}, \qquad
+h_x = -Z_x S_{11}^{-1} T_{11} Z_x^{-1}.
+$$
+
+```{code-cell} julia
+F = ordschur(F, stable)
+states = 1:2
+Z_x = F.Z[states, states]
+Z_y = F.Z[3:3, states]
+g_x = Z_y / Z_x
+h_x = -Z_x * (F.S[states, states] \ F.T[states, states]) / Z_x
+(; g_x, h_x)
+```
+
+The second entry of $g_x$ gives the immediate consumption response to log productivity at fixed capital.
+The second row of $h_x$ recovers the productivity law $(0,\rho)$.
+With states ordered first, `klein_map` infers their number from the stable root count and returns both matrices.
+
+```{code-cell} julia
+policy = klein_map(A, B)
+isapprox(policy.g_x, g_x), isapprox(policy.h_x, h_x)
+```
+
+## A Productivity Impulse
+
+Start at the steady state and let productivity rise by one standard deviation at date zero.
+Capital is fixed on impact, so $\hat x_0 = \eta = (0,\sigma)'$.
+With all later shocks set to zero, the consumption impulse response at horizon $j$ is $g_x h_x^j \hat x_0$.
+We compute the path by advancing the state one period at a time.
+
+```{code-cell} julia
+function consumption_irf(p; sigma = 0.01, H = 40)
+    A, B = rbc_matrices(p)
+    (; g_x, h_x) = klein_map(A, B)
+    x = [0.0, sigma]
+    response = similar(p, H + 1)
+    for j in eachindex(response)
+        response[j] = only(g_x * x)
+        x = h_x * x
+    end
+    return response
+end
+
+irf = consumption_irf(p)
+horizons = 0:(length(irf) - 1)
+plot(horizons, 100 * irf, xlabel = "Periods after shock",
+     ylabel = "Consumption change (%)", legend = false, lw = 2)
+```
+
+With $\sigma=0.01$, a one-standard-deviation shock raises productivity by about one percent and consumption by about $0.21$ percent on impact.
+Consumption then rises for several periods as the household accumulates capital.
+
+## Differentiating the Impulse Response
+
+What happens to this curve if we raise persistence $\rho$ while holding the size of the shock fixed?
+Both the consumption policy $g_x$ and the state transition $h_x$ depend on $\rho$.
+The natural place for an AD rule is the whole mapping $(A,B) \mapsto (g_x,h_x)$. Many choices of Schur vectors describe the same stable subspace and hence the same policy.
+
+To see why, stack the policies as $\Psi = [I; g_x]$.
+Substituting $\hat z_t = \Psi \hat x_t$ into the linear equilibrium conditions gives
+$A\Psi h_x + B\Psi = 0$.
+For small changes $dA$ and $dB$, its derivative is a linear equation for the policy changes $dg_x$ and $dh_x$,
+
+$$
+A\Psi\,dh_x + A\,d\Psi\,h_x + B\,d\Psi
+= -dA\,\Psi\,h_x - dB\,\Psi, \qquad d\Psi = [0; dg_x].
+$$
+
+With $n_x$ stable roots, no roots on the unit circle, and $Z_x$ invertible, this linear system has a unique solution for $dg_x$ and $dh_x$.
+Following the implicit differentiation approach of {cite}`dssm`, the [`klein_map` rule](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/) solves this system directly.
+
+The same idea applies to stationary state covariances. With independent unit-variance innovations, the covariance $P$ solves $P = h_x P h_x' + \eta\eta'$.
+The package supplies a differentiable solver for this equation as [`lyapd(h_x, eta * eta')`](https://quantecon.github.io/MatrixEquationsAD.jl/stable/lyapd/).
+
+For the IRF we differentiate the whole calculation, from the coefficients in `rbc_matrices` through `klein_map` to the simulated path.
+Each row of the Jacobian is a horizon and each column is a parameter.
+As in the [parameters-to-policy example](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/#Quick-start:-parameters-to-policy), we can choose the AD backend through DifferentiationInterface.
+
+```{code-cell} julia
+---
+tags: [hide-output]
+---
+J = jacobian(consumption_irf, AutoForwardDiff(), p)
+J_enzyme = jacobian(consumption_irf, AutoEnzyme(mode = Enzyme.Forward), p);
+```
+
+```{code-cell} julia
+isapprox(J, J_enzyme)
+```
+
+The fourth column gives the slope of the consumption response with respect to persistence at each horizon.
+
+```{code-cell} julia
+plot(horizons, 100 * J[:, 4], xlabel = "Periods after shock",
+     ylabel = "IRF slope (pp per unit of rho)", legend = false, lw = 2)
+```
+
+At impact the slope is about $1.22$ percentage points per unit of $\rho$. Increasing $\rho$ from $0.90$ to $0.91$ therefore raises the consumption response by $0.01 \times 1.22 \approx 0.012$ percentage points to first order.
+The household consumes more immediately because the same productivity gain now lasts longer.
+
+For other sensitivities of simulated paths, see {ref}`simm_lss_diff`.
+Composing the policy with a {doc}`differentiable filter <differentiable_filters>` gives the log-likelihood gradient for maximum likelihood estimation. Adding the log-prior gradient gives the log-posterior gradient used by Hamiltonian Monte Carlo.
