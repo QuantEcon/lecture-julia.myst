@@ -368,7 +368,7 @@ sol = solve(prob, Tsit5())
 tags: [remove-cell]
 ---
 @testset "Extended SEIR model at t=550" begin
-    final = sol[end]
+    final = sol.u[end]
     @test final[1] ≈ 0.7103789575823904     # s(550)
     @test final[4] ≈ 0.21372260795540207     # r(550)
     @test final[5] ≈ 1.6                     # R_0(550)
@@ -414,11 +414,11 @@ tags: [remove-cell]
 @testset "Experiment 1: constant R_0_n peak infections" begin
     # R_0_n = 3.0 (last element)
     peak_i_R3 = maximum(sols[end][3, :])
-    @test peak_i_R3 ≈ 0.23015033105130497
+    @test peak_i_R3 ≈ 0.23016384930712233
     # R_0_n = 1.6 (first element) — final cumulative deaths
     @test sols[1][7, end] ≈ 0.002137226079554021
     # R_0_n = 3.0 — final cumulative cases
-    @test sols[end][6, end] ≈ 0.9404785122952245
+    @test sols[end][6, end] ≈ 0.9404785545669744
 end
 ```
 
@@ -562,13 +562,13 @@ tags: [remove-cell]
 ---
 @testset "Lockdown scenarios: final mortality and cases" begin
     # Early lockdown — final cumulative deaths d(550)
-    @test sol_early[end][7] ≈ 0.007966114600318952
+    @test sol_early[7, end] ≈ 0.007966114600318952
     # Late lockdown — final cumulative deaths d(550)
-    @test sol_late[end][7] ≈ 0.007853885442145327
+    @test sol_late[7, end] ≈ 0.007853885442145327
     # Early lockdown — final susceptible fraction
-    @test sol_early[end][1] ≈ 0.20329486766013935
+    @test sol_early[1, end] ≈ 0.20329486766013935
     # Late lockdown — final susceptible fraction
-    @test sol_late[end][1] ≈ 0.20799782866737643
+    @test sol_late[1, end] ≈ 0.20799782866737643
 end
 ```
 

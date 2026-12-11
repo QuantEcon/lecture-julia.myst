@@ -33,9 +33,9 @@ jobs:
             ghostscript               \
             cm-super 
       - name: Set up Julia
-        uses: julia-actions/setup-julia@v2
+        uses: julia-actions/setup-julia@v3
         with:
-          version: 1.12.3
+          version: '1.13.5'
       - name: Install IJulia and Setup Project
         shell: bash
         run: |
@@ -45,12 +45,13 @@ jobs:
           julia --project=lectures --threads auto --startup-file=no -e 'using IJulia, Plots; using Pkg; Pkg.precompile()'
       # Download Jupyter Book Cache
       - name: Download "build" folder (cache)
-        uses: dawidd6/action-download-artifact@v14
+        uses: dawidd6/action-download-artifact@v28
         with:
           workflow: cache.yml
           branch: main
-          name: build-cache
+          name: build-cache-${{ hashFiles('lectures/Project.toml', 'lectures/Manifest.toml', 'requirements.txt') }}
           path: _build
+          if_no_artifact_found: warn
       # Invalidate cached doctrees for files changed in this PR so Sphinx
       # regenerates their HTML even when only markdown (not code) changed.
       - name: Invalidate cache for changed lectures
@@ -106,7 +107,7 @@ jobs:
           fi
           echo "No notebook execution errors found."
       - name: Save Build as Artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: _build
           path: _build

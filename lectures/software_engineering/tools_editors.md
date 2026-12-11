@@ -129,7 +129,7 @@ Because the REPL and the files are synchronized, you can modify functions and si
 Next we will go through simple use of the plotting and package management.
 
 ```{note}
-VS Code typically activates the current project correctly.  However, when choosing to enter the package mode, if the prompt changes to `(@v1.12) pkg>` rather than `(hello_world) pkg >` then you will need to manually activate the project.  In that case, ensure that you are in the correct location and choose `] activate .`.
+VS Code typically activates the current project correctly.  However, when choosing to enter the package mode, if the prompt changes to `(@v1.13) pkg>` rather than `(hello_world) pkg >` then you will need to manually activate the project.  In that case, ensure that you are in the correct location and choose `] activate .`.
 
 You can always see the current package location and details with `] st`.  See [Julia Environments](jl_packages) for more details.
 ```
@@ -238,8 +238,8 @@ The most important choice is the `--project` toggle which determines whether you
 
 To emphasize this point, this is an example of the `]st ` showing the global environment has only the bare minimum of packages installed.  With this workflow, all other packages are installed only when a given project is activated.
 ```{code-block} none
-(@v1.12) pkg> st
-Status `~/.julia/environments/v1.12/Project.toml`
+(@v1.13) pkg> st
+Status `~/.julia/environments/v1.13/Project.toml`
   [7073ff75] IJulia v1.30.6
   [14b8a8f1] PkgTemplates v0.7.56
   [295af30f] Revise v3.10.0
@@ -339,7 +339,7 @@ A minimal example you can adapt (drop this same content into `.github/copilot-in
 
 ```markdown
 ## Project context
-- Julia lectures and demos targeting Julia 1.12.
+- Julia lectures and demos targeting Julia 1.13.
 
 ## Style
 - Follow the SciML style guide where applicable: [https://docs.sciml.ai/SciMLStyle/stable/](https://docs.sciml.ai/SciMLStyle/stable/).

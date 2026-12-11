@@ -38,9 +38,11 @@ It is straightforward to install the Jupyter Book and Julia software necessary f
     - Choose the interpreter with `lecture-julia.myst` which should now be automatically activated in the terminal.
     - If the interpreter does not show up in the drop-down, close and reopen VS Code, then try again. Alternatively, you can run this step at the end of the setup process.
         - Whenever reopening VS Code, re-run `conda activate lecture-julia.myst` to ensure the environment remains active.
-9.  Install the version-free Julia Jupyter kernel.  This registers a kernel named `julia` (without a version suffix) that the notebooks expect, and includes `--project=@.` so it automatically activates the nearest `Project.toml`.
+9.  Select Julia 1.13 for this checkout and install the version-free Julia Jupyter kernel.  This registers a kernel named `julia` (without a version suffix) that the notebooks expect, and includes `--project=@.` so it automatically activates the nearest `Project.toml`.
 
      ```bash
+     juliaup add 1.13
+     juliaup override set 1.13
      julia -e 'using Pkg; Pkg.add("IJulia"); using IJulia; installkernel("Julia", "--project=@.", specname="julia")'
      ```
 
