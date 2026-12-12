@@ -317,11 +317,15 @@ The choice of wrapper depends on the derivative we want.
 * Use `Const(x)` for data held fixed throughout the calculation.
 * For a scalar input, use `Duplicated(x, dx)` with a seed `dx` in forward mode and `Active(x)` to return its derivative in reverse mode.
 * For an array of inputs, use `Duplicated(x, dx)`. In forward mode we supply the direction in `dx`. In reverse mode Enzyme adds the gradient to `dx`, so start with a zero shadow for each independent gradient.
-* Use `Duplicated` for any output or workspace that stores intermediate values carrying derivatives. This includes `cache` in `step!`.
+* Give each output or workspace that carries derivatives a shadow. In `step!` we pass `Duplicated(x_next, dx_next)` and `Duplicated(cache, dcache)`.
 
 We can also specify the activity of the return value immediately after the function name.
 For example, in `autodiff(Reverse, f, Active, ...)`, `Active` marks the scalar output whose gradient we want.
 Enzyme can often infer this annotation.
+
+The function `step!` returns `nothing`. In forward mode with `A` fixed, Enzyme writes `A * dx` into both `dcache.tmp` and `dx_next`.
+To check these derivatives with [`EnzymeTestUtils.test_forward`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeTestUtils.test_forward-Tuple%7BAny,%20Any,%20Vararg%7BAny%7D%7D), we wrap the function and return every argument it mutates, here `x_next` and `cache`.
+We use this pattern in {ref}`simm_lss_checks`.
 
 ### Argument Wrappers (Quick Reference)
 

@@ -752,7 +752,7 @@ end
 ### Reverse Mode: Gradient of Log-Likelihood
 
 We now compute $\nabla_{\mu_0}\ell$ and the derivatives of $\ell$ with respect to $A,C,G,H$ in one reverse pass, holding the data and $\Sigma_0$ fixed.
-As with `terminal_observable`, we allocate the workspace inside a function that returns a scalar.
+As with `terminal_observable`, we allocate the paths and workspace inside the function. Enzyme handles their shadows internally.
 
 ```{code-cell} julia
 function kalman_loglik(y, mu_0, Sigma_0, model)
@@ -794,8 +794,9 @@ end
 
 ### AD Correctness: EnzymeTestUtils
 
-We compare both modes with finite differences on a small model.
-In forward mode we check the directional derivative of the log likelihood returned by `kalman_loglik`.
+We compare both modes with finite differences on a small model. We run `kalman!` once to initialize the arrays.
+As in {ref}`simm_lss_checks`, we return every argument that `kalman!` mutates.
+This lets `test_forward` check the derivatives of the log likelihood, both filtered paths and the workspace.
 
 ```{code-cell} julia
 N_test, M_test, T_test = 2, 2, 2
@@ -810,23 +811,31 @@ mu_0_test = zeros(N_test)
 Sigma_0_test = Matrix{Float64}(I, N_test, N_test)
 y_test = [[0.5, 0.3], [0.2, 0.1]]
 
-test_forward(kalman_loglik, Duplicated,
-             (y_test, Duplicated),
-             (mu_0_test, Duplicated),
-             (Sigma_0_test, Const),
-             (model_test, Duplicated);
-             testset_name = "Log likelihood in forward mode");
-```
-
-In reverse mode we check `kalman!` directly, including the arrays it writes.
-We run the filter once to initialize the buffers before the finite-difference calculation.
-
-```{code-cell} julia
 mu_et = [alloc_like(mu_0_test) for _ in 1:(T_test + 1)]
 Sigma_et = [alloc_like(Sigma_0_test) for _ in 1:(T_test + 1)]
 cache_et = alloc_kalman_cache(mu_0_test, Sigma_0_test, model_test)
 kalman!(mu_et, Sigma_et, y_test, mu_0_test, Sigma_0_test, model_test, cache_et)
 
+function test_forward_kalman!(mu, Sigma, y, mu_0, Sigma_0, model, cache)
+    loglik = kalman!(mu, Sigma, y, mu_0, Sigma_0, model, cache)
+    return loglik, mu, Sigma, cache
+end
+
+test_forward(test_forward_kalman!, Duplicated,
+             (mu_et, Duplicated),
+             (Sigma_et, Duplicated),
+             (y_test, Duplicated),
+             (mu_0_test, Duplicated),
+             (Sigma_0_test, Const),
+             (model_test, Duplicated),
+             (cache_et, Duplicated);
+             testset_name = "Kalman filter in forward mode");
+```
+
+In reverse mode, `test_reverse` seeds the mutated arrays directly.
+We call `kalman!` with return activity `Active` to include the log likelihood.
+
+```{code-cell} julia
 test_reverse(kalman!, Active,
              (mu_et, Duplicated),
              (Sigma_et, Duplicated),

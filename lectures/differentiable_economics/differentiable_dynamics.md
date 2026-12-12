@@ -347,20 +347,24 @@ Next we check that the simulation does not allocate any memory during execution.
 @btime simulate_lss!($x, $y, $model, $x_0, $w, $v)
 ```
 
+(simm_lss_checks)=
 ### AD Correctness with Finite Differences
 
 For complicated functions such as simulations, we cannot assume that Enzyme (or any AD system) will necessarily produce correct derivatives. The `EnzymeTestUtils` package provides utilities that automatically check AD results against finite-difference approximations using the appropriate seeding.
 
 #### Forward Mode
 
-To check the state and observation paths from {ref}`simm_lss_diff`, we return both arrays from a small wrapper.
-This gives `test_forward` the outputs whose derivatives we want to compare with finite differences. Here we perturb the initial state.
+In {ref}`simm_lss_diff`, `autodiff` writes the tangents into `dx` and `dy` even though `simulate_lss!` returns `nothing`.
+The function `test_forward` compares the tangents of the **return value** with finite differences.
+We therefore wrap the simulation and return both arrays it mutates, `x` and `y`.
+Here we perturb the initial state.
 
 ```{code-cell} julia
 function test_forward_simulate_lss!(x, y, model, x_0, w, v)
     simulate_lss!(x, y, model, x_0, w, v)
     return x, y
 end
+
 test_forward(test_forward_simulate_lss!,
              Duplicated,
              (x, Duplicated),
