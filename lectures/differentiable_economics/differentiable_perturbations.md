@@ -40,14 +40,14 @@ We use the canonical real business cycle (RBC) model to illustrate a simplified 
 Given observations of consumption and output, we will compute two log posterior gradients.
 First, we integrate out the productivity shocks with the Kalman filter from [Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#differentiating-the-kalman-filter) and differentiate the marginal log posterior for the parameters.
 Then we differentiate the joint log posterior with respect to both the parameters and the entire sequence of shocks.
+Finally, we use Hamiltonian Monte Carlo to sample from both posteriors.
 
 ```{code-cell} julia
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["DataFrames", "DifferentiationInterface", "Distributions", "Enzyme", "ForwardDiff", "LaTeXStrings", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["DifferentiationInterface", "Distributions", "Enzyme", "ForwardDiff", "LaTeXStrings", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LaTeXStrings, LinearAlgebra, Plots, Random
-using DataFrames: DataFrame
 using Distributions: Beta, Gamma, Normal, logpdf, truncated
 using MatrixEquationsAD: klein_map
 using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant, jacobian, value_and_gradient
@@ -439,17 +439,15 @@ $$
 $$
 
 We evaluate the gradient at the generating parameters, holding $d_{1:T}$, $\delta$, $\sigma$ and $\tau$ fixed.
-In reverse mode, the rule for `klein_map` maps derivatives with respect to $(g_x,h_x)$ back to derivatives with respect to $(A,B)$.
+With only three parameters, we can use ForwardDiff.
 
 ```{code-cell} julia
 function kalman_logpost(theta, observations, fixed)
     return logprior(theta) + kalman_loglik(theta, observations, fixed)
 end
 
-backend = AutoEnzyme(mode = Enzyme.Reverse)
-data = Constant(observations)
-logpost, grad = value_and_gradient(kalman_logpost, backend, theta, data,
-                                   Constant(fixed))
+logpost, grad = value_and_gradient(kalman_logpost, AutoForwardDiff(), theta,
+                                   Constant(observations), Constant(fixed))
 logpost
 ```
 
@@ -504,22 +502,15 @@ end
 ```
 
 We evaluate both blocks at the parameters and shocks that generated the data, holding $d_{1:T}$ fixed.
+In reverse mode, the rule for `klein_map` maps derivatives with respect to $(g_x,h_x)$ back to derivatives with respect to $(A,B)$.
 
 ```{code-cell} julia
 u = [theta; shocks]
-joint_value, joint_grad = value_and_gradient(joint_logpost, backend, u, data,
+backend = AutoEnzyme(mode = Enzyme.Reverse)
+joint_value, joint_grad = value_and_gradient(joint_logpost, backend, u,
+                                             Constant(observations),
                                              Constant(fixed))
 joint_value
-```
-
-The table compares the two log posterior gradients with respect to $\theta$.
-The Kalman column gives $\nabla_\theta\mathcal{L}(\theta)$ after integrating out the shocks.
-The joint column gives $\nabla_\theta\mathcal{L}_J(\theta,\varepsilon_{1:T})$ holding the simulated shocks fixed.
-
-```{code-cell} julia
-DataFrame(parameter = [:alpha, :beta_draw, :rho],
-          kalman_grad = round.(grad; digits = 2),
-          joint_grad = round.(joint_grad[1:3]; digits = 2))
 ```
 
 For $t=1,\ldots,T$, `joint_grad[3 + t]` gives $\partial\mathcal{L}_J/\partial\varepsilon_t$.
@@ -537,4 +528,113 @@ grads = shock_strip(joint_grad[4:end],
                     L"\partial\mathcal{L}_J/\partial\varepsilon_t")
 plot!(grads, xlabel = L"t")
 plot(draws, grads, layout = (2, 1), size = (720, 300))
+```
+
+## Sampling from the Posterior
+
+We now use Hamiltonian Monte Carlo (HMC) to draw from each posterior.
+We use ForwardDiff for the three parameters of the marginal posterior and Enzyme in reverse mode for all $3+T$ inputs of the joint posterior.
+
+We run HMC in unconstrained coordinates $q$.
+Write $s(x) = 1/(1+e^{-x})$ and set
+
+$$
+\alpha = 0.2 + 0.3s(q_1), \qquad
+\beta_{\mathrm{draw}} = e^{q_2}, \qquad
+\rho = s(q_3).
+$$
+
+For the joint posterior, the remaining coordinates are the shocks.
+Let $f$ map $q$ to $\theta$ or to $(\theta,\varepsilon_{1:T})$.
+The change of variables adds a log Jacobian term to the log posterior,
+
+$$
+\mathcal{L}_q(q) = \log\pi(f(q)\mid d_{1:T}) + \log|\det Df(q)|.
+$$
+
+```{code-cell} julia
+function from_unconstrained(q)
+    a = 1 / (1 + exp(-q[1]))
+    rho = 1 / (1 + exp(-q[3]))
+    u = [0.2 + 0.3 * a; exp(q[2]); rho; q[4:end]]
+    logjac = log(0.3 * a * (1 - a)) + q[2] + log(rho * (1 - rho))
+    return u, logjac
+end
+
+function logdensity(q, logpost, observations, fixed)
+    u, logjac = from_unconstrained(q)
+    return logpost(u, observations, fixed) + logjac
+end
+```
+
+At each iteration we draw momentum $v\sim N(0,I)$ and compute the Hamiltonian $H(q,v)=v^\top v/2-\mathcal{L}_q(q)$.
+We use $\nabla_q\mathcal{L}_q(q)$ in $L$ leapfrog steps and accept the proposal with probability $\min\{1,\exp(H_{\mathrm{old}}-H_{\mathrm{new}})\}$.
+See Section 3 of {cite}`dssm` for the algorithm.
+
+```{code-cell} julia
+function hmc(rng, logpost, backend, q, observations, fixed; step, L, n = 2500,
+             burn = 500)
+    args = (Constant(logpost), Constant(observations), Constant(fixed))
+    value, grad = value_and_gradient(logdensity, backend, q, args...)
+    draws = zeros(length(q), n)
+    accepted = 0
+    for i in 1:n
+        z, lp, g = copy(q), value, grad
+        v = randn(rng, length(q))
+        H = dot(v, v) / 2 - value
+        for j in 1:L
+            v .+= (step / 2) .* g
+            z .+= step .* v
+            lp, g = value_and_gradient(logdensity, backend, z, args...)
+            v .+= (step / 2) .* g
+        end
+        if log(rand(rng)) < H - (dot(v, v) / 2 - lp)
+            q, value, grad = z, lp, g
+            accepted += 1
+        end
+        draws[:, i], _ = from_unconstrained(q)
+    end
+    return draws[:, (burn + 1):end], accepted / n
+end
+```
+
+We start both chains at the pseudotrue parameter values used to simulate the data.
+For the joint chain, we also initialize the shocks at their simulated values.
+We report the acceptance rate over all 2,500 iterations and discard the first 500 draws.
+
+```{code-cell} julia
+rng = Xoshiro(42)
+alpha, beta_draw, rho = theta
+q0 = [log((alpha - 0.2) / (0.5 - alpha)), log(beta_draw), log(rho / (1 - rho))]
+
+marginal, acc_m = hmc(rng, kalman_logpost, AutoForwardDiff(), q0,
+                      observations, fixed;
+                      step = 0.06, L = 8)
+joint, acc_j = hmc(rng, joint_logpost, AutoEnzyme(mode = Enzyme.Reverse),
+                   [q0; shocks], observations, fixed; step = 0.0075, L = 90)
+(; acc_m, acc_j)
+```
+
+The joint posterior needs a smaller step size here. Too large a step leads to rejections, while too few steps can leave successive draws highly correlated.
+In practice, implementations of the [No-U-Turn Sampler (NUTS)](https://mc-stan.org/docs/reference-manual/mcmc.html#nuts-and-its-configuration) tune the step size during warmup and choose the trajectory length at each iteration.
+See [Hoffman and Gelman (2014)](https://jmlr.org/papers/v15/hoffman14a.html) and the RBC estimates in Section 6.1 of {cite}`dssm`.
+
+Both chains give draws from the same marginal posterior for $\theta$.
+We overlay the two histograms for each parameter. The dashed line marks its pseudotrue value.
+
+```{code-cell} julia
+function parameter_histogram(marginal, joint, truth, label)
+    bins = range(extrema([marginal; joint])..., length = 26)
+    stephist([marginal joint]; bins, normalize = :pdf,
+             label = ["Kalman" "Joint"],
+             color = [:steelblue :darkorange], fill = (0, 0.35), lw = 1.5)
+    vline!([truth], color = :black, ls = :dash, lw = 1.5, label = false,
+           xlabel = label)
+end
+
+labels = [L"\alpha", L"\beta_{\mathrm{draw}}", L"\rho"]
+panels = [parameter_histogram(marginal[i, :], joint[i, :], theta[i], labels[i])
+          for i in 1:3]
+plot(panels..., layout = (1, 3), size = (860, 270),
+     legend = [:topleft false false])
 ```
