@@ -35,15 +35,15 @@ How does its answer change if productivity is more persistent?
 We will answer both questions in a real business cycle (RBC) model.
 A first-order perturbation gives us a linear approximation to the household's policy near the deterministic steady state.
 We will work through Klein's generalized Schur method {cite}`klein2000`, then use [MatrixEquationsAD.jl](https://github.com/QuantEcon/MatrixEquationsAD.jl) to differentiate the consumption response.
-Finally, we will use the same policy to evaluate a likelihood for observations on consumption and output.
+Finally, we will use the same consumption and output data to differentiate two likelihoods. The Kalman filter integrates over productivity shocks. The joint likelihood treats the entire shock sequence as an input alongside the model parameters.
 
 ```{code-cell} julia
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["DifferentiationInterface", "Enzyme", "ForwardDiff", "MatrixEquations", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["DataFrames", "DifferentiationInterface", "Enzyme", "ForwardDiff", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Plots, Random
-using MatrixEquations: lyapd
+using DataFrames: DataFrame
 using MatrixEquationsAD: klein_map
 using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant, jacobian, value_and_gradient
 import Enzyme, ForwardDiff
@@ -227,6 +227,7 @@ $$
 
 With $n_x$ stable roots, no roots on the unit circle, and $Z_x$ invertible, this linear system has a unique solution for $dg_x$ and $dh_x$.
 Following the implicit differentiation approach of {cite}`dssm`, the [`klein_map` rule](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/) solves this system directly.
+The package also differentiates the [discrete Lyapunov equation](https://quantecon.github.io/MatrixEquationsAD.jl/stable/lyapd/), which gives the stationary state covariance from $P_\infty = h_x P_\infty h_x' + \eta\eta'$.
 
 For the IRF we differentiate the whole calculation, from the coefficients in `rbc_matrices` through `klein_map` to the simulated path.
 Each row of the Jacobian is a horizon and each column is a parameter.
@@ -254,7 +255,7 @@ plot(horizons, 100 * J[:, 4], xlabel = "Periods after shock",
 At impact the slope is about $1.22$ percentage points per unit of $\rho$. Increasing $\rho$ from $0.90$ to $0.91$ therefore raises the consumption response by $0.01 \times 1.22 \approx 0.012$ percentage points to first order.
 The household consumes more immediately because the same productivity gain now lasts longer.
 
-For other sensitivities of simulated paths, see {ref}`simm_lss_diff`.
+For other sensitivities of simulated paths, see [Differentiating the Simulation](https://julia.quantecon.org/differentiable_economics/differentiable_dynamics.html#simm-lss-diff).
 
 ## A Likelihood for Consumption and Output
 
@@ -268,8 +269,8 @@ G = \begin{bmatrix}g_{x,1} & g_{x,2}\\ \alpha & 1\end{bmatrix}, \qquad
 v_t \overset{\mathrm{iid}}{\sim} N(0,I_2),
 $$
 
-with $v_t$ independent of the productivity shocks. We add both noise scales to the parameter vector, so $\theta = (\alpha,\beta,\delta,\rho,\sigma,\tau)$.
-Start the state in its stationary distribution $N(0,P_0)$. Its covariance solves $P_0 = h_x P_0 h_x' + \eta\eta'$, which `MatrixEquations.lyapd` computes with a [derivative rule from MatrixEquationsAD](https://quantecon.github.io/MatrixEquationsAD.jl/stable/lyapd/).
+with $v_t$ independent of the productivity shocks. Adding the productivity shock scale $\sigma$ and the measurement-error scale $\tau$ gives $\theta = (\alpha,\beta,\delta,\rho,\sigma,\tau)$.
+For the simulation and both likelihoods, fix the initial state at the deterministic steady state, $\hat x_0=0$. The first observation is taken after the first productivity shock, so $\hat x_1=\eta\varepsilon_1$.
 
 ```{code-cell} julia
 function rbc_state_space(theta)
@@ -278,35 +279,39 @@ function rbc_state_space(theta)
     alpha, sigma, tau = theta[1], theta[5], theta[6]
     G = vcat(g_x, [alpha 1.0])
     eta = [0.0, sigma]
-    Q = eta * eta'
-    P0 = lyapd(h_x, Q)
-    return (; h_x, G, eta, Q, tau, P0)
+    return (; h_x, G, eta, tau)
 end
 ```
 
-Draw one history of the two states, then measure consumption and output along that history.
+Each column of `eta * shocks'` gives the innovation to the state at one date. Starting at date two, add the part inherited from the previous state. We keep the standardized productivity shocks so we can evaluate the joint likelihood on the same simulated history.
 
 ```{code-cell} julia
+function rbc_states(h_x, eta, shocks)
+    x = eta * shocks'
+    for t in 2:length(shocks)
+        x[:, t] += h_x * x[:, t - 1]
+    end
+    return x
+end
+
 theta = [p; 0.01; 0.002]
-(; h_x, G, eta, tau, P0) = rbc_state_space(theta)
+(; h_x, G, eta, tau) = rbc_state_space(theta)
 rng = Xoshiro(123)
 T = 80
-x = zeros(2, T)
-x[:, 1] = cholesky(Symmetric(P0)).L * randn(rng, 2)
-for t in 2:T
-    x[:, t] = h_x * x[:, t - 1] + eta * randn(rng)
-end
+shocks = randn(rng, T)
+x = rbc_states(h_x, eta, shocks)
 observations = G * x + tau * randn(rng, 2, T)
 plot(1:T, 100 * observations', label = ["Consumption" "Output"],
      xlabel = "Period", ylabel = "Observed deviation (%)")
 ```
 
-The {doc}`Kalman filter <../introduction_dynamics/kalman>` gives the state mean $\mu_t$ and covariance $P_t$ conditional on observations through $t-1$, starting from $\mu_1=0$ and $P_1=P_0$.
+The {doc}`Kalman filter <../introduction_dynamics/kalman>` gives the state mean $\mu_t$ and covariance $P_t$ conditional on observations through $t-1$. Since $\hat x_0=0$ is known, its first forecast has $\mu_1=0$ and $P_1=Q=\eta\eta'$.
 The next observation has forecast error $\nu_t=d_t-G\mu_t$ and covariance $S_t=G P_t G' + \tau^2 I_2$. Independent measurement errors keep $S_t$ nonsingular even though the two series share one productivity shock.
-Following the {ref}`log-likelihood calculation in Differentiable Filters <filter_loglik>`, we accumulate the Gaussian log densities of these errors,
+Following the [log-likelihood calculation in Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#log-likelihood), we accumulate the Gaussian log densities of these errors,
 
 $$
-\ell(\theta) = -\frac{1}{2}\sum_{t=1}^T
+\ell(\theta) = \log p_\theta(d_{1:T}\mid\hat x_0=0)
+= -\frac{1}{2}\sum_{t=1}^T
 \left[2\log(2\pi) + \log\det S_t + \nu_t' S_t^{-1}\nu_t\right].
 $$
 
@@ -314,9 +319,10 @@ One Cholesky factorization per period gives the log determinant and the solves f
 
 ```{code-cell} julia
 function kalman_loglik(theta, observations)
-    (; h_x, G, Q, tau, P0) = rbc_state_space(theta)
+    (; h_x, G, eta, tau) = rbc_state_space(theta)
     mu = zeros(eltype(theta), 2)
-    P = P0
+    Q = eta * eta'
+    P = Q
     R = Diagonal([tau^2, tau^2])
     loglik = zero(eltype(theta))
     for obs in eachcol(observations)
@@ -332,16 +338,72 @@ function kalman_loglik(theta, observations)
 end
 ```
 
-The gradient of $\ell$ is the **score**. Since the log likelihood is a scalar, reverse mode gives all six partial derivatives in one backward pass. At the parameters that generated this sample, `Constant(observations)` holds the observed log deviations fixed as the policy, stationary covariance, and forecasts change with $\theta$.
+The gradient of $\ell$ is the **score**. Since the log likelihood is a scalar, reverse mode gives all six partial derivatives in one backward pass. We evaluate them at the generating parameters, holding the observed log deviations fixed as the policy and forecasts change with $\theta$.
 
 ```{code-cell} julia
 backend = AutoEnzyme(mode = Enzyme.Reverse)
 loglik, score = value_and_gradient(kalman_loglik, backend, theta, Constant(observations))
-println("Log likelihood = ", round(loglik; digits = 2))
-for (name, value) in zip((:alpha, :beta, :delta, :rho, :sigma, :tau), score)
-    println(name, " = ", round(value; digits = 2))
+loglik
+```
+
+The sample score can be nonzero even though its expectation at the generating parameters is zero. A maximum likelihood optimizer can use the sample score directly.
+
+## A Joint Likelihood for Parameters and Shocks
+
+Given a candidate parameter vector $\theta$ and productivity shocks $\varepsilon_{1:T}$, the transition determines every state from $\hat x_0=0$. The discrepancies $d_t-G\hat x_t$ are then the measurement errors. The joint log density is
+
+$$
+\ell_J(\theta,\varepsilon_{1:T})
+= \log p_\theta(d_{1:T},\varepsilon_{1:T}\mid\hat x_0=0)
+= \sum_{t=1}^T \left[
+    \log\phi(\varepsilon_t) + \log\phi_{\tau^2 I_2}(d_t-G\hat x_t)
+  \right],
+$$
+
+where $\phi$ is the standard normal density and $\phi_{\tau^2 I_2}$ is the centered bivariate normal density with covariance $\tau^2 I_2$. The shocks have unit variance. Their scale $\sigma$ enters the state transition through $\eta$.
+
+Childers et al. {cite}`dssm` use this formulation for Bayesian estimation. Adding the log prior on $\theta$ gives the joint log posterior up to a constant. Hamiltonian Monte Carlo can then sample parameters and shocks together, a filter-free alternative to particle-filter-based estimation in nonlinear models. In our linear Gaussian example, integrating the joint density over the shocks gives the Kalman likelihood above.
+
+```{code-cell} julia
+function joint_loglik(u, observations)
+    theta, shocks = u[1:6], u[7:end]
+    (; h_x, G, eta, tau) = rbc_state_space(theta)
+    x = rbc_states(h_x, eta, shocks)
+    residuals = observations - G * x
+    log_shocks = -(length(shocks) * log(2 * pi) + sum(abs2, shocks)) / 2
+    log_obs = -(length(residuals) * log(2 * pi * tau^2) +
+                sum(abs2, residuals) / tau^2) / 2
+    return log_shocks + log_obs
 end
 ```
 
-At the generating parameters the score averages to zero across samples. For this sample, the positive score for $\rho$ means a small increase in persistence would raise the likelihood with the other five parameters held fixed.
-A maximum likelihood optimizer can use this score directly. Adding the log-prior gradient gives the log-posterior gradient used by Hamiltonian Monte Carlo {cite}`dssm`.
+The [terminal-observation example in Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#reverse-mode-ad-sensitivity-of-the-terminal-observation) differentiates the first component of the final observation with respect to every process shock, the initial state, and the model parameters in one reverse pass. Here we hold the initial state fixed and differentiate $\ell_J$ at the parameters and shocks that generated the data. In an application the shock path is latent.
+
+```{code-cell} julia
+u = [theta; shocks]
+joint_value, joint_score = value_and_gradient(joint_loglik, backend, u, Constant(observations))
+joint_value
+```
+
+The first six derivatives correspond to the four structural parameters, the productivity shock scale, and the measurement-error scale. The joint column holds the simulated shock path fixed. The Kalman score averages the joint parameter score over shock paths conditional on the observations at the same $\theta$.
+
+```{code-cell} julia
+DataFrame(parameter = [:alpha, :beta, :delta, :rho, :sigma, :tau],
+          kalman_score = round.(score; digits = 2),
+          joint_score = round.(joint_score[1:6]; digits = 2))
+```
+
+The remaining $T$ entries give $\partial\ell_J/\partial\varepsilon_t$ at each date. A shock affects the predicted observations from its date onward. Its own log density also contributes $-\varepsilon_t$ to its derivative. The top strip shows the shocks and the bottom strip shows how the joint log density changes with each shock. Each has its own color scale.
+
+```{code-cell} julia
+function shock_strip(values, title)
+    limit = maximum(abs, values)
+    return heatmap(0.5:(length(values) + 0.5), [0.5, 1.5], permutedims(values),
+                   title = title, yticks = false, color = :RdBu, clims = (-limit, limit))
+end
+
+draws = shock_strip(shocks, "Standardized productivity shocks")
+slopes = shock_strip(joint_score[7:end], "Joint log density gradient by shock")
+plot!(slopes, xlabel = "Shock date")
+plot(draws, slopes, layout = (2, 1), size = (720, 300))
+```
