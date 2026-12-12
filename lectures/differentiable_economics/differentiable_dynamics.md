@@ -289,7 +289,8 @@ L(a) = \left(\frac{1}{T+1} \sum_{t=0}^T y_{1,t}(a) - y^*\right)^2.
 $$
 
 In [Optimization.jl](https://github.com/SciML/Optimization.jl), `u` contains the variables we optimize over and `p` holds the fixed inputs.
-Here only `A` depends on `u`. Inlining `g2` and `simulate_lss!` lets Enzyme track the four matrices in the named tuple separately.
+Only `A` depends on `u`. The other three matrices in `model` are fixed.
+In this example, marking both `g2` and `simulate_lss!` with `@inline` helps Enzyme distinguish their activities.
 
 ```{code-cell} julia
 function loss(u, p)

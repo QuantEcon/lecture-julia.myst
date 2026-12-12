@@ -243,7 +243,7 @@ See the [Lux.jl documentation](https://lux.csail.mit.edu/stable/) for an example
 
 ### Writing Enzyme-Differentiable Code
 
-Enzyme can differentiate functions that allocate arrays as well as functions that reuse storage.
+Enzyme can differentiate functions that allocate temporary arrays, as in its [box model example](https://enzymead.github.io/Enzyme.jl/stable/generated/box/#Define-forward-functions).
 When a calculation is repeated many times, preallocating temporary arrays can reduce the cost of each call.
 A common pattern is `f!(out, inputs..., params, cache)`, where `cache` holds the work arrays.
 
@@ -290,14 +290,15 @@ The step reuses its workspace and should allocate zero bytes.
 
 A workspace can carry derivatives even if its initial contents have no effect on the answer.
 For example, in `step!` the product `A * x` passes through `cache.tmp` on its way to `x_next`.
-When we differentiate with respect to `x`, Enzyme needs storage for the derivative of this intermediate result.
+When we differentiate with respect to `x`, Enzyme needs [storage for the derivative of this intermediate result](https://enzymead.github.io/Enzyme.jl/stable/faq/#Activity-of-temporary-storage).
 
 #### The "Runtime Activity" Error
 
-Suppose a function selects between two arrays, one constant and the other carrying derivatives.
-If Enzyme cannot tell which one a later operation uses, it may report "Detected potential need for runtime activity."
+Suppose `x` and `y` are vectors of the same size and type. Only `x` carries derivatives.
+With `z = flag ? x : y`, the activity of `z` depends on `flag`. Enzyme may report "Detected potential need for runtime activity."
 
-One solution is to copy the selected values into a single buffer with derivative storage.
+If we only need the values, we can allocate `z = similar(x)` before the branch and call `copyto!(z, x)` in one branch and `copyto!(z, y)` in the other.
+Now `z` has its own storage, so changing `z` leaves `x` and `y` unchanged.
 The [Enzyme FAQ](https://enzymead.github.io/Enzyme.jl/stable/faq/#faq-runtime-activity) explains how Enzyme can also track activity at run time and what this means for mutable results.
 
 ### Core Concepts & Terminology
@@ -324,7 +325,9 @@ For example, in `autodiff(Reverse, f, Active, ...)`, `Active` marks the scalar o
 Enzyme can often infer this annotation.
 
 The function `step!` returns `nothing`. In forward mode with `A` fixed, Enzyme writes `A * dx` into both `dcache.tmp` and `dx_next`.
-To check these derivatives with [`EnzymeTestUtils.test_forward`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeTestUtils.test_forward-Tuple%7BAny,%20Any,%20Vararg%7BAny%7D%7D), we wrap the function and return every argument it mutates, here `x_next` and `cache`.
+In [reverse mode](https://enzymead.github.io/Enzyme.jl/stable/generated/autodiff/#Reverse-mode), we seed the output shadow. To differentiate `sum(x_next)` with respect to `x`, we initialize `dx_next` to ones and both `dx` and `dcache.tmp` to zeros.
+
+To check the forward tangents with [`EnzymeTestUtils.test_forward`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeTestUtils.test_forward-Tuple%7BAny,%20Any,%20Vararg%7BAny%7D%7D), we wrap the function and return every argument it mutates, here `x_next` and `cache`.
 We use this pattern in {ref}`simm_lss_checks`.
 
 ### Argument Wrappers (Quick Reference)
