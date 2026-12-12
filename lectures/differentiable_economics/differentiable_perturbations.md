@@ -40,7 +40,7 @@ We use the canonical real business cycle (RBC) model to illustrate a simplified 
 Given observations of consumption and output, we will compute two log posterior gradients.
 First, we integrate out the productivity shocks with the Kalman filter from [Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#differentiating-the-kalman-filter) and differentiate the marginal log posterior for the parameters.
 Then we differentiate the joint log posterior with respect to both the parameters and the entire sequence of shocks.
-Finally, we use Hamiltonian Monte Carlo to sample from both posteriors.
+We implement {ref}`Hamiltonian Monte Carlo (HMC) <hmc-sampling>` to show how a gradient-based sampler uses these derivatives.
 
 ```{code-cell} julia
 ---
@@ -412,13 +412,12 @@ function kalman_loglik(theta, observations, fixed)
     mu = zeros(eltype(theta), 2)
     Q = eta * eta'
     P = Q
-    R = Diagonal([tau^2, tau^2])  # tau^2 I_2
     loglik = zero(eltype(theta))
     for obs in eachcol(observations)
         # Forecast error nu_t and covariance S_t
         nu = obs - G * mu
         PGt = P * G'
-        chol = cholesky(Symmetric(G * PGt + R))
+        chol = cholesky(Symmetric(G * PGt + tau^2 * I))
         # Accumulate ell_t(theta)
         loglik -= (length(obs) * log(2 * pi) + logdet(chol) +
                    dot(nu, chol \ nu)) / 2
@@ -471,8 +470,6 @@ $$
 \pi(\theta\mid d_{1:T})
 = \int_{\mathbb R^T}\pi(\theta,\varepsilon_{1:T}\mid d_{1:T})\,d\varepsilon_{1:T}.
 $$
-
-Childers et al. {cite}`dssm` use Hamiltonian Monte Carlo to sample parameters and shocks jointly, an alternative to particle filters for estimation in nonlinear models.
 
 As in the [terminal-observation example in Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#reverse-mode-ad-sensitivity-of-the-terminal-observation), we differentiate with respect to every process shock in one reverse pass.
 Here the input and the corresponding gradient are
@@ -530,34 +527,32 @@ plot!(grads, xlabel = L"t")
 plot(draws, grads, layout = (2, 1), size = (720, 300))
 ```
 
+(hmc-sampling)=
 ## Sampling from the Posterior
 
-We now use Hamiltonian Monte Carlo (HMC) to draw from each posterior.
 We use ForwardDiff for the three parameters of the marginal posterior and Enzyme in reverse mode for all $3+T$ inputs of the joint posterior.
 
-We run HMC in unconstrained coordinates $q$.
-Write $s(x) = 1/(1+e^{-x})$ and set
+For unconstrained coordinates $q$, write $s_i=1/(1+e^{-q_i})$.
+The map $f$ sends $q$ to $\theta=(\alpha,\beta_{\mathrm{draw}},\rho)$.
+Since $ds_i/dq_i=s_i(1-s_i)$, the log density in $q$ is, up to a constant,
 
 $$
-\alpha = 0.2 + 0.3s(q_1), \qquad
-\beta_{\mathrm{draw}} = e^{q_2}, \qquad
-\rho = s(q_3).
+\begin{aligned}
+f(q) &= (0.2+0.3s_1,\ e^{q_2},\ s_3),\\
+\log|\det Df(q)| &= \log(0.3s_1(1-s_1)) + q_2 + \log(s_3(1-s_3)),\\
+\widetilde{\mathcal L}(q) &= \mathcal L(f(q)) + \log|\det Df(q)|.
+\end{aligned}
 $$
 
-For the joint posterior, the remaining coordinates are the shocks.
-Let $f$ map $q$ to $\theta$ or to $(\theta,\varepsilon_{1:T})$.
-The change of variables adds a log Jacobian term to the log posterior,
-
-$$
-\mathcal{L}_q(q) = \log\pi(f(q)\mid d_{1:T}) + \log|\det Df(q)|.
-$$
+For the joint posterior, replace $\mathcal L$ with $\mathcal L_J$ and append the shocks to $f(q)$ unchanged.
+They contribute zero to the log Jacobian.
 
 ```{code-cell} julia
 function from_unconstrained(q)
-    a = 1 / (1 + exp(-q[1]))
-    rho = 1 / (1 + exp(-q[3]))
-    u = [0.2 + 0.3 * a; exp(q[2]); rho; q[4:end]]
-    logjac = log(0.3 * a * (1 - a)) + q[2] + log(rho * (1 - rho))
+    s1 = 1 / (1 + exp(-q[1]))
+    s3 = 1 / (1 + exp(-q[3]))
+    u = [0.2 + 0.3 * s1; exp(q[2]); s3; q[4:end]]
+    logjac = log(0.3 * s1 * (1 - s1)) + q[2] + log(s3 * (1 - s3))
     return u, logjac
 end
 
@@ -567,9 +562,28 @@ function logdensity(q, logpost, observations, fixed)
 end
 ```
 
-At each iteration we draw momentum $v\sim N(0,I)$ and compute the Hamiltonian $H(q,v)=v^\top v/2-\mathcal{L}_q(q)$.
-We use $\nabla_q\mathcal{L}_q(q)$ in $L$ leapfrog steps and accept the proposal with probability $\min\{1,\exp(H_{\mathrm{old}}-H_{\mathrm{new}})\}$.
-See Section 3 of {cite}`dssm` for the algorithm.
+We follow [Algorithm 1 of Hoffman and Gelman (2014)](https://jmlr.org/papers/volume15/hoffman14a/hoffman14a.pdf#page=3) with an identity mass matrix.
+At each iteration, start at $z_0=q$ and draw a fresh momentum $v_0\sim N(0,I)$, the initial velocity of the proposal.
+Take $L$ leapfrog steps of size $h$ (`step`). For $j=0,\ldots,L-1$,
+
+$$
+\begin{aligned}
+v_{j+1/2} &= v_j + \frac{h}{2}\nabla\widetilde{\mathcal L}(z_j), \\
+z_{j+1} &= z_j + h v_{j+1/2}, \\
+v_{j+1} &= v_{j+1/2} + \frac{h}{2}\nabla\widetilde{\mathcal L}(z_{j+1}).
+\end{aligned}
+$$
+
+The first half step reuses the gradient `g`. The second uses the gradient at the new position.
+Compute the Hamiltonian $H(z,v)=v^\top v/2-\widetilde{\mathcal L}(z)$ at both endpoints.
+Draw $U\sim\mathrm{Uniform}(0,1)$ and replace $q$ by $z_L$ if
+
+$$
+\log U < H(z_0,v_0)-H(z_L,v_L).
+$$
+
+Otherwise keep $q$. In either case record $f(q)$ and discard the momentum.
+Its final sign is immaterial since $H(z,-v)=H(z,v)$.
 
 ```{code-cell} julia
 function hmc(rng, logpost, backend, q, observations, fixed; step, L, n = 2500,
@@ -581,14 +595,15 @@ function hmc(rng, logpost, backend, q, observations, fixed; step, L, n = 2500,
     for i in 1:n
         z, lp, g = copy(q), value, grad
         v = randn(rng, length(q))
-        H = dot(v, v) / 2 - value
-        for j in 1:L
+        H0 = dot(v, v) / 2 - value
+        for _ in 1:L
             v .+= (step / 2) .* g
             z .+= step .* v
             lp, g = value_and_gradient(logdensity, backend, z, args...)
             v .+= (step / 2) .* g
         end
-        if log(rand(rng)) < H - (dot(v, v) / 2 - lp)
+        HL = dot(v, v) / 2 - lp
+        if log(rand(rng)) < H0 - HL
             q, value, grad = z, lp, g
             accepted += 1
         end
@@ -617,7 +632,7 @@ joint, acc_j = hmc(rng, joint_logpost, AutoEnzyme(mode = Enzyme.Reverse),
 
 The joint posterior needs a smaller step size here. Too large a step leads to rejections, while too few steps can leave successive draws highly correlated.
 In practice, implementations of the [No-U-Turn Sampler (NUTS)](https://mc-stan.org/docs/reference-manual/mcmc.html#nuts-and-its-configuration) tune the step size during warmup and choose the trajectory length at each iteration.
-See [Hoffman and Gelman (2014)](https://jmlr.org/papers/v15/hoffman14a.html) and the RBC estimates in Section 6.1 of {cite}`dssm`.
+See Sections 3 and 6.1 of {cite}`dssm` for adaptation and the RBC estimates.
 
 Both chains give draws from the same marginal posterior for $\theta$.
 We overlay the two histograms for each parameter. The dashed line marks its pseudotrue value.
@@ -638,3 +653,10 @@ panels = [parameter_histogram(marginal[i, :], joint[i, :], theta[i], labels[i])
 plot(panels..., layout = (1, 3), size = (860, 270),
      legend = [:topleft false false])
 ```
+
+In this linear Gaussian model, the Kalman filter integrates out the latent shocks exactly.
+If we only want the posterior for $\theta$, we can therefore skip sampling the shocks.
+
+In nonlinear or non-Gaussian models, this integration is often intractable.
+When the joint log density is differentiable, sampling the parameters and shocks together is an alternative to estimating the likelihood with a particle filter.
+See {cite}`dssm` for examples.
