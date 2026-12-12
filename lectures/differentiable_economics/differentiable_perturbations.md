@@ -30,13 +30,16 @@ kernelspec:
 ## Overview
 
 We often approximate nonlinear macroeconomic models by linearizing or log-linearizing their equilibrium conditions around a nonstochastic steady state.
-We will solve the resulting system in Julia, differentiate the solution using {doc}`Automatic Differentiation <../more_julia/auto_differentiation>`, and use the Kalman filter from [Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#differentiating-the-kalman-filter) to differentiate the log posterior.
+We will solve the resulting system in Julia and use {doc}`Automatic Differentiation <../more_julia/auto_differentiation>` to differentiate its impulse responses.
 
 We use the canonical form in {cite}`schmittgrohe2004` and Klein's generalized Schur method {cite}`klein2000`.
 Dynare provides a more comprehensive system for solving and estimating these models {cite}`juillard1996dynare` {cite}`barillas2010practicing`.
 Under [Dynare's default timing convention](https://www.dynare.org/manual/the-model-file.html#predetermined_variables), capital used in production at date $t$ is `k(-1)`. Here we write it as $k_t$.
 
 We use the canonical real business cycle (RBC) model to illustrate a simplified version of the approach in {cite}`dssm`.
+Given observations of consumption and output, we will compute two log posterior gradients.
+First, we integrate out the productivity shocks with the Kalman filter from [Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#differentiating-the-kalman-filter) and differentiate the marginal log posterior for the parameters.
+Then we differentiate the joint log posterior with respect to both the parameters and the entire sequence of shocks.
 
 ```{code-cell} julia
 ---
@@ -372,7 +375,16 @@ plot(1:T, observations', label = ["Consumption" "Output"],
      xlabel = L"t", ylabel = "Log deviation")
 ```
 
-## The Posterior for the Parameters
+## The Marginal Posterior for the Parameters
+
+Let $\pi(\theta)$ be the prior density and $\ell(\theta)=\log p_\theta(d_{1:T}\mid\hat x_0=0)$ the log likelihood.
+By Bayes' rule, the log posterior $\log\pi(\theta\mid d_{1:T})$ is, up to an additive constant,
+
+$$
+\mathcal{L}(\theta) = \log\pi(\theta) + \ell(\theta).
+$$
+
+To compute $\ell(\theta)$, we integrate out the unobserved productivity shocks.
 
 The {doc}`Kalman filter <../introduction_dynamics/kalman>` gives the mean $\mu_t$ and covariance $P_t$ of $\hat x_t$ conditional on $d_{1:t-1}$.
 Since $\hat x_1=\eta\varepsilon_1$, we start with $\mu_1=0$ and $P_1=\eta\eta^\top$.
@@ -419,15 +431,11 @@ function kalman_loglik(theta, observations, fixed)
 end
 ```
 
-The Kalman filter integrates out the productivity shocks.
-Let $\pi(\theta)$ be the prior density. Omitting the normalizing constant, the log posterior $\log\pi(\theta\mid d_{1:T})$ and its gradient are
+Differentiating the log posterior gives
 
 $$
-\begin{aligned}
-\mathcal{L}(\theta) &= \log\pi(\theta) + \ell(\theta),\\
 \nabla_\theta\mathcal{L}(\theta)
-&= \nabla_\theta\log\pi(\theta) + \sum_{t=1}^T\nabla_\theta\ell_t(\theta).
-\end{aligned}
+= \nabla_\theta\log\pi(\theta) + \sum_{t=1}^T\nabla_\theta\ell_t(\theta).
 $$
 
 We evaluate the gradient at the generating parameters, holding $d_{1:T}$, $\delta$, $\sigma$ and $\tau$ fixed.
@@ -447,8 +455,10 @@ logpost
 
 ## The Joint Posterior for Parameters and Shocks
 
-Given $\theta$ and the standardized shocks $\varepsilon_{1:T}$, the state recursion determines $\hat x_t$ at every date.
-Let $r_t=d_t-G\hat x_t$ be the measurement error. Omitting the same constant, the joint log posterior $\log\pi(\theta,\varepsilon_{1:T}\mid d_{1:T})$ is
+We now treat the standardized shocks $\varepsilon_{1:T}$ as unknowns alongside $\theta$.
+Their prior is the product of $T$ standard normal densities.
+For each candidate $(\theta,\varepsilon_{1:T})$, the state recursion determines $\hat x_t$ and hence the measurement residual $r_t=d_t-G\hat x_t$ at every date.
+Omitting the same normalizing constant, the joint log posterior $\log\pi(\theta,\varepsilon_{1:T}\mid d_{1:T})$ is
 
 $$
 \mathcal{L}_J(\theta,\varepsilon_{1:T})
@@ -457,7 +467,12 @@ $$
 $$
 
 where $\phi$ and $\phi_{\tau^2 I_2}$ are the densities of $N(0,1)$ and $N(0,\tau^2 I_2)$.
-Integrating the joint posterior density over the shocks gives the posterior for $\theta$ above.
+Integrating the joint posterior density over the shocks gives the marginal posterior for $\theta$,
+
+$$
+\pi(\theta\mid d_{1:T})
+= \int_{\mathbb R^T}\pi(\theta,\varepsilon_{1:T}\mid d_{1:T})\,d\varepsilon_{1:T}.
+$$
 
 Childers et al. {cite}`dssm` use Hamiltonian Monte Carlo to sample parameters and shocks jointly, an alternative to particle filters for estimation in nonlinear models.
 
@@ -497,8 +512,9 @@ joint_value, joint_grad = value_and_gradient(joint_logpost, backend, u, data,
 joint_value
 ```
 
-The table compares $\nabla_\theta\mathcal{L}(\theta)$ and $\nabla_\theta\mathcal{L}_J(\theta,\varepsilon_{1:T})$.
-For the Kalman column we integrate over the shocks before differentiating. For the joint column we hold the simulated shocks fixed.
+The table compares the two log posterior gradients with respect to $\theta$.
+The Kalman column gives $\nabla_\theta\mathcal{L}(\theta)$ after integrating out the shocks.
+The joint column gives $\nabla_\theta\mathcal{L}_J(\theta,\varepsilon_{1:T})$ holding the simulated shocks fixed.
 
 ```{code-cell} julia
 DataFrame(parameter = [:alpha, :beta_draw, :rho],
