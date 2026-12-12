@@ -9,7 +9,7 @@ kernelspec:
   name: julia
 ---
 
-(lssm)=
+(diff_dynamics)=
 ```{raw} html
 <div id="qe-notebook-header" style="text-align:right;">
         <a href="https://quantecon.org/" title="quantecon.org">
@@ -32,27 +32,21 @@ kernelspec:
 
 Many problems in macroeconomics involve simulating dynamic models — whether to explore quantitative counterfactuals and perform numerical experiments (e.g., impulse response and conditional moments) or to estimate structural parameters.
 
-Typically these models are either analyzed as linearized systems, where derivatives and equations for estimation are available in closed form, or simulated as a black box with derivative-free optimizers used to calibrate and estimate parameters.
+We will use automatic differentiation (AD) to compute how the simulated paths change with the shocks and the model parameters.
+We can use these derivatives in calibration, optimization and [Hamiltonian Monte Carlo](https://en.wikipedia.org/wiki/Hamiltonian_Monte_Carlo).
 
-This lecture shows a third path: using automatic differentiation (AD) to differentiate the entire simulation, enabling counterfactual experiments and estimation with gradient-based methods (e.g., optimization or gradient-based samplers such as [Hamiltonian Monte Carlo (HMC)](https://en.wikipedia.org/wiki/Hamiltonian_Monte_Carlo)).
-
-Building on the **linear state space** models from {doc}`linear models <../introduction_dynamics/linear_models>` and the {doc}`kalman filter <../introduction_dynamics/kalman>`, we use [Enzyme.jl](https://enzyme.mit.edu/julia/stable/) to differentiate simulations end-to-end. See {doc}`auto-differentiation <../more_julia/auto_differentiation>` for background on in-place patterns and Enzyme wrappers.
+Building on the {doc}`linear state space model <../introduction_dynamics/linear_models>` and the {doc}`Kalman filter <../introduction_dynamics/kalman>`, we use [Enzyme.jl](https://enzymead.github.io/Enzyme.jl/stable/) to differentiate simulations. See {doc}`automatic differentiation <../more_julia/auto_differentiation>` for background on in-place operations and Enzyme wrappers.
 
 Along the way, you will learn practical patterns for high-performance differentiable code:
 
-* Writing **allocation-free, in-place simulations** that AD can differentiate — a pattern that also provides maximum performance for many non-differentiable use cases
+* Reusing storage in **in-place simulations**
 * Choosing between **forward mode** (efficient for impulse responses and few-parameter sensitivities) and **reverse mode** (efficient for gradients of all structural model parameters with scalar objectives like loss functions)
 * Using **batch tangents** to compute multiple derivatives in a single pass
-* **Verifying correctness** with type-stability checks (`@inferred`), allocation profiling (`@btime`), and finite-difference testing (`EnzymeTestUtils`) — essential in practice for any high-performance code
+* Checking return types with `@inferred`, measuring allocations with `@btime` and comparing derivatives with finite differences using `EnzymeTestUtils`
 * **Calibrating economic models** by plugging AD gradients into optimization routines (e.g., L-BFGS via `Optimization.jl`)
 
-These techniques extend naturally to richer settings — nonlinear dynamics, heterogeneous agent models, and full structural estimation — wherever you need fast, exact gradients of simulated outcomes with respect to parameters.
-
-**Caution**: The code in this lecture is significantly more advanced than some of the other lectures, and requires some experience with both auto-differentiation concepts and a more detailed understanding of type-safety and memory management in Julia.
-
-Enzyme.jl is under active development and while state-of-the-art, it is often bleeding-edge. Some of the patterns shown here may change in future releases. See {doc}`auto-differentiation <../more_julia/auto_differentiation>` for the latest best practices.
-
-In practice, you may find using an LLM valuable for navigating the perplexing error messages of Enzyme.jl. Compilation times can be very slow, and performance intuition is not always straightforward.
+The same techniques apply to nonlinear dynamics and heterogeneous agent models.
+We assume familiarity with Julia's array operations and the distinction between forward and reverse mode.
 
 
 ```{code-cell} julia
@@ -83,56 +77,29 @@ x_{t+1} = A x_t + C w_{t+1}, \qquad
 y_t = G x_t + H v_t
 $$
 
-where $w_{t+1}$ and $v_t$ are i.i.d. standard normal shocks. States $x_t \in \mathbb R^N$ and observations $y_t \in \mathbb R^M$ are stored column-wise.
+The shocks $w_{t+1} \in \mathbb R^K$ and $v_t \in \mathbb R^L$ are independent standard normal vectors, independent across time.
+For $t=0,\ldots,T$, column `t + 1` of `x` and `y` stores $x_t \in \mathbb R^N$ and $y_t \in \mathbb R^M$.
+There are $T$ transitions and $T+1$ observations, so `w` has $T$ columns and `v` has $T+1$.
 
-```{note}
-The implementation below uses `mul!` in two forms: the 3-argument version `mul!(Y, A, X)` computes $Y = A X$ in place, and the 5-argument version `mul!(Y, A, X, α, β)` computes $Y = \alpha A X + \beta Y$ in place. With $\alpha = \beta = 1$ this gives $Y \mathrel{+}= A X$, which lets us accumulate the shock term without a temporary. These operations dispatch to highly optimized, allocation-free, BLAS routines that Julia calls automatically for dense arrays.
-```
-
-See the {doc}`auto-differentiation <../more_julia/auto_differentiation>` lecture for more on efficient in-place operations and `mul!`.
+The three-argument form `mul!(Y, A, X)` writes $AX$ into $Y$.
+The five-argument form `mul!(Y, A, X, 1.0, 1.0)` adds $AX$ to the current contents of $Y$.
+We advance the states one column at a time, then compute all observations at once as $Y = GX + HV$.
 
 ```{code-cell} julia
-function simulate_lss!(x, y, model, x_0, w, v)
+@inline function simulate_lss!(x, y, model, x_0, w, v)
     (; A, C, G, H) = model
-    N, T1 = size(x)
-    M, T1y = size(y)
-    T = size(w, 2)
-
-    @assert T1 == T + 1 == T1y
-    @assert size(v, 2) == T + 1
-    @assert size(A) == (N, N)
-    @assert size(G) == (M, N)
-    @assert size(C, 1) == N
-    @assert size(H, 1) == M
-    @assert length(x_0) == N
-
-    # Enzyme has challenges with activity analysis on broadcasting (.=) assignments
-    @inbounds for i in 1:N
-        x[i, 1] = x_0[i]
+    x[:, 1] .= x_0
+    @views for t in axes(w, 2)
+        mul!(x[:, t + 1], A, x[:, t])
+        mul!(x[:, t + 1], C, w[:, t], 1.0, 1.0)
     end
-    # Apply evolution and observation equations
-    @inbounds for t in 1:T
-        @views mul!(x[:, t + 1], A, x[:, t])             # x_{t+1} = A x_t
-        @views mul!(x[:, t + 1], C, w[:, t], 1.0, 1.0)   # + C w_{t+1}
-
-        @views mul!(y[:, t], G, x[:, t])                 # y_t = G x_t
-        @views mul!(y[:, t], H, v[:, t], 1.0, 1.0)       # + H v_t
-    end
-    # Apply observation equation at T+1
-    @views mul!(y[:, T + 1], G, x[:, T + 1])
-    @views mul!(y[:, T + 1], H, v[:, T + 1], 1.0, 1.0)
-
+    mul!(y, G, x)
+    mul!(y, H, v, 1.0, 1.0)
     return nothing
 end
 ```
 
-```{note}
-We use a manual loop instead of broadcasting (`.=`) for the initial condition assignment because Enzyme has challenges with activity analysis on broadcasting assignments into views/slices. When `x_0` is `Const` but `x` is `Duplicated`, `x[:, 1] .= x_0` triggers a "Detected potential need for runtime activity" error. Plain `Base.copyto!(dest, src)` between two arrays compiles to `memcpy`/`memmove` at the LLVM level, which Enzyme handles natively -- but here we are writing into a column slice of a 2D matrix, so the explicit loop is the cleanest approach. See the {doc}`auto-differentiation <../more_julia/auto_differentiation>` lecture for details.
-```
-
-Crucially, this function modifies the preallocated `x` and `y` arrays in place without any allocations.
-
-We can use this function to simulate from example matrices and a sequence of shocks.
+The simulation writes into the preallocated arrays `x` and `y`. The macro `@views` lets the matrix-vector products use the columns directly.
 
 ```{code-cell} julia
 Random.seed!(1234)
@@ -173,6 +140,13 @@ plot(time, y', lw = 2, xlabel = "t", ylabel = "observation",
 tags: [remove-cell]
 ---
 @testset "Simulation deterministic output" begin
+    @test size(x, 2) == T + 1 == size(y, 2)
+    @test size(v, 2) == T + 1
+    @test size(A) == (N, N)
+    @test size(G) == (M, N)
+    @test size(C, 1) == N
+    @test size(H, 1) == M
+    @test length(x_0) == N
     @test x[1, end] ≈ 0.27597784589218405
     @test x[2, end] ≈ 0.4164300190792034
     @test x[3, end] ≈ -0.3079828870279393
@@ -184,28 +158,20 @@ end
 (simm_lss_diff)=
 ### Differentiating the Simulation
 
-Forward-mode in Enzyme is convenient for impulse-style effects: for example, here we perturb only $w_1$, leaving everything else fixed, and can see the change in the $x$ and $y$ paths.
+We perturb the first component of $w_1$ and hold the initial state, model and all other shocks fixed.
+A single forward pass gives the responses of both $x_t$ and $y_t$ at every date.
 
 ```{code-cell} julia
-# forward-mode on w[1]
-x = zeros(N, T + 1)
-y = zeros(M, T + 1)
 dx = Enzyme.make_zero(x)
-dx_0 = Enzyme.make_zero(x_0)
 dy = Enzyme.make_zero(y)
 dw = Enzyme.make_zero(w)
-dw[1] = 1.0                         # unit perturbation to first shock
+dw[1, 1] = 1.0
 
-autodiff(Forward,
-         simulate_lss!,
-         Duplicated(x, dx),
-         Duplicated(y, dy),
-         Const(model), # leaving model fixed
-         Duplicated(x_0, dx_0), # won't perturb
-         Duplicated(w, dw), # perturbing w
-         Const(v))
+autodiff(Forward, simulate_lss!,
+         Duplicated(x, dx), Duplicated(y, dy),
+         Const(model), Const(x_0), Duplicated(w, dw), Const(v))
 
-dx[:, 1:3]   # early-state sensitivities (impulse response flavor)
+dx[:, 1:3]
 ```
 
 ```{code-cell} julia
@@ -219,14 +185,15 @@ tags: [remove-cell]
 end
 ```
 
-Batch tangents let us reuse one primal evaluation while seeding multiple partials. Below we differentiate with respect to two entries of $A$ in one call; Enzyme accumulates the tangents into separate shadow arrays.
+Batch tangents let us differentiate with respect to $A_{11}$ and $A_{21}$ in one call.
+Enzyme writes the two paths of derivatives into separate shadow arrays.
 
 ```{code-cell} julia
 dx_batch = (Enzyme.make_zero(x), Enzyme.make_zero(x))
 dy_batch = (Enzyme.make_zero(y), Enzyme.make_zero(y))
 dmodels = (Enzyme.make_zero(model), Enzyme.make_zero(model))
-dmodels[1].A[1] = 1.0
-dmodels[2].A[2] = 1.0
+dmodels[1].A[1, 1] = 1.0
+dmodels[2].A[2, 1] = 1.0
 
 autodiff(Forward,
          simulate_lss!,
@@ -236,25 +203,24 @@ autodiff(Forward,
          Const(x_0),
          Const(w),
          Const(v))
-@show dy_batch[1], dy_batch[2];
+display(dy_batch[1])
+display(dy_batch[2])
 ```
 
-Note that in these cases we are able to see the effect of the perturbation on all calculated quantities through the simulation, and not simply a single scalar output.
+The first column of each output is zero because $y_0 = Gx_0 + Hv_0$ does not depend on $A$.
 
 ### Differentiating Functions of Simulation
 
 Often we care about scalars of the simulated paths. For example, the average of the first observable is
 
 $$
-g(w, v, \theta) = \frac{1}{T+1} \sum_{t=0}^T y_{1,t}.
+g(w, v) = \frac{1}{T+1} \sum_{t=0}^T y_{1,t}.
 $$
 
-Reverse-mode gives the gradient with respect to all shocks in one sweep while holding parameters fixed.
+One reverse pass gives $\nabla_w g$ and $\nabla_v g$ with the model and initial state fixed.
 
 ```{code-cell} julia
-function mean_first_observation(y)
-    return mean(@view y[1, :]) # view to avoid allocation
-end
+mean_first_observation(y) = mean(@view y[1, :])
 
 function g(x, y, model, x_0, w, v)
     simulate_lss!(x, y, model, x_0, w, v)
@@ -294,114 +260,59 @@ tags: [remove-cell]
 end
 ```
 
-These examples mirror the larger workflow: write allocation-free, in-place simulations, seed tangents with `Duplicated`, and use forward or reverse mode depending on whether you want many outputs per input (forward) or many inputs to one scalar (reverse). In all cases, mutated arguments must be passed as `Duplicated`.
-
-Functions which internally allocate buffers will need to ensure that those buffers have the appropriate element type (i.e., dual numbers when active). This can be achieved by propagating `eltype` from an active argument. The `gradient` convenience wrapper handles the `Duplicated` bookkeeping automatically, so the calling code is simpler than the manual `autodiff` pattern above.
+The arrays `x_rev` and `y_rev` carry derivatives from the shocks to the mean, so both require shadows.
+We can also allocate the arrays inside the function and let `gradient` set up the shadows for us.
+Here we differentiate with respect to the model matrices, the initial state and both shock sequences.
+We display the derivatives with respect to the entries of $A$.
 
 ```{code-cell} julia
-function g2(model, x_0, w, v)
-    x = zeros(eltype(x_0), N, T + 1)
-    y = zeros(eltype(x_0), M, T + 1)
+@inline function g2(model, x_0, w, v)
+    T = size(w, 2)
+    x = similar(model.A, length(x_0), T + 1)
+    y = similar(model.A, size(model.G, 1), T + 1)
     simulate_lss!(x, y, model, x_0, w, v)
     return mean_first_observation(y)
 end
-g2(model, x_0, w, v)
-gradient(Reverse, g2, model, x_0, w, v)
+
+dmodel, dx_0, dw, dv = gradient(Reverse, g2, model, x_0, w, v)
+dmodel.A
 ```
 
 
 ### Calibration
 
-Reverse-mode in particular can be useful for calibration with simulated dynamics.
+Suppose we want to choose $a = A_{11}$ so the sample mean of the first observable is close to a target $y^*$.
+Holding the simulated shocks fixed, we minimize
 
-For example, consider if our $A$ matrix was parameterized by a scalar $a$ in its upper left corner, and we wanted to calibrate $a$ so that the time average of the first observation matched a target value $y^* = 0$.
+$$
+L(a) = \left(\frac{1}{T+1} \sum_{t=0}^T y_{1,t}(a) - y^*\right)^2.
+$$
 
-
-For some technical reasons discussed below, we add a second method of `simulate_lss!` that takes the model parameters as individual matrices rather than a named tuple. A version that works with the original named-tuple method is given in the next subsection.
+In [Optimization.jl](https://github.com/SciML/Optimization.jl), `u` contains the variables we optimize over and `p` holds the fixed inputs.
+Here only `A` depends on `u`. Inlining `g2` and `simulate_lss!` lets Enzyme track the four matrices in the named tuple separately.
 
 ```{code-cell} julia
-function simulate_lss!(x, y, A, C, G, H, x_0, w, v)
-    N, T1 = size(x)
-    M, T1y = size(y)
-    T = size(w, 2)
-
-    @assert T1 == T + 1 == T1y
-    @assert size(v, 2) == T + 1
-    @assert size(A) == (N, N)
-    @assert size(G) == (M, N)
-    @assert size(C, 1) == N
-    @assert size(H, 1) == M
-    @assert length(x_0) == N
-
-    # Enzyme has challenges with activity analysis on broadcasting (.=) assignments
-    @inbounds for i in 1:N
-        x[i, 1] = x_0[i]
-    end
-    # Apply evolution and observation equations
-    @inbounds for t in 1:T
-        @views mul!(x[:, t + 1], A, x[:, t])             # x_{t+1} = A x_t
-        @views mul!(x[:, t + 1], C, w[:, t], 1.0, 1.0)   # + C w_{t+1}
-
-        @views mul!(y[:, t], G, x[:, t])                 # y_t = G x_t
-        @views mul!(y[:, t], H, v[:, t], 1.0, 1.0)       # + H v_t
-    end
-    # Apply observation equation at T+1
-    @views mul!(y[:, T + 1], G, x[:, T + 1])
-    @views mul!(y[:, T + 1], H, v[:, T + 1], 1.0, 1.0)
-
-    return nothing
-end
-
-function parameterized_A(a)
-    return [a 0.1 0.0; 0.0 0.7 0.1; 0.0 0.0 0.6]
-end
-
 function loss(u, p)
     (; x_0, w, v, y_target, C, G, H) = p
-    T = size(w, 2)
-    a = u[1]
-
-    A = parameterized_A(a)
-
-    # Allocate buffers and simulate
-    x = zeros(eltype(A), length(x_0), T + 1)
-    y = zeros(eltype(A), size(G, 1), T + 1)
-    simulate_lss!(x, y, A, C, G, H, x_0, w, v)
-
-    y_mean = mean_first_observation(y)
-    return (y_mean - y_target)^2
+    A = [u[1] 0.1 0.0
+         0.0 0.7 0.1
+         0.0 0.0 0.6]
+    model = (; A, C, G, H)
+    return (g2(model, x_0, w, v) - y_target)^2
 end
 ```
 
+We use `AutoEnzyme()` for the derivative and L-BFGS to minimize the loss.
 
-There are a few tricks to note here, which work around challenges with using Enzyme in its current state.
-
-- With the SciML packages, such as [Optimization.jl](https://github.com/SciML/Optimization.jl), the `AutoEnzyme()` automatically determines which variables to mark as `Active` following certain patterns
-- In particular, `p` holds parameters assumed to be constant during optimization, while `u` holds the optimization variables.
-- Enzyme generally avoids allocations, but allocation is necessary here since we need to create a new model with the appropriate `a` value.
-- For the buffers, note the use of `eltype(A)` to ensure the correct type, since the `A` matrix itself will be differentiable.
-
-
-Using this setup, we can create the `p` parameter named tuple, none of which will be differentiable, and then use the LBFGS optimizer in OptimizationOptimJL to find the optimal `a` value.
-
-```{code-cell} julia 
+```{code-cell} julia
 y_target = 0.0
-
-# Bundle parameters into a named tuple
 p = (; x_0, w, v, y_target, C, G, H)
-
-# Initial Guess for 'a'
 u_0 = [0.8]
 
-println("Initial a=$(u_0[1]), Loss: $(loss(u_0, p))")
-
-# Define the problem type, associate initial condition and parameters
-# AutoEnzyme() will handle the AD setup
 optf = OptimizationFunction(loss, AutoEnzyme())
 prob = OptimizationProblem(optf, u_0, p)
-
 sol = solve(prob, OptimizationOptimJL.LBFGS())
-println("Final a=$(sol.u[1]), Loss: $(loss(sol.u, p))")
+(; a = sol.u[1], initial_loss = loss(u_0, p), final_loss = sol.objective)
 ```
 
 ```{code-cell} julia
@@ -412,81 +323,17 @@ tags: [remove-cell]
     @test sol.u[1] ≈ -0.3793575810829518 rtol = 1e-4
     @test loss(sol.u, p) ≈ 0.0006086293962801094 rtol = 1e-4
     @test loss(sol.u, p) < 0.01
-end
-```
-
-### Calibration with More Complicated Types
-
-The previous calibration used the individual-matrix method of `simulate_lss!` to sidestep a subtlety: when some fields of a named tuple are active (depend on the optimization variable) and others are constant, Enzyme needs help distinguishing them. The following version shows how to use the original named-tuple method by "laundering" the constant matrices through `copy`, so that Enzyme sees all fields as local variables with consistent activity.
-
-```{code-cell} julia
-function loss_2(u, p)
-
-    # Unpack constants
-    (; x_0, w, v, y_target, C, G, H) = p
-    T = size(w, 2)
-    a = u[1]
-
-    A = parameterized_A(a) # A is Active (depends on u)
-
-    # Trick: "Launder" the constants by copying them.
-    # Creates new locals that Enzyme sees as "Local Active Variables"
-    # Now build the struct with homogeneous (all local) variables
-    model = (; A, C = copy(C), G = copy(G), H = copy(H))
-
-    # Allocate buffers and simulate
-    x = zeros(eltype(A), length(x_0), T + 1)
-    y = zeros(eltype(A), size(G, 1), T + 1)
-    simulate_lss!(x, y, model, x_0, w, v)
-
-    y_mean = mean_first_observation(y)
-    return (y_mean - y_target)^2
-end
-```
-
-This version uses our original `simulate_lss!` function, which takes a named tuple for the model parameters. Note that it contains a trick where the constant parameters `C`, `G`, and `H` are "laundered" by copying them into new local variables before building the named tuple. This ensures that Enzyme can properly analyze which variables are active versus constant when creating the named tuple.
-
-The `simulate_lss!` approach that splits out the `A` matrix might be more efficient for large $C, G, H$ since it avoids the copies, but it may not matter in practice.
-
-The other code is identical with this new loss.
-
-```{code-cell} julia 
-y_target = 0.0
-
-# Bundle parameters into a named tuple
-p = (; x_0, w, v, y_target, C, G, H)
-
-# Initial Guess for 'a'
-u_0 = [0.8]
-
-println("Initial a=$(u_0[1]), Loss: $(loss_2(u_0, p))")
-
-# Define the problem type, associate initial condition and parameters
-# AutoEnzyme() will handle the AD setup
-optf = OptimizationFunction(loss_2, AutoEnzyme())
-prob = OptimizationProblem(optf, u_0, p)
-
-sol = solve(prob, OptimizationOptimJL.LBFGS())
-println("Final a=$(sol.u[1]), Loss: $(loss_2(sol.u, p))")
-```
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-@testset "Calibration v2 (named-tuple loss)" begin
-    @test sol.u[1] ≈ -0.3793575810829518 rtol = 1e-4
-    @test loss_2(sol.u, p) ≈ loss(sol.u, p) rtol = 1e-8
+    @test sol.objective ≈ loss(sol.u, p) rtol = 1e-8
 end
 ```
 
 ## Verifying High-Performance Differentiable Code
 
-For any high-performance differentiable simulation, it is important to verify that the code is type-stable, allocation-free, and that the AD produces correct gradients. This section collects the key checks in one place.
+We can check how much memory the simulation allocates and compare the derivatives with finite differences.
 
 ### Type Stability
 
-Returning to the `simulate_lss!` function from {ref}`simm_lss`, we first verify that the code is type-stable. The following call is silent, which indicates there are no type-stability issues.
+For the simulation in {ref}`simm_lss`, `@inferred` checks that Julia infers the return type `Nothing`.
 
 ```{code-cell} julia
 @inferred simulate_lss!(x, y, model, x_0, w, v)
@@ -497,11 +344,7 @@ Returning to the `simulate_lss!` function from {ref}`simm_lss`, we first verify 
 Next we check that the simulation does not allocate any memory during execution.
 
 ```{code-cell} julia
-using BenchmarkTools
-function count_allocs()
-    return simulate_lss!(x, y, model, x_0, w, v)
-end
-@btime count_allocs()
+@btime simulate_lss!($x, $y, $model, $x_0, $w, $v)
 ```
 
 ### AD Correctness with Finite Differences
@@ -510,7 +353,8 @@ For complicated functions such as simulations, we cannot assume that Enzyme (or 
 
 #### Forward Mode
 
-Returning to the forward-mode differentiation from {ref}`simm_lss_diff`, we verify the tangents are correct. When using in-place functions that mutate their arguments, `test_forward` requires that the mutated arguments are returned as output, which can be done with a small wrapper.
+To check the state and observation paths from {ref}`simm_lss_diff`, we return both arrays from a small wrapper.
+This gives `test_forward` the outputs whose derivatives we want to compare with finite differences. Here we perturb the initial state.
 
 ```{code-cell} julia
 function test_forward_simulate_lss!(x, y, model, x_0, w, v)
@@ -524,12 +368,14 @@ test_forward(test_forward_simulate_lss!,
              (model, Const),
              (x_0, Duplicated),
              (w, Const),
-             (v, Const))
+             (v, Const);
+             testset_name = "State and observation paths");
 ```
 
 #### Reverse Mode
 
-Unlike `test_forward`, the `test_reverse` utility requires a scalar-valued function. We can apply it to the `g` function defined in the reverse-mode section above.
+For `test_reverse` we use the scalar mean `g` and mark its return value `Active`.
+We first differentiate with respect to the shocks, then with respect to the model and the initial state.
 
 ```{code-cell} julia
 x_rev = zeros(N, T + 1)
@@ -542,7 +388,8 @@ test_reverse(g,
              (model, Const),
              (x_0, Const),
              (w, Duplicated),
-             (v, Duplicated))
+             (v, Duplicated);
+             testset_name = "Mean with respect to shocks");
 
 # Or with a different set of active arguments
 test_reverse(g,
@@ -552,5 +399,6 @@ test_reverse(g,
              (model, Duplicated),
              (x_0, Duplicated),
              (w, Const),
-             (v, Const))
+             (v, Const);
+             testset_name = "Mean with respect to model and initial state");
 ```
