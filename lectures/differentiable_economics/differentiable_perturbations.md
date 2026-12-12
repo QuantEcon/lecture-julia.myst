@@ -30,7 +30,7 @@ kernelspec:
 ## Overview
 
 We often approximate nonlinear macroeconomic models by linearizing or log-linearizing their equilibrium conditions around a nonstochastic steady state.
-We will solve the resulting system in Julia, differentiate the solution using {doc}`Automatic Differentiation <../more_julia/auto_differentiation>`, and compute likelihood gradients for estimation as in [Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#differentiating-the-kalman-filter).
+We will solve the resulting system in Julia, differentiate the solution using {doc}`Automatic Differentiation <../more_julia/auto_differentiation>`, and use the Kalman filter from [Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#differentiating-the-kalman-filter) to differentiate the log posterior.
 
 We use the canonical form in {cite}`schmittgrohe2004` and Klein's generalized Schur method {cite}`klein2000`.
 Dynare provides a more comprehensive system for solving and estimating these models {cite}`juillard1996dynare` {cite}`barillas2010practicing`.
@@ -42,9 +42,10 @@ We use the canonical real business cycle (RBC) model to illustrate a simplified 
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["DataFrames", "DifferentiationInterface", "Enzyme", "ForwardDiff", "LaTeXStrings", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["DataFrames", "DifferentiationInterface", "Distributions", "Enzyme", "ForwardDiff", "LaTeXStrings", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LaTeXStrings, LinearAlgebra, Plots, Random
 using DataFrames: DataFrame
+using Distributions: Beta, Gamma, Normal, logpdf, truncated
 using MatrixEquationsAD: klein_map
 using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant, jacobian, value_and_gradient
 import Enzyme, ForwardDiff
@@ -163,7 +164,7 @@ function rbc_matrices(p)
     return A, B
 end
 
-p = [0.36, 0.99, 0.025, 0.90]
+p = [0.30, 0.998, 0.025, 0.90]
 A, B = rbc_matrices(p);
 ```
 
@@ -227,10 +228,10 @@ $$
 \qquad t=0,\ldots,T.
 $$
 
-We set $\varepsilon_0=1$ for a one-standard-deviation productivity shock and compute the response recursively.
+We set $\sigma=0.005$ and $\varepsilon_0=1$, so the impulse raises total factor productivity (TFP) by about $0.5\%$ on impact.
 
 ```{code-cell} julia
-function consumption_irf(p; epsilon_0 = 1.0, sigma = 0.01, T = 40)
+function consumption_irf(p, sigma; epsilon_0 = 1.0, T = 40)
     A, B = rbc_matrices(p)
     (; g_x, h_x) = klein_map(A, B)
     x = [0.0, sigma * epsilon_0]  # impulse at time 0
@@ -242,7 +243,8 @@ function consumption_irf(p; epsilon_0 = 1.0, sigma = 0.01, T = 40)
     return response
 end
 
-irf = consumption_irf(p)
+sigma = 0.005
+irf = consumption_irf(p, sigma)
 horizons = 0:(length(irf) - 1)
 plot(horizons, irf, xlabel = L"t", ylabel = L"\mathrm{IRF}_c(t,1;p)",
      legend = false, lw = 2)
@@ -266,8 +268,8 @@ We use forward mode for the IRF Jacobian, calling both ForwardDiff and Enzyme th
 ---
 tags: [hide-output]
 ---
-J = jacobian(consumption_irf, AutoForwardDiff(), p)
-J_enzyme = jacobian(consumption_irf, AutoEnzyme(mode = Enzyme.Forward), p);
+J = jacobian(consumption_irf, AutoForwardDiff(), p, Constant(sigma))
+J_enzyme = jacobian(consumption_irf, AutoEnzyme(mode = Enzyme.Forward), p, Constant(sigma));
 ```
 
 ```{code-cell} julia
@@ -282,10 +284,10 @@ plot(horizons, J[:, 4], xlabel = L"t",
      legend = false, lw = 2)
 ```
 
-Here the derivative is positive on impact, so greater persistence increases the initial consumption response.
+For these parameter values, the derivative is positive on impact, so greater persistence increases the initial consumption response.
 For other sensitivities of simulated paths, see [Differentiating the Simulation](https://julia.quantecon.org/differentiable_economics/differentiable_dynamics.html#simm-lss-diff).
 
-## A Likelihood for Consumption and Output
+## Observations and Priors
 
 Let $d_t$ contain the observed log deviations of consumption and output from steady state.
 Since $\hat c_t=g_x\hat x_t$ and log output deviates by $\alpha\hat k_t+a_t$, the observation equation is
@@ -297,20 +299,55 @@ v_t \overset{\mathrm{iid}}{\sim} N(0,I_2),
 $$
 
 where the measurement errors are independent of the productivity shocks.
-Including the shock scale $\sigma$ and the measurement-error scale $\tau>0$ gives $\theta = (\alpha,\beta,\delta,\rho,\sigma,\tau)$.
+We set the measurement error standard deviation to $\tau=0.0005$, or about $0.05\%$ in levels.
+With $\hat x_0=0$ and no measurement error, $T$ productivity shocks would determine all $2T$ observations at given parameter values.
+The data distribution would be singular and the joint posterior would be confined to paths that fit the data exactly.
+
+Following the RBC example in {cite}`dssm`, we fix $\delta$, $\sigma$ and $\tau$ and use the parameters
+
+$$
+\theta = (\alpha,\beta_{\mathrm{draw}},\rho), \qquad
+\beta_{\mathrm{draw}} = 100(\beta^{-1}-1).
+$$
+
+We use the paper's independent priors
+
+$$
+\begin{aligned}
+\alpha &\sim N(0.30,0.025^2) \text{ truncated to } [0.20,0.50], \\
+\beta_{\mathrm{draw}} &\sim \mathrm{Gamma}(6.25,0.04), \\
+\rho &\sim \mathrm{Beta}(2.625,2.625).
+\end{aligned}
+$$
+
+The Gamma parameters are shape and scale, giving mean $0.25$ and standard deviation $0.10$.
+The Beta prior has mean $0.50$ and standard deviation $0.20$.
 
 ```{code-cell} julia
-function rbc_state_space(theta)
-    A, B = rbc_matrices(theta[1:4])
+function logprior(theta)
+    alpha, beta_draw, rho = theta
+    return logpdf(truncated(Normal(0.30, 0.025), 0.20, 0.50), alpha) +
+           logpdf(Gamma(6.25, 0.04), beta_draw) +
+           logpdf(Beta(2.625, 2.625), rho)
+end
+```
+
+We differentiate with respect to $\beta_{\mathrm{draw}}$ itself. To solve the model, we recover $\beta = (1 + \beta_{\mathrm{draw}}/100)^{-1}$.
+
+```{code-cell} julia
+function rbc_state_space(theta, fixed)
+    alpha, beta_draw, rho = theta
+    (; delta, sigma, tau) = fixed
+    beta = 1 / (1 + beta_draw / 100)
+    A, B = rbc_matrices([alpha, beta, delta, rho])
     (; g_x, h_x) = klein_map(A, B)
-    alpha, sigma, tau = theta[1], theta[5], theta[6]
     G = vcat(g_x, [alpha 1.0])
     eta = [0.0, sigma]
     return (; h_x, G, eta, tau)
 end
 ```
 
-For the simulation and both likelihoods, set $\hat x_0=0$ and take the first observation after the shock $\varepsilon_1$.
+We start at $\hat x_0=0$ and take the first observation after the shock $\varepsilon_1$.
 Column $t$ of `eta * shocks'` is $\eta\varepsilon_t$. We add $h_x\hat x_{t-1}$ starting at $t=2$.
 
 ```{code-cell} julia
@@ -322,8 +359,10 @@ function rbc_states(h_x, eta, shocks)
     return x
 end
 
-theta = [p; 0.01; 0.002]
-(; h_x, G, eta, tau) = rbc_state_space(theta)
+alpha, beta, delta, rho = p
+theta = [alpha, 100 * (1 / beta - 1), rho]
+fixed = (; delta, sigma, tau = 0.0005)
+(; h_x, G, eta, tau) = rbc_state_space(theta, fixed)
 rng = Xoshiro(123)
 T = 80
 shocks = randn(rng, T)
@@ -332,6 +371,8 @@ observations = G * x + tau * randn(rng, 2, T)
 plot(1:T, observations', label = ["Consumption" "Output"],
      xlabel = L"t", ylabel = "Log deviation")
 ```
+
+## The Posterior for the Parameters
 
 The {doc}`Kalman filter <../introduction_dynamics/kalman>` gives the mean $\mu_t$ and covariance $P_t$ of $\hat x_t$ conditional on $d_{1:t-1}$.
 Since $\hat x_1=\eta\varepsilon_1$, we start with $\mu_1=0$ and $P_1=\eta\eta^\top$.
@@ -354,8 +395,8 @@ $$
 We use the same Cholesky factorization of $S_t$ for $\ell_t$ and the Kalman gain $K_t=P_t G^\top S_t^{-1}$.
 
 ```{code-cell} julia
-function kalman_loglik(theta, observations)
-    (; h_x, G, eta, tau) = rbc_state_space(theta)
+function kalman_loglik(theta, observations, fixed)
+    (; h_x, G, eta, tau) = rbc_state_space(theta, fixed)
     mu = zeros(eltype(theta), 2)
     Q = eta * eta'
     P = Q
@@ -378,39 +419,47 @@ function kalman_loglik(theta, observations)
 end
 ```
 
-We hold the observations fixed and evaluate the gradient at the generating parameters,
-
-$$
-\nabla_\theta\ell(\theta)=\sum_{t=1}^T\nabla_\theta\ell_t(\theta).
-$$
-
-In reverse mode, the rule for `klein_map` maps derivatives of $\ell$ with respect to $(g_x,h_x)$ back to derivatives with respect to $(A,B)$.
-
-```{code-cell} julia
-backend = AutoEnzyme(mode = Enzyme.Reverse)
-data = Constant(observations)
-loglik, grad = value_and_gradient(kalman_loglik, backend, theta, data)
-loglik
-```
-
-## A Joint Likelihood for Parameters and Shocks
-
-Given $\theta$ and the standardized shocks $\varepsilon_{1:T}$, the state recursion determines $\hat x_t$ at every date.
-Let $r_t=d_t-G\hat x_t$ be the measurement error. The joint log density is
+The Kalman filter integrates out the productivity shocks.
+Let $\pi(\theta)$ be the prior density. Omitting the normalizing constant, the log posterior $\log\pi(\theta\mid d_{1:T})$ and its gradient are
 
 $$
 \begin{aligned}
-\ell_J(\theta,\varepsilon_{1:T})
-&= \log p_\theta(d_{1:T},\varepsilon_{1:T}\mid\hat x_0=0) \\
-&= \sum_{t=1}^T \log\phi(\varepsilon_t)
- + \sum_{t=1}^T \log\phi_{\tau^2 I_2}(r_t),
+\mathcal{L}(\theta) &= \log\pi(\theta) + \ell(\theta),\\
+\nabla_\theta\mathcal{L}(\theta)
+&= \nabla_\theta\log\pi(\theta) + \sum_{t=1}^T\nabla_\theta\ell_t(\theta).
 \end{aligned}
 $$
 
-where $\phi$ and $\phi_{\tau^2 I_2}$ are the densities of $N(0,1)$ and $N(0,\tau^2 I_2)$.
-Integrating the joint density over the shocks gives the Kalman likelihood.
+We evaluate the gradient at the generating parameters, holding $d_{1:T}$, $\delta$, $\sigma$ and $\tau$ fixed.
+In reverse mode, the rule for `klein_map` maps derivatives with respect to $(g_x,h_x)$ back to derivatives with respect to $(A,B)$.
 
-Childers et al. {cite}`dssm` combine $\ell_J$ with a log prior on $\theta$ and use Hamiltonian Monte Carlo to sample parameters and shocks jointly, an alternative to particle filters for estimation in nonlinear models.
+```{code-cell} julia
+function kalman_logpost(theta, observations, fixed)
+    return logprior(theta) + kalman_loglik(theta, observations, fixed)
+end
+
+backend = AutoEnzyme(mode = Enzyme.Reverse)
+data = Constant(observations)
+logpost, grad = value_and_gradient(kalman_logpost, backend, theta, data,
+                                   Constant(fixed))
+logpost
+```
+
+## The Joint Posterior for Parameters and Shocks
+
+Given $\theta$ and the standardized shocks $\varepsilon_{1:T}$, the state recursion determines $\hat x_t$ at every date.
+Let $r_t=d_t-G\hat x_t$ be the measurement error. Omitting the same constant, the joint log posterior $\log\pi(\theta,\varepsilon_{1:T}\mid d_{1:T})$ is
+
+$$
+\mathcal{L}_J(\theta,\varepsilon_{1:T})
+= \log\pi(\theta) + \sum_{t=1}^T \log\phi(\varepsilon_t)
+ + \sum_{t=1}^T \log\phi_{\tau^2 I_2}(r_t),
+$$
+
+where $\phi$ and $\phi_{\tau^2 I_2}$ are the densities of $N(0,1)$ and $N(0,\tau^2 I_2)$.
+Integrating the joint posterior density over the shocks gives the posterior for $\theta$ above.
+
+Childers et al. {cite}`dssm` use Hamiltonian Monte Carlo to sample parameters and shocks jointly, an alternative to particle filters for estimation in nonlinear models.
 
 As in the [terminal-observation example in Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#reverse-mode-ad-sensitivity-of-the-terminal-observation), we differentiate with respect to every process shock in one reverse pass.
 Here the input and the corresponding gradient are
@@ -418,16 +467,16 @@ Here the input and the corresponding gradient are
 $$
 u = \begin{bmatrix}\theta \\ \varepsilon_{1:T}\end{bmatrix},
 \qquad
-\nabla_u\ell_J =
+\nabla_u\mathcal{L}_J =
 \begin{bmatrix}
-\nabla_\theta\ell_J \\ \nabla_{\varepsilon_{1:T}}\ell_J
+\nabla_\theta\mathcal{L}_J \\ \nabla_{\varepsilon_{1:T}}\mathcal{L}_J
 \end{bmatrix}.
 $$
 
 ```{code-cell} julia
-function joint_loglik(u, observations)
-    theta, shocks = u[1:6], u[7:end]
-    (; h_x, G, eta, tau) = rbc_state_space(theta)
+function joint_logpost(u, observations, fixed)
+    theta, shocks = u[1:3], u[4:end]
+    (; h_x, G, eta, tau) = rbc_state_space(theta, fixed)
     x = rbc_states(h_x, eta, shocks)
     residuals = observations - G * x  # columns r_t
     # Sum log phi(epsilon_t) over t
@@ -435,7 +484,7 @@ function joint_loglik(u, observations)
     # Sum log phi_{tau^2 I_2}(r_t) over t
     log_obs = -(length(residuals) * log(2 * pi * tau^2) +
                 sum(abs2, residuals) / tau^2) / 2
-    return log_shocks + log_obs
+    return logprior(theta) + log_shocks + log_obs
 end
 ```
 
@@ -443,20 +492,21 @@ We evaluate both blocks at the parameters and shocks that generated the data, ho
 
 ```{code-cell} julia
 u = [theta; shocks]
-joint_value, joint_grad = value_and_gradient(joint_loglik, backend, u, data)
+joint_value, joint_grad = value_and_gradient(joint_logpost, backend, u, data,
+                                             Constant(fixed))
 joint_value
 ```
 
-The table compares $\nabla_\theta\ell(\theta)$ and $\nabla_\theta\ell_J(\theta,\varepsilon_{1:T})$.
-The Kalman likelihood integrates over the shocks. The joint derivative holds the simulated shocks fixed.
+The table compares $\nabla_\theta\mathcal{L}(\theta)$ and $\nabla_\theta\mathcal{L}_J(\theta,\varepsilon_{1:T})$.
+For the Kalman column we integrate over the shocks before differentiating. For the joint column we hold the simulated shocks fixed.
 
 ```{code-cell} julia
-DataFrame(parameter = [:alpha, :beta, :delta, :rho, :sigma, :tau],
+DataFrame(parameter = [:alpha, :beta_draw, :rho],
           kalman_grad = round.(grad; digits = 2),
-          joint_grad = round.(joint_grad[1:6]; digits = 2))
+          joint_grad = round.(joint_grad[1:3]; digits = 2))
 ```
 
-For $t=1,\ldots,T$, `joint_grad[6 + t]` gives $\partial\ell_J/\partial\varepsilon_t$.
+For $t=1,\ldots,T$, `joint_grad[3 + t]` gives $\partial\mathcal{L}_J/\partial\varepsilon_t$.
 We plot $\varepsilon_t$ above the corresponding derivative, with a separate color scale for each row.
 
 ```{code-cell} julia
@@ -467,7 +517,8 @@ function shock_strip(values, title)
 end
 
 draws = shock_strip(shocks, L"\varepsilon_t")
-grads = shock_strip(joint_grad[7:end], L"\partial\ell_J/\partial\varepsilon_t")
+grads = shock_strip(joint_grad[4:end],
+                    L"\partial\mathcal{L}_J/\partial\varepsilon_t")
 plot!(grads, xlabel = L"t")
 plot(draws, grads, layout = (2, 1), size = (720, 300))
 ```
