@@ -32,7 +32,7 @@ kernelspec:
 We often approximate nonlinear macroeconomic models by linearizing or log-linearizing their equilibrium conditions around a nonstochastic steady state.
 We will solve the resulting system in Julia and use {doc}`Automatic Differentiation <../more_julia/auto_differentiation>` to differentiate its impulse responses.
 
-We use the canonical form in {cite}`schmittgrohe2004` and Klein's generalized Schur method {cite}`klein2000`.
+We use the canonical form in {cite}`schmittgrohe2004` and solve the linearized model using a generalized Schur decomposition.
 Dynare provides a more comprehensive system for solving and estimating these models {cite}`juillard1996dynare` {cite}`barillas2010practicing`.
 Under [Dynare's default timing convention](https://www.dynare.org/manual/the-model-file.html#predetermined_variables), capital used in production at date $t$ is `k(-1)`. Here we write it as $k_t$.
 
@@ -48,7 +48,7 @@ tags: [hide-output]
 ---
 using Pkg; pkgs = ["DifferentiationInterface", "Distributions", "Enzyme", "ForwardDiff", "LaTeXStrings", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LaTeXStrings, LinearAlgebra, Plots, Random
-using Distributions: Beta, Gamma, Normal, logpdf, truncated
+using Distributions: Beta, Gamma, Normal, Truncated, logpdf, truncated
 using MatrixEquationsAD: klein_map
 using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant, jacobian, value_and_gradient
 import Enzyme, ForwardDiff
@@ -63,22 +63,20 @@ $$
 \mathbb E_t \mathcal H(y_{t+1}, y_t, x_{t+1}, x_t; p) = 0.
 $$
 
-Given the shock loading matrix $\eta$, we seek a policy $g$ and a transition function $h$ such that
-
-$$
-y_t = g(x_t; p), \qquad
-x_{t+1} = h(x_t; p) + \eta \varepsilon_{t+1}, \qquad
-\mathbb E_t \varepsilon_{t+1} = 0.
-$$
-
-The nonstochastic steady state solves $\mathcal H(\bar y,\bar y,\bar x,\bar x;p)=0$.
-At zero uncertainty, $g(\bar x;p)=\bar y$ and $h(\bar x;p)=\bar x$.
+The nonstochastic steady state $(\bar x,\bar y)$ solves $\mathcal H(\bar y,\bar y,\bar x,\bar x;p)=0$.
 Write $\hat x_t=x_t-\bar x$ and $\hat y_t=y_t-\bar y$.
-For a log-linearization, express the relevant variables in logs before taking these deviations.
+For a log-linearization, express the relevant positive variables in logs before computing deviations and derivatives.
 
-Subscripts denote partial derivatives at the steady state, with a prime indicating a next-period argument.
-For example, $(\mathcal H_{x'})_{ij}=\partial\mathcal H_i/\partial x_{t+1,j}$ and $(g_x)_{ij}=\partial g_i/\partial x_j$.
-The first-order Taylor expansion gives
+Given the shock loading matrix $\eta$, we seek a linear policy and transition law
+
+$$
+\hat y_t = g_x(p)\hat x_t, \qquad
+\hat x_{t+1} = h_x(p)\hat x_t + \eta\varepsilon_{t+1}, \qquad
+\mathbb E_t\varepsilon_{t+1}=0.
+$$
+
+To find the matrices $g_x$ and $h_x$, linearize the equilibrium conditions at the steady state.
+With states ordered before controls, this gives
 
 $$
 \underbrace{\begin{bmatrix}\mathcal H_{x'} & \mathcal H_{y'}\end{bmatrix}}_{A}
@@ -87,20 +85,8 @@ $$
 \begin{bmatrix}\hat x_t \\ \hat y_t\end{bmatrix} = 0.
 $$
 
-Expanding $g$ and $h$ to first order gives the {doc}`linear state space model <../introduction_dynamics/linear_models>`
-
-$$
-\hat y_t = g_x \hat x_t, \qquad
-\hat x_{t+1} = h_x \hat x_t + \eta \varepsilon_{t+1}.
-$$
-
-Substitute the policy and transition into the linearized equilibrium conditions.
-The coefficient on $\hat x_t$ must vanish, so $g_x$ and $h_x$ solve
-
-$$
-\mathcal H_x + \mathcal H_y g_x
-+ (\mathcal H_{x'} + \mathcal H_{y'} g_x) h_x = 0.
-$$
+Subscripts denote partial derivatives at the steady state. For example, $\mathcal H_{x'}$ and $\mathcal H_x$ are the derivatives with respect to $x_{t+1}$ and $x_t$.
+See {cite}`schmittgrohe2004` for the derivation and {doc}`Linear State Space Models <../introduction_dynamics/linear_models>` for the resulting dynamics.
 
 ## A Real Business Cycle Model
 
@@ -173,42 +159,47 @@ A, B = rbc_matrices(p);
 
 ## Computing the Policy
 
-Klein's method selects the paths that converge back to the steady state when future shocks are zero.
-First take the generalized Schur (QZ) decomposition $A=QSZ^\top$ and $B=QTZ^\top$.
-With our sign convention, a mode with time multiplier $\lambda$ satisfies $(\lambda A+B)v=0$.
-Julia stores the generalized eigenvalue pairs $(s_i,t_i)$ of $(A,B)$ in `F.alpha` and `F.beta`. The time multiplier is $-t_i/s_i$, so we select $|t_i|<|s_i|$.
-A unique stable policy requires one stable mode per state (the Blanchard-Kahn count), two in this model.
+Following {cite}`klein2000`, compute the generalized Schur (QZ) decomposition $A=QSZ^\top$ and $B=QTZ^\top$.
+A mode with time multiplier $\lambda$ satisfies $(\lambda A+B)v=0$.
+For the generalized eigenvalue pairs $(s_i,t_i)$ stored in `F.alpha` and `F.beta`, the time multiplier is $-t_i/s_i$.
+Thus $|t_i|<|s_i|$ selects stable time paths, even though the corresponding generalized eigenvalues $s_i/t_i$ lie outside the unit circle.
+
+A unique stable solution requires one stable mode per state, two in our model.
+Like `klein_map`, we include roots on the unit circle and allow a small numerical tolerance. Here all roots are well away from the cutoff.
 
 ```{code-cell} julia
 F = schur(A, B)
-stable = abs.(F.beta) .< abs.(F.alpha)
-count(stable)
+threshold = 1.0e-6
+stable = abs.(F.alpha) .>= (1 - threshold) .* abs.(F.beta)
+n_x = count(stable)
 ```
 
-Reorder the stable modes to the front and denote the leading $n_x \times n_x$ blocks of $S$ and $T$ by $S_{11}$ and $T_{11}$.
-Partition the first $n_x$ columns of $Z$ into state rows $Z_x$ and control rows $Z_y$.
-In the stable coordinates $w_t$ we have
+Move the selected modes to the front. Partition $S$, $T$ and $Z$ after the first $n_x$ rows and columns.
+The first $n_x$ columns of $Z$ span the stable subspace. Writing $W$ for the map from states to stable coordinates gives
 
 $$
-\begin{bmatrix}\hat x_t \\ \hat y_t\end{bmatrix}
-= \begin{bmatrix}Z_x \\ Z_y\end{bmatrix}w_t, \qquad
-S_{11}\mathbb E_t w_{t+1} = -T_{11}w_t.
+Z^\top\begin{bmatrix} I \\ g_x \end{bmatrix}
+= \begin{bmatrix} W \\ 0 \end{bmatrix}, \qquad
+S_{11} W h_x = -T_{11} W.
 $$
 
-If $Z_x$ is invertible, substituting $w_t=Z_x^{-1}\hat x_t$ gives
+With $Z_{22}$, $W$ and $S_{11}$ nonsingular, solving these block equations gives
 
 $$
-g_x = Z_y Z_x^{-1}, \qquad
-h_x = -Z_x S_{11}^{-1} T_{11} Z_x^{-1}.
+g_x = -(Z_{22}^\top)^{-1} Z_{12}^\top,\qquad
+W = Z_{11}^\top + Z_{21}^\top g_x,\qquad
+h_x = -W^{-1} S_{11}^{-1} T_{11} W.
 $$
 
 ```{code-cell} julia
-F = ordschur(F, stable)
-states = 1:2
-Z_x = F.Z[states, states]
-Z_y = F.Z[3:3, states]
-g_x = Z_y / Z_x
-h_x = -Z_x * (F.S[states, states] \ F.T[states, states]) / Z_x
+ordschur!(F, stable)
+states = 1:n_x
+controls = (n_x + 1):size(A, 1)
+Z11, Z12 = F.Z[states, states], F.Z[states, controls]
+Z21, Z22 = F.Z[controls, states], F.Z[controls, controls]
+g_x = -(Z22' \ Z12')
+W = Z11' + Z21' * g_x
+h_x = -(W \ (F.S[states, states] \ (F.T[states, states] * W)))
 (; g_x, h_x)
 ```
 
@@ -262,8 +253,8 @@ J_{t+1,i} = \frac{\partial\,\mathrm{IRF}_c(t,1;p)}{\partial p_i},
 \qquad t=0,\ldots,T,\quad i=1,\ldots,4.
 $$
 
-The Schur vectors are not unique. For example, changing the sign of the same column in $Z_x$ and $Z_y$ leaves $g_x$ unchanged.
-The [`klein_map` rule](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/) differentiates the policy equation implicitly, so the derivative of $(A,B)\mapsto(g_x,h_x)$ is independent of the choice of Schur vectors.
+Changing the sign of a Schur vector leaves the stable subspace and hence the policy unchanged.
+The [`klein_map` rule](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/) implicitly differentiates the linearized equilibrium conditions after substituting the policy and transition law, so the derivative of $(A,B)\mapsto(g_x,h_x)$ is independent of the choice of Schur vectors.
 
 We use forward mode for the IRF Jacobian, calling both ForwardDiff and Enzyme through DifferentiationInterface as in the [parameters-to-policy example](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/#Quick-start:-parameters-to-policy).
 
@@ -306,14 +297,14 @@ We set the measurement error standard deviation to $\tau=0.0005$, or about $0.05
 With $\hat x_0=0$ and no measurement error, $T$ productivity shocks would determine all $2T$ observations at given parameter values.
 The data distribution would be singular and the joint posterior would be confined to paths that fit the data exactly.
 
-Following the RBC example in {cite}`dssm`, we fix $\delta$, $\sigma$ and $\tau$ and use the parameters
+We hold $\delta$, $\sigma$ and $\tau$ fixed and estimate three parameters
 
 $$
 \theta = (\alpha,\beta_{\mathrm{draw}},\rho), \qquad
 \beta_{\mathrm{draw}} = 100(\beta^{-1}-1).
 $$
 
-We use the paper's independent priors
+We assign independent priors
 
 $$
 \begin{aligned}
@@ -327,11 +318,13 @@ The Gamma parameters are shape and scale, giving mean $0.25$ and standard deviat
 The Beta prior has mean $0.50$ and standard deviation $0.20$.
 
 ```{code-cell} julia
-function logprior(theta)
+priors = (; alpha = truncated(Normal(0.30, 0.025), 0.20, 0.50),
+          beta_draw = Gamma(6.25, 0.04), rho = Beta(2.625, 2.625))
+
+function logprior(theta, priors)
     alpha, beta_draw, rho = theta
-    return logpdf(truncated(Normal(0.30, 0.025), 0.20, 0.50), alpha) +
-           logpdf(Gamma(6.25, 0.04), beta_draw) +
-           logpdf(Beta(2.625, 2.625), rho)
+    return logpdf(priors.alpha, alpha) + logpdf(priors.beta_draw, beta_draw) +
+           logpdf(priors.rho, rho)
 end
 ```
 
@@ -350,8 +343,9 @@ function rbc_state_space(theta, fixed)
 end
 ```
 
-We start at $\hat x_0=0$ and take the first observation after the shock $\varepsilon_1$.
-Column $t$ of `eta * shocks'` is $\eta\varepsilon_t$. We add $h_x\hat x_{t-1}$ starting at $t=2$.
+The simulation and both posteriors condition on $\hat x_0=0$.
+At each date $t=1,\ldots,T$, we first update the state with $\varepsilon_t$ and then observe $d_t$.
+Column $t$ of `eta * shocks'` is $\eta\varepsilon_t$, so the first column already gives $\hat x_1$. We add $h_x\hat x_{t-1}$ starting at $t=2$.
 
 ```{code-cell} julia
 function rbc_states(h_x, eta, shocks)
@@ -364,7 +358,7 @@ end
 
 alpha, beta, delta, rho = p
 theta = [alpha, 100 * (1 / beta - 1), rho]
-fixed = (; delta, sigma, tau = 0.0005)
+fixed = (; delta, sigma, tau = 0.0005, priors)
 (; h_x, G, eta, tau) = rbc_state_space(theta, fixed)
 rng = Xoshiro(123)
 T = 80
@@ -404,7 +398,8 @@ $$
 \end{aligned}
 $$
 
-We use the same Cholesky factorization of $S_t$ for $\ell_t$ and the Kalman gain $K_t=P_t G^\top S_t^{-1}$.
+At the start of iteration $t$, `mu` and `P` hold the mean and covariance of the state forecast for date $t$.
+We use one Cholesky factorization of $S_t$ for $\ell_t$ and the Kalman gain $K_t=P_t G^\top S_t^{-1}$, then update with $d_t$ and forecast date $t+1$.
 
 ```{code-cell} julia
 function kalman_loglik(theta, observations, fixed)
@@ -442,7 +437,8 @@ With only three parameters, we can use ForwardDiff.
 
 ```{code-cell} julia
 function kalman_logpost(theta, observations, fixed)
-    return logprior(theta) + kalman_loglik(theta, observations, fixed)
+    return logprior(theta, fixed.priors) +
+           kalman_loglik(theta, observations, fixed)
 end
 
 logpost, grad = value_and_gradient(kalman_logpost, AutoForwardDiff(), theta,
@@ -494,7 +490,7 @@ function joint_logpost(u, observations, fixed)
     # Sum log phi_{tau^2 I_2}(r_t) over t
     log_obs = -(length(residuals) * log(2 * pi * tau^2) +
                 sum(abs2, residuals) / tau^2) / 2
-    return logprior(theta) + log_shocks + log_obs
+    return logprior(theta, fixed.priors) + log_shocks + log_obs
 end
 ```
 
@@ -528,41 +524,57 @@ plot(draws, grads, layout = (2, 1), size = (720, 300))
 ```
 
 (hmc-sampling)=
-## Sampling from the Posterior
+## Gradient-Based Sampling from the Posterior
 
-We use ForwardDiff for the three parameters of the marginal posterior and Enzyme in reverse mode for all $3+T$ inputs of the joint posterior.
+We use Hamiltonian Monte Carlo (HMC) to sample from both posteriors.
+[Hoffman and Gelman (2014)](https://jmlr.org/papers/volume15/hoffman14a/hoffman14a.pdf#page=3) describe fixed-step HMC in Algorithm 1 and introduce the No-U-Turn Sampler (NUTS).
+We implement Algorithm 1 with an identity mass matrix.
 
-For unconstrained coordinates $q$, write $s_i=1/(1+e^{-q_i})$.
-The map $f$ sends $q$ to $\theta=(\alpha,\beta_{\mathrm{draw}},\rho)$.
-Since $ds_i/dq_i=s_i(1-s_i)$, the log density in $q$ is, up to a constant,
+Gradient-based samplers typically work in unbounded coordinates $q$ so that steps can move freely in any direction.
+Before evaluating the model, we transform each $q_i$ to the support of its prior.
+For the two-sided truncated normal and Beta priors, let $a$ and $b$ be the bounds and set $s_i=1/(1+e^{-q_i})$.
+
+For each coordinate, `constrain` returns the parameter value $\theta_i$ and the adjustment $\log(d\theta_i/dq_i)$.
 
 $$
-\begin{aligned}
-f(q) &= (0.2+0.3s_1,\ e^{q_2},\ s_3),\\
-\log|\det Df(q)| &= \log(0.3s_1(1-s_1)) + q_2 + \log(s_3(1-s_3)),\\
-\widetilde{\mathcal L}(q) &= \mathcal L(f(q)) + \log|\det Df(q)|.
-\end{aligned}
+\begin{array}{c|cc}
+\text{Parameter} & \text{Value} & \text{Log density adjustment} \\ \hline
+\alpha,\ \rho & a+(b-a)s_i & \log((b-a)s_i(1-s_i)) \\
+\beta_{\mathrm{draw}} & e^{q_i} & q_i
+\end{array}
 $$
 
-For the joint posterior, replace $\mathcal L$ with $\mathcal L_J$ and append the shocks to $f(q)$ unchanged.
-They contribute zero to the log Jacobian.
+Adding the three adjustments to $\mathcal L$ or $\mathcal L_J$ preserves probability under the change of coordinates.
+The shocks already range over $\mathbb R$ and need no adjustment.
+AD differentiates the resulting log density $\widetilde{\mathcal L}(q)$, including the adjustments.
+In practice, [TransformVariables.jl](https://github.com/tpapp/TransformVariables.jl) and Turing's [Bijectors.jl](https://turinglang.org/Bijectors.jl/stable/) can compute both the transformation and the log density adjustment for us.
 
 ```{code-cell} julia
-function from_unconstrained(q)
-    s1 = 1 / (1 + exp(-q[1]))
-    s3 = 1 / (1 + exp(-q[3]))
-    u = [0.2 + 0.3 * s1; exp(q[2]); s3; q[4:end]]
-    logjac = log(0.3 * s1 * (1 - s1)) + q[2] + log(s3 * (1 - s3))
-    return u, logjac
+function constrain(prior::Union{Truncated, Beta}, q)
+    a, b = extrema(prior)
+    s = 1 / (1 + exp(-q))
+    return a + (b - a) * s, log((b - a) * s * (1 - s))
 end
 
+constrain(::Gamma, q) = (exp(q), q)
+
+function unconstrain(prior::Union{Truncated, Beta}, x)
+    a, b = extrema(prior)
+    return log((x - a) / (b - x))
+end
+
+unconstrain(::Gamma, x) = log(x)
+
 function logdensity(q, logpost, observations, fixed)
-    u, logjac = from_unconstrained(q)
-    return logpost(u, observations, fixed) + logjac
+    (; priors) = fixed
+    alpha, l1 = constrain(priors.alpha, q[1])
+    beta_draw, l2 = constrain(priors.beta_draw, q[2])
+    rho, l3 = constrain(priors.rho, q[3])
+    u = [alpha; beta_draw; rho; q[4:end]]
+    return logpost(u, observations, fixed) + (l1 + l2 + l3)
 end
 ```
 
-We follow [Algorithm 1 of Hoffman and Gelman (2014)](https://jmlr.org/papers/volume15/hoffman14a/hoffman14a.pdf#page=3) with an identity mass matrix.
 At each iteration, start at $z_0=q$ and draw a fresh momentum $v_0\sim N(0,I)$, the initial velocity of the proposal.
 Take $L$ leapfrog steps of size $h$ (`step`). For $j=0,\ldots,L-1$,
 
@@ -582,8 +594,7 @@ $$
 \log U < H(z_0,v_0)-H(z_L,v_L).
 $$
 
-Otherwise keep $q$. In either case record $f(q)$ and discard the momentum.
-Its final sign is immaterial since $H(z,-v)=H(z,v)$.
+Otherwise keep $q$. In either case record $q$ and discard the momentum.
 
 ```{code-cell} julia
 function hmc(rng, logpost, backend, q, observations, fixed; step, L, n = 2500,
@@ -607,49 +618,49 @@ function hmc(rng, logpost, backend, q, observations, fixed; step, L, n = 2500,
             q, value, grad = z, lp, g
             accepted += 1
         end
-        draws[:, i], _ = from_unconstrained(q)
+        draws[:, i] = q
     end
     return draws[:, (burn + 1):end], accepted / n
 end
 ```
 
-We start both chains at the pseudotrue parameter values used to simulate the data.
-For the joint chain, we also initialize the shocks at their simulated values.
+We use `unconstrain` to initialize both chains at the parameters that generated the data.
+For the joint chain, we also start the shocks at their simulated values.
+We use ForwardDiff for the three parameters of the marginal posterior and Enzyme in reverse mode for all $3+T$ inputs of the joint posterior.
 We report the acceptance rate over all 2,500 iterations and discard the first 500 draws.
 
 ```{code-cell} julia
 rng = Xoshiro(42)
-alpha, beta_draw, rho = theta
-q0 = [log((alpha - 0.2) / (0.5 - alpha)), log(beta_draw), log(rho / (1 - rho))]
+q0 = unconstrain.(values(priors), theta)
 
-marginal, acc_m = hmc(rng, kalman_logpost, AutoForwardDiff(), q0,
-                      observations, fixed;
-                      step = 0.06, L = 8)
-joint, acc_j = hmc(rng, joint_logpost, AutoEnzyme(mode = Enzyme.Reverse),
-                   [q0; shocks], observations, fixed; step = 0.0075, L = 90)
+q_marginal, acc_m = hmc(rng, kalman_logpost, AutoForwardDiff(), q0,
+                        observations, fixed;
+                        step = 0.06, L = 8)
+q_joint, acc_j = hmc(rng, joint_logpost, AutoEnzyme(mode = Enzyme.Reverse),
+                     [q0; shocks], observations, fixed; step = 0.0075, L = 90)
 (; acc_m, acc_j)
 ```
 
 The joint posterior needs a smaller step size here. Too large a step leads to rejections, while too few steps can leave successive draws highly correlated.
-In practice, implementations of the [No-U-Turn Sampler (NUTS)](https://mc-stan.org/docs/reference-manual/mcmc.html#nuts-and-its-configuration) tune the step size during warmup and choose the trajectory length at each iteration.
-See Sections 3 and 6.1 of {cite}`dssm` for adaptation and the RBC estimates.
+In practice, implementations of [NUTS](https://mc-stan.org/docs/reference-manual/mcmc.html#nuts-and-its-configuration) tune the step size during warmup and choose the trajectory length at each iteration.
 
-Both chains give draws from the same marginal posterior for $\theta$.
-We overlay the two histograms for each parameter. The dashed line marks its pseudotrue value.
+To obtain draws from the marginal posterior for the parameters, we can simply ignore the shock draws and keep the first three rows of `q_joint`.
+We transform both chains back to parameter values and overlay their histograms.
+The dashed line marks the value used to generate the data.
 
 ```{code-cell} julia
-function parameter_histogram(marginal, joint, truth, label)
-    bins = range(extrema([marginal; joint])..., length = 26)
-    stephist([marginal joint]; bins, normalize = :pdf,
-             label = ["Kalman" "Joint"],
+function parameter_histogram(prior, q, truth, label)
+    samples = first.(constrain.(Ref(prior), q))
+    bins = range(extrema(samples)..., length = 26)
+    stephist(samples; bins, normalize = :pdf, label = ["Kalman" "Joint"],
              color = [:steelblue :darkorange], fill = (0, 0.35), lw = 1.5)
     vline!([truth], color = :black, ls = :dash, lw = 1.5, label = false,
            xlabel = label)
 end
 
 labels = [L"\alpha", L"\beta_{\mathrm{draw}}", L"\rho"]
-panels = [parameter_histogram(marginal[i, :], joint[i, :], theta[i], labels[i])
-          for i in 1:3]
+panels = [parameter_histogram(priors[i], [q_marginal[i, :] q_joint[i, :]],
+                              theta[i], labels[i]) for i in 1:3]
 plot(panels..., layout = (1, 3), size = (860, 270),
      legend = [:topleft false false])
 ```
