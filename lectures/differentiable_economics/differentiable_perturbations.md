@@ -33,24 +33,25 @@ We often approximate nonlinear macroeconomic models by linearizing or log-linear
 We will solve the resulting system in Julia and use {doc}`Automatic Differentiation <../more_julia/auto_differentiation>` to differentiate its impulse responses.
 
 We use the canonical form in {cite}`schmittgrohe2004` and solve the linearized model with the generalized Schur method in {cite}`klein2000`.
-Dynare provides a more comprehensive system for solving and estimating these models {cite}`juillard1996dynare` {cite}`barillas2010practicing`.
+Dynare provides a more comprehensive system for solving and estimating these models {cite}`juillard1996dynare,barillas2010practicing`.
 Under [Dynare's default timing convention](https://www.dynare.org/manual/the-model-file.html#predetermined_variables), capital used in production at date $t$ is `k(-1)`. Here we write it as $k_t$.
 
 We use the canonical real business cycle (RBC) model to illustrate a simplified version of the approach in {cite}`dssm`.
 Given observations of consumption and output, we will compute two log posterior gradients.
-First, we integrate out the productivity shocks with the Kalman filter from [Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#differentiating-the-kalman-filter) and differentiate the marginal log posterior for the parameters.
+First, we integrate out the productivity shocks with the Kalman filter from {ref}`Differentiable Filters <diff_kalman_filter>` and differentiate the marginal log posterior for the parameters.
 Then we differentiate the joint log posterior with respect to both the parameters and the entire sequence of shocks.
 We implement {ref}`Hamiltonian Monte Carlo (HMC) <hmc-sampling>` to show how a gradient-based sampler uses these derivatives.
 
 ```{code-cell} julia
 ---
-tags: [hide-output]
+tags: [remove-output]
 ---
 using Pkg; pkgs = ["DifferentiationInterface", "Distributions", "Enzyme", "ForwardDiff", "LaTeXStrings", "MatrixEquationsAD", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LaTeXStrings, LinearAlgebra, Plots, Random
 using Distributions: Beta, Gamma, Normal, Truncated, logpdf, truncated
 using MatrixEquationsAD: klein_map
-using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant, jacobian, value_and_gradient
+using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant, jacobian,
+                                prepare_gradient, value_and_gradient
 import Enzyme, ForwardDiff
 ```
 
@@ -171,7 +172,8 @@ Like `klein_map`, we include roots on the unit circle and allow a small numerica
 F = schur(A, B)
 threshold = 1.0e-6
 stable = abs.(F.alpha) .>= (1 - threshold) .* abs.(F.beta)
-n_x = count(stable)
+n_x = 2
+@assert count(stable) == n_x  # Blanchard-Kahn condition
 ```
 
 Move the selected modes to the front. Partition $S$, $T$ and $Z$ after the first $n_x$ rows and columns.
@@ -256,11 +258,12 @@ $$
 Changing the sign of a Schur vector leaves the stable subspace and hence the policy unchanged.
 The [`klein_map` rule](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/) implicitly differentiates the linearized equilibrium conditions after substituting the policy and transition law, so the derivative of $(A,B)\mapsto(g_x,h_x)$ is independent of the choice of Schur vectors.
 
-We use forward mode for the IRF Jacobian, calling both ForwardDiff and Enzyme through DifferentiationInterface as in the [parameters-to-policy example](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/#Quick-start:-parameters-to-policy).
+We use [DifferentiationInterface.jl](https://juliadiff.org/DifferentiationInterface.jl/stable/) so the same code and sampler can switch between `AutoForwardDiff()` in low dimension and `AutoEnzyme()` in high dimension while Enzyme manages internal array shadows automatically.
+Here we use forward mode for the IRF Jacobian, calling both ForwardDiff and Enzyme as in the [parameters-to-policy example](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/#Quick-start:-parameters-to-policy).
 
 ```{code-cell} julia
 ---
-tags: [hide-output]
+tags: [remove-output]
 ---
 J = jacobian(consumption_irf, AutoForwardDiff(), p, Constant(sigma))
 J_enzyme = jacobian(consumption_irf, AutoEnzyme(mode = Enzyme.Forward), p, Constant(sigma));
@@ -279,7 +282,7 @@ plot(horizons, J[:, 4], xlabel = L"t",
 ```
 
 For these parameter values, the derivative is positive on impact, so greater persistence increases the initial consumption response.
-For other sensitivities of simulated paths, see [Differentiating the Simulation](https://julia.quantecon.org/differentiable_economics/differentiable_dynamics.html#simm-lss-diff).
+For other sensitivities of simulated paths, see {ref}`Differentiating the Simulation <simm_lss_diff>`.
 
 ## Observations and Priors
 
@@ -293,6 +296,7 @@ v_t \overset{\mathrm{iid}}{\sim} N(0,I_2),
 $$
 
 where the measurement errors are independent of the productivity shocks.
+In the notation of {doc}`Differentiable Dynamics <differentiable_dynamics>`, the state-space matrices $(A, C, G, H)$ and observations $y_t$ correspond here to $(h_x, \eta, G, \tau I_2)$ and $d_t$ (since $A, B$ and $y_t$ already denote the linearized equilibrium matrices and controls).
 We set the measurement error standard deviation to $\tau=0.0005$, or about $0.05\%$ in levels.
 With $\hat x_0=0$ and no measurement error, $T$ productivity shocks would determine all $2T$ observations at given parameter values.
 The data distribution would be singular and the joint posterior would be confined to paths that fit the data exactly.
@@ -335,8 +339,9 @@ function rbc_state_space(theta, fixed)
     alpha, beta_draw, rho = theta
     (; delta, sigma, tau) = fixed
     beta = 1 / (1 + beta_draw / 100)
-    A, B = rbc_matrices([alpha, beta, delta, rho])
+    A, B = rbc_matrices((alpha, beta, delta, rho))
     (; g_x, h_x) = klein_map(A, B)
+    @assert size(h_x, 1) == 2  # verify two stable modes
     G = vcat(g_x, [alpha 1.0])
     eta = [0.0, sigma]
     return (; h_x, G, eta, tau)
@@ -349,9 +354,11 @@ Column $t$ of `eta * shocks'` is $\eta\varepsilon_t$, so the first column alread
 
 ```{code-cell} julia
 function rbc_states(h_x, eta, shocks)
-    x = eta * shocks'
-    for t in 2:length(shocks)
-        x[:, t] += h_x * x[:, t - 1]
+    T_el = promote_type(eltype(h_x), eltype(eta), eltype(shocks))
+    x = Matrix{T_el}(undef, length(eta), length(shocks))
+    mul!(x, eta, shocks')
+    @views for t in 2:length(shocks)
+        mul!(x[:, t], h_x, x[:, t - 1], 1.0, 1.0)
     end
     return x
 end
@@ -380,15 +387,15 @@ $$
 
 To compute $\ell(\theta)$, we integrate out the unobserved productivity shocks.
 
-The {doc}`Kalman filter <../introduction_dynamics/kalman>` gives the mean $\mu_t$ and covariance $P_t$ of $\hat x_t$ conditional on $d_{1:t-1}$.
-Since $\hat x_1=\eta\varepsilon_1$, we start with $\mu_1=0$ and $P_1=\eta\eta^\top$.
+The {doc}`Kalman filter <../introduction_dynamics/kalman>` gives the forecast mean $\hat\mu_t$ and covariance $P_t$ of $\hat x_t$ conditional on $d_{1:t-1}$.
+Since $\hat x_1=\eta\varepsilon_1$, we start with $\hat\mu_1=0$ and $P_1=\eta\eta^\top$.
 The forecast error and its covariance are
 
 $$
-\nu_t = d_t-G\mu_t, \qquad S_t = G P_t G^\top+\tau^2 I_2.
+\nu_t = d_t-G\hat\mu_t, \qquad S_t = G P_t G^\top+\tau^2 I_2.
 $$
 
-As in [Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#log-likelihood), the log likelihood sums the conditional log densities
+As in {ref}`Differentiable Filters <kf_loglik>`, the log likelihood sums the conditional log densities
 
 $$
 \begin{aligned}
@@ -467,7 +474,7 @@ $$
 = \int_{\mathbb R^T}\pi(\theta,\varepsilon_{1:T}\mid d_{1:T})\,d\varepsilon_{1:T}.
 $$
 
-As in the [terminal-observation example in Differentiable Filters](https://julia.quantecon.org/differentiable_economics/differentiable_filters.html#reverse-mode-ad-sensitivity-of-the-terminal-observation), we differentiate with respect to every process shock in one reverse pass.
+As in the {ref}`terminal-observation example in Differentiable Filters <kf_terminal_obs>`, we differentiate with respect to every process shock in one reverse pass.
 Here the input and the corresponding gradient are
 
 $$
@@ -510,18 +517,21 @@ For $t=1,\ldots,T$, `joint_grad[3 + t]` gives $\partial\mathcal{L}_J/\partial\va
 We plot $\varepsilon_t$ above the corresponding derivative, with a separate color scale for each row.
 
 ```{code-cell} julia
-function shock_strip(values, title)
+function shock_strip(values, title; xticks = true)
     limit = maximum(abs, values)
-    return heatmap(permutedims(values), title = title, yticks = false,
+    return heatmap(permutedims(values); title, yticks = false, xticks,
                    color = :RdBu, clims = (-limit, limit))
 end
 
-draws = shock_strip(shocks, L"\varepsilon_t")
+draws = shock_strip(shocks, L"\varepsilon_t"; xticks = false)
 grads = shock_strip(joint_grad[4:end],
                     L"\partial\mathcal{L}_J/\partial\varepsilon_t")
 plot!(grads, xlabel = L"t")
 plot(draws, grads, layout = (2, 1), size = (720, 300))
 ```
+
+Even at the true parameters and shocks, simulated measurement noise leaves $r_s = \tau v_s \neq 0$, and because $\varepsilon_t$ propagates to future states via $h_x^{s-t}\eta$, reverse-mode AD accumulates $\partial\mathcal{L}_J/\partial\varepsilon_t = -\varepsilon_t + \tau^{-2}\sum_{s=t}^T (G h_x^{s-t}\eta)^\top r_s$ backward in time.
+Scaling by $\tau^{-2}$ amplifies the magnitude relative to $\varepsilon_t$, while the persistence of $h_x$ smooths the gradient across adjacent dates.
 
 (hmc-sampling)=
 ## Gradient-Based Sampling from the Posterior
@@ -600,7 +610,8 @@ Otherwise keep $q$. In either case record $q$ and discard the momentum.
 function hmc(rng, logpost, backend, q, observations, fixed; step, L, n = 2500,
              burn = 500)
     args = (Constant(logpost), Constant(observations), Constant(fixed))
-    value, grad = value_and_gradient(logdensity, backend, q, args...)
+    prep = prepare_gradient(logdensity, backend, q, args...)
+    value, grad = value_and_gradient(logdensity, prep, backend, q, args...)
     draws = zeros(length(q), n)
     accepted = 0
     for i in 1:n
@@ -610,7 +621,7 @@ function hmc(rng, logpost, backend, q, observations, fixed; step, L, n = 2500,
         for _ in 1:L
             v .+= (step / 2) .* g
             z .+= step .* v
-            lp, g = value_and_gradient(logdensity, backend, z, args...)
+            lp, g = value_and_gradient(logdensity, prep, backend, z, args...)
             v .+= (step / 2) .* g
         end
         HL = dot(v, v) / 2 - lp
@@ -625,7 +636,7 @@ end
 ```
 
 We use `unconstrain` to initialize both chains at the parameters that generated the data.
-For the joint chain, we also start the shocks at their simulated values.
+For the joint chain, we also start the shocks at their simulated values to keep burn-in short under an unadapted identity mass matrix (in empirical applications the true shocks are unobserved, so chains initialize at zeros or smoothed estimates and adapt a mass matrix during warmup).
 We use ForwardDiff for the three parameters of the marginal posterior and Enzyme in reverse mode for all $3+T$ inputs of the joint posterior.
 We report the acceptance rate over all 2,500 iterations and discard the first 500 draws.
 

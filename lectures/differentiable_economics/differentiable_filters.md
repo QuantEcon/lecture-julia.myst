@@ -51,7 +51,7 @@ This lecture assumes familiarity with in-place linear algebra and Enzyme's {ref}
 
 ```{code-cell} julia
 ---
-tags: [hide-output]
+tags: [remove-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "EnzymeTestUtils", "Plots", "RecursiveArrayTools", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Random, Test, Enzyme, RecursiveArrayTools
@@ -361,6 +361,7 @@ plot(time, [dx[t][1] for t in 1:(T + 1)], lw = 2, label = "dx₁/dw₁₁",
 plot!(time, [dx[t][2] for t in 1:(T + 1)], lw = 2, label = "dx₂/dw₁₁")
 ```
 
+(kf_terminal_obs)=
 ### Reverse-Mode AD: Sensitivity of the Terminal Observation
 
 Consider the first component of the terminal observation, $y_{1,T}$, stored in `y[end][1]`.
@@ -489,6 +490,7 @@ $$
 K_t = P_t G^{\top} S_t^{-1}, \quad \mu_t = \hat\mu_t + K_t\nu_t, \quad \Sigma_t = P_t - K_t (P_t G^{\top})^{\top}.
 $$
 
+(kf_loglik)=
 ### Log-Likelihood
 
 Conditional on the previous observations, $\nu_t \sim N(0,S_t)$.
@@ -705,6 +707,7 @@ cache_big = alloc_kalman_cache(mu_0_big, Sigma_0_big, model_big)
                $model_big, $cache_big)
 ```
 
+(diff_kalman_filter)=
 ## Differentiating the Kalman Filter
 
 ### Forward Mode: Sensitivity of Prior Mean
@@ -753,6 +756,7 @@ end
 
 We now compute $\nabla_{\mu_0}\ell$ and the derivatives of $\ell$ with respect to $A,C,G,H$ in one reverse pass, holding the data and $\Sigma_0$ fixed.
 As with `terminal_observable`, we allocate the paths and workspace inside the function. Enzyme handles their shadows internally.
+(To differentiate with respect to a covariance matrix such as $\Sigma_0$, parameterize it via a factor $\Sigma_0 = L_0 L_0^\top$ so routines that read only one triangle—such as `Symmetric` Cholesky and `BLAS.syrk!` inside `mul!(P, C, C', 1.0, 1.0)`—receive symmetric tangents; for immutable `StaticArrays` inputs like `mu_0_s` and `model_s`, use `Active` rather than `Duplicated` in reverse mode.)
 
 ```{code-cell} julia
 function kalman_loglik(y, mu_0, Sigma_0, model)

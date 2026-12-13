@@ -192,6 +192,214 @@ f(x) = x^2 + 1
 @show dot(w, f.(x)), mean(f.(rand(Gamma(alpha, theta), 100_000)))
 ```
 
+## High-Dimensional Integration and Monte Carlo
+
+Tensor-product Gaussian quadrature over $N$ independent shocks $X \sim \mathcal{N}(0, I_N)$ requires $K^N$ nodes (e.g., $3^N$ for 3-point Gauss–Hermite), making product grids infeasible beyond small $N$ {cite}`Judd1998`.
+For smooth $1/N$-scaled functions $f : \mathbb{R}^N \to \mathbb{R}$, Gaussian concentration of measure implies $\mathrm{Var}(f(X)) = O(1/N)$, so even small-$M$ Monte Carlo avoids the curse of dimensionality ({cite}`vershynin2018high`, Theorem 5.2.2; {cite}`wainwright2019high`, Theorem 2.26).
+
+Choosing between Gaussian draws and discrete cubature stencils introduces a **bias–variance tradeoff**: matching low-order coordinate sample moments cuts estimator variance from $O(N^{-1} M^{-1})$ to $O(N^{-2} M^{-1})$ on smooth integrands, while introducing non-vanishing bias as $M \to \infty$ (especially on non-smooth functions).
+
+To estimate $\mathbb{E}[f(X)]$, stack $M$ draw vectors $X^{(1)}, \dots, X^{(M)} \in \mathbb{R}^N$ as the columns of $W = [X^{(1)} \;\cdots\; X^{(M)}] \in \mathbb{R}^{N \times M}$ (so entry $W_{n,m} = X^{(m)}_n$ is coordinate $n$ of draw $m$) and form the sample average $\hat{\mu}_M = \frac{1}{M}\sum_{m=1}^M f(X^{(m)})$:
+
+* **Raw Monte Carlo (`:raw`):** draws $W_{n,m} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$; unbiased with variance $O(N^{-1} M^{-1})$ {cite}`Rust1997,glasserman2003monte`.
+* **Antithetic variates (`:antithetic`, $2 \mid M$):** draws $Z \in \mathbb{R}^{N \times (M/2)}$ with i.i.d. $\mathcal{N}(0, 1)$ entries and pairs $W = [Z \;\; -Z]$; unbiased, cancels all odd coordinate sample moments identically (exact for linear $f(X)$ even at $M = 2$), and lowers constants while keeping $O(N^{-1} M^{-1})$ variance on general nonlinear $f$ ({cite}`hammersley1956new`; {cite}`glasserman2003monte`, Section 4.2).
+* **Stratified Rademacher (`:rademacher`, $2 \mid M$):** draws $Z \in \{-1, +1\}^{N \times (M/2)}$ uniformly and pairs $W = [Z \;\; -Z]$; fixes coordinate sample moments 1–3 identically ($W_{n,m}^2 \equiv 1$), cutting variance on smooth $1/N$-scaled functions to $O(N^{-2} M^{-1})$ while adding bias from fourth-moment mismatch ($1 \neq 3$) and discrete support ({cite}`hutchinson1990stochastic`, Proposition 1; {cite}`stroud1971approximate`; {cite}`vershynin2018high`, Theorem 6.2.1).
+* **Stratified 3-point Gauss–Hermite (`:hermite3`, $6 \mid M$):** partitions $M$ into $S = M/6$ six-draw blocks over $\{-\sqrt{3}, 0, +\sqrt{3}\}$ with weights $\{1/6, 2/3, 1/6\}$, assigning every coordinate one $+\sqrt{3}$, one $-\sqrt{3}$, and four $0$s per block by placing a random $\pm\sqrt{3}$ in one of 3 slots in $Z$ and pairing $W = [Z \;\; -Z]$. This fixes coordinate sample moments 1–5 identically to $(0, 1, 0, 3, 0)$, achieving $O(N^{-2} M^{-1})$ variance and eliminating fourth-moment bias on smooth functions, though bias persists on non-smooth functions ({cite}`duersch2024projective`, Theorem 3.1; {cite}`golub1969calculation,Judd1998,mckay1979comparison`).
+
+Coordinatewise stratification across draws is essential for the $O(N^{-2} M^{-1})$ variance rate.
+Unpaired i.i.d. Rademacher draws leave coordinate sample means $\frac{1}{M}\sum_{m=1}^M W_{n,m}$ random, while i.i.d. draws from $\{-\sqrt{3}, 0, +\sqrt{3}\}$ with probabilities $\{1/6, 2/3, 1/6\}$ (even paired as $[Z \;\; -Z]$) leave the count of zeros per coordinate random so $\frac{1}{M}\sum_{m=1}^M W_{n,m}^2$ fluctuates.
+Both unstratified variants revert to $O(N^{-1} M^{-1})$ variance while still incurring discrete-support bias.
+
+```{code-cell} julia
+using Random
+
+function draw_samples(N, M, scheme = :raw)
+    if scheme == :raw
+        return randn(N, M)
+    elseif scheme == :antithetic
+        @assert iseven(M)
+        Z = randn(N, M ÷ 2)
+        return [Z -Z]
+    elseif scheme == :rademacher
+        @assert iseven(M)
+        Z = rand((-1.0, 1.0), N, M ÷ 2)
+        return [Z -Z]
+    elseif scheme == :hermite3
+        @assert M % 6 == 0
+        S = M ÷ 6
+        Z = zeros(N, 3 * S)
+        for s in 1:S, n in 1:N
+            Z[n, 3 * (s - 1) + rand(1:3)] = rand((-1.0, 1.0)) * sqrt(3.0)
+        end
+        return [Z -Z]
+    else
+        error("Unknown scheme: $scheme")
+    end
+end
+
+Random.seed!(42)
+w = randn(128)
+@show abs(mean(draw_samples(128, 2, :antithetic)' * w))  # 0.0 for linear f
+W_h3 = draw_samples(100, 6, :hermite3)
+@show [maximum(abs.(mean(W_h3 .^ p, dims = 2) .- target))
+       for (p, target) in enumerate((0.0, 1.0, 0.0, 3.0, 0.0))]
+```
+
+We compare the four schemes on two $1/N$-scaled test functions $f : \mathbb{R}^N \to \mathbb{R}$:
+
+* **Scaled shifted norm:** $f_{\text{norm}}(x) = \|x + \mathbf{1}_N\|_2 / \sqrt{N}$, where shifting by $+1$ breaks even symmetry $f(-x) = f(x)$ (which would otherwise double `:antithetic` variance and give `:rademacher` zero variance).
+* **Generalized mean with pointwise max:** $f_{\text{gm}}(x) = \bigl(\frac{1}{N}\sum_{n=1}^N \max(0, x_n)^\nu\bigr)^{1/\nu}$ with $\nu = 0.75$, which introduces a kink at zero.
+
+To measure bias accurately, we compute baseline expectations $\mathbb{E}[f(X)]$ using $M_{\text{base}} = 4000$ antithetic draws with first-order control variates.
+
+```{code-cell} julia
+f_norm(x) = sqrt(mean(v -> (v + 1.0)^2, x))
+
+f_gm(x, nu = 0.75) = mean(v -> max(0.0, v)^nu, x)^(1 / nu)
+
+function mc_stats(N, M, scheme, R, mu_norm, mu_gm)
+    est_norm = zeros(R)
+    est_gm = zeros(R)
+    for r in 1:R
+        X = draw_samples(N, M, scheme)
+        est_norm[r] = mean(f_norm, eachcol(X))
+        est_gm[r] = mean(f_gm, eachcol(X))
+    end
+    var_norm = var(est_norm)
+    var_gm = var(est_gm)
+    bias_norm = abs(mean(est_norm) - mu_norm)
+    bias_gm = abs(mean(est_gm) - mu_gm)
+    rmse_norm = sqrt(bias_norm^2 + var_norm)
+    rmse_gm = sqrt(bias_gm^2 + var_gm)
+    return (; var_norm, var_gm, bias_norm, bias_gm, rmse_norm, rmse_gm)
+end
+
+Ns = [32, 64, 128, 256, 512, 1024, 2048]
+schemes = (:raw, :antithetic, :rademacher, :hermite3)
+
+M_base = 4000
+nu = 0.75
+mu_y = 2.0^(nu / 2 - 1) / sqrt(pi) * gamma((nu + 1) / 2)
+base_norm = zeros(length(Ns))
+base_gm = zeros(length(Ns))
+for j in eachindex(Ns)
+    X = draw_samples(Ns[j], M_base, :antithetic)
+    base_norm[j] = mean(c -> f_norm(c) -
+                             (mean(v -> v^2, c) - 1.0) / (2 * sqrt(2)),
+                        eachcol(X))
+    base_gm[j] = mean(c -> f_gm(c, nu) -
+                           (mean(v -> max(0.0, v)^nu, c) - mu_y) *
+                           (mu_y^(1 / nu - 1) / nu), eachcol(X))
+end
+```
+
+First we fix $M = 6$ and vary dimension $N$:
+
+```{code-cell} julia
+R = 400
+res_N = [[mc_stats(Ns[j], 6, schemes[i], R, base_norm[j], base_gm[j])
+          for j in eachindex(Ns)] for i in 1:4]
+
+function plot_schemes(xs, res, metric, title, xlabel, ylabel;
+                      legend = :topright, ylims = :auto)
+    colors = (:steelblue, :darkorange, :forestgreen, :crimson)
+    markers = (:circle, :square, :diamond, :utriangle)
+    labels = ("Raw MC", "Antithetic", "Rademacher", "Hermite-3")
+    p = plot(; title, xlabel, ylabel, xscale = :log2, yscale = :log10,
+             xticks = (xs[1], string.(xs[1])), legend, ylims,
+             titlefontsize = 10, guidefontsize = 9, tickfontsize = 8,
+             legendfontsize = 7)
+    for i in 1:4
+        plot!(p, xs[i], metric.(res[i]); label = labels[i], color = colors[i],
+              marker = markers[i], lw = 2, ms = 3.5)
+    end
+    return p
+end
+
+xs_N = fill(Ns, 4)
+p1 = plot_schemes(xs_N, res_N, r -> r.var_norm,
+                  "Var: Scaled Norm (M = 6)", "", "Variance";
+                  legend = :bottomleft)
+plot!(p1, Ns, 1.8 * res_N[1][1].var_norm .* (Ns[1] ./ Ns);
+      label = "O(1/N)", color = :black, ls = :dash)
+plot!(p1, Ns, 0.5 * res_N[4][1].var_norm .* (Ns[1] ./ Ns) .^ 2;
+      label = "O(1/N^2)", color = :gray40, ls = :dot)
+
+p2 = plot_schemes(xs_N, res_N, r -> r.var_gm,
+                  "Var: Gen. Mean (M = 6)", "", "";
+                  legend = :bottomleft)
+plot!(p2, Ns, 1.8 * res_N[1][1].var_gm .* (Ns[1] ./ Ns);
+      label = "O(1/N)", color = :black, ls = :dash)
+plot!(p2, Ns, 0.5 * res_N[3][1].var_gm .* (Ns[1] ./ Ns) .^ 2;
+      label = "O(1/N^2)", color = :gray40, ls = :dot)
+
+p3 = plot_schemes(xs_N, res_N, r -> max(r.bias_norm, 1e-7),
+                  "Abs. Bias: Scaled Norm (M = 6)", "Dimension N",
+                  "Absolute Bias";
+                  legend = :topright, ylims = (3e-7, 3e-1))
+plot!(p3, Ns, 1.8 * res_N[3][1].bias_norm .* (Ns[1] ./ Ns);
+      label = "O(1/N)", color = :black, ls = :dash)
+
+p4 = plot_schemes(xs_N, res_N, r -> max(r.bias_gm, 1e-7),
+                  "Abs. Bias: Gen. Mean (M = 6)", "Dimension N", "";
+                  legend = (0.58, 0.72), ylims = (1e-5, 4e-1))
+
+plot(p1, p2, p3, p4; layout = (2, 2), size = (920, 680))
+```
+
+Both `:rademacher` and stratified `:hermite3` cut variance from $O(1/N)$ to $O(1/N^2)$; on the smooth shifted norm `:hermite3` also slashes `:rademacher`'s $O(1/N)$ fourth-moment bias, whereas on the kinked generalized mean both discrete schemes retain a persistent $O(1)$ bias.
+
+Next we fix $N = 256$ and vary sample size $M$ (using multiples of $6$ for `:hermite3`):
+
+```{code-cell} julia
+Ms_all = [2, 4, 6, 12, 24, 48, 96]
+Ms_grid = [Ms_all, Ms_all, Ms_all, [6, 12, 24, 48, 96]]
+res_M = [[mc_stats(256, M, schemes[i], R, base_norm[4], base_gm[4])
+          for M in Ms_grid[i]] for i in 1:4]
+
+q1 = plot_schemes(Ms_grid, res_M, r -> r.var_norm,
+                  "Var: Scaled Norm (N = 256)", "", "Variance";
+                  legend = (0.62, 0.42))
+plot!(q1, Ms_all, 1.8 * res_M[1][1].var_norm .* (Ms_all[1] ./ Ms_all);
+      label = "O(1/M)", color = :black, ls = :dash)
+
+q2 = plot_schemes(Ms_grid, res_M, r -> r.var_gm,
+                  "Var: Gen. Mean (N = 256)", "", "";
+                  legend = (0.62, 0.42))
+plot!(q2, Ms_all, 1.8 * res_M[1][1].var_gm .* (Ms_all[1] ./ Ms_all);
+      label = "O(1/M)", color = :black, ls = :dash)
+
+q3 = plot_schemes(Ms_grid, res_M, r -> r.rmse_norm,
+                  "RMSE: Scaled Norm (N = 256)", "Sample Size M", "RMSE";
+                  legend = (0.62, 0.42))
+plot!(q3, Ms_all, 1.6 * res_M[1][1].rmse_norm .* sqrt.(Ms_all[1] ./ Ms_all);
+      label = "O(1/sqrt(M))", color = :black, ls = :dash)
+
+q4 = plot_schemes(Ms_grid, res_M, r -> r.rmse_gm,
+                  "RMSE: Gen. Mean (N = 256)", "Sample Size M", "";
+                  legend = (0.60, 0.64))
+plot!(q4, Ms_all, 1.6 * res_M[1][1].rmse_gm .* sqrt.(Ms_all[1] ./ Ms_all);
+      label = "O(1/sqrt(M))", color = :black, ls = :dash)
+
+plot(q1, q2, q3, q4; layout = (2, 2), size = (920, 680))
+```
+
+All four schemes reduce variance at $O(1/M)$, but in RMSE the biased discrete schemes plateau at their bias floor—most starkly on the kinked generalized mean—while unbiased `:antithetic` and `:raw` continue converging at $O(1/\sqrt{M})$.
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+using Test
+@testset "High-Dimensional Monte Carlo" begin
+    @test abs(mean(draw_samples(128, 2, :antithetic)' * w)) < 1e-14
+    for (p, target) in enumerate((0.0, 1.0, 0.0, 3.0, 0.0))
+        @test maximum(abs.(mean(W_h3 .^ p, dims = 2) .- target)) < 1e-12
+    end
+    @test res_N[4][4].var_norm < res_N[2][4].var_norm < res_N[1][4].var_norm
+    @test res_N[4][4].var_gm < res_N[2][4].var_gm < res_N[1][4].var_gm
+end
+```
 
 
 ## Interpolation
