@@ -195,11 +195,11 @@ f(x) = x^2 + 1
 ## High-Dimensional Integration and Monte Carlo
 
 Tensor-product Gaussian quadrature over $N$ independent shocks $X \sim \mathcal{N}(0, I_N)$ requires $K^N$ nodes (e.g., $3^N$ for 3-point Gauss–Hermite), making product grids infeasible beyond small $N$ {cite}`Judd1998`.
-For smooth $1/N$-scaled integrands such as $f(X) = \Psi\bigl(\frac{1}{N}\sum_{n=1}^N \psi(X_n)\bigr)$, Gaussian concentration of measure implies $\mathrm{Var}(f(X)) = O(1/N)$, so even small-$M$ Monte Carlo avoids the curse of dimensionality ({cite}`vershynin2018high`, Theorem 5.2.2; {cite}`wainwright2019high`, Theorem 2.26).
+For smooth $1/N$-scaled functions $f : \mathbb{R}^N \to \mathbb{R}$, Gaussian concentration of measure implies $\mathrm{Var}(f(X)) = O(1/N)$, so even small-$M$ Monte Carlo avoids the curse of dimensionality ({cite}`vershynin2018high`, Theorem 5.2.2; {cite}`wainwright2019high`, Theorem 2.26).
 
 Choosing between Gaussian draws and discrete cubature stencils introduces a **bias–variance tradeoff**: matching low-order coordinate sample moments cuts estimator variance from $O(N^{-1} M^{-1})$ to $O(N^{-2} M^{-1})$ on smooth integrands, while introducing non-vanishing bias as $M \to \infty$ (especially on non-smooth functions).
 
-Let $W \in \mathbb{R}^{N \times M}$ collect $M$ draws approximating $\mathcal{N}(0, I_N)$ with estimator $\hat{\mu}_M = \frac{1}{M}\sum_{m=1}^M f(W_{\cdot, m})$:
+To estimate $\mathbb{E}[f(X)]$, stack $M$ draw vectors $X^{(1)}, \dots, X^{(M)} \in \mathbb{R}^N$ as the columns of $W = [X^{(1)} \;\cdots\; X^{(M)}] \in \mathbb{R}^{N \times M}$ (so entry $W_{n,m} = X^{(m)}_n$ is coordinate $n$ of draw $m$) and form the sample average $\hat{\mu}_M = \frac{1}{M}\sum_{m=1}^M f(X^{(m)})$:
 
 * **Raw Monte Carlo (`:raw`):** draws $W_{n,m} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$; unbiased with variance $O(N^{-1} M^{-1})$ {cite}`Rust1997,glasserman2003monte`.
 * **Antithetic variates (`:antithetic`, $2 \mid M$):** draws $Z \in \mathbb{R}^{N \times (M/2)}$ with i.i.d. $\mathcal{N}(0, 1)$ entries and pairs $W = [Z \;\; -Z]$; unbiased, cancels all odd coordinate sample moments identically (exact for linear $f(X)$ even at $M = 2$), and lowers constants while keeping $O(N^{-1} M^{-1})$ variance on general nonlinear $f$ ({cite}`hammersley1956new`; {cite}`glasserman2003monte`, Section 4.2).
