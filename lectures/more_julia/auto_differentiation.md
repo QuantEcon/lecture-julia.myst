@@ -53,7 +53,7 @@ Stepping back, there are three ways to calculate the gradient or Jacobian
     * For $f : \mathbb R^N \to \mathbb R^M$, forward differences use one evaluation at $x$ and one more per input to approximate the Jacobian.
     * A large step $\Delta$ increases truncation error. A very small step can amplify roundoff error.
     * Packages such as [FiniteDiff.jl](https://docs.sciml.ai/FiniteDiff/stable/) help choose the step size.
-    * If a function is $R^N \to R$ for a large $N$, this requires $O(N)$ function evaluations.
+    * If a function is $\mathbb R^N \to \mathbb R$ for a large $N$, this requires $O(N)$ function evaluations.
 
 $$
 \partial_{x_i}f(x_1,\ldots x_N) \approx \frac{f(x_1,\ldots x_i + \Delta,\ldots x_N) - f(x_1,\ldots x_i,\ldots x_N)}{\Delta}
@@ -228,7 +228,7 @@ For a scalar loss we seed the output with $1$ to obtain the gradient with respec
 
 Efficient implementations of reverse mode differ in how they store or recompute intermediate values for the backward pass.
 
-Many reverse-mode packages are connected to machine-learning packages, since the efficient gradients of $R^N \to R$ loss functions are necessary for the gradient descent optimization algorithms used in machine learning.
+Many reverse-mode packages are connected to machine-learning packages, since the efficient gradients of $\mathbb R^N \to \mathbb R$ loss functions are necessary for the gradient descent optimization algorithms used in machine learning.
 
 Some options in Julia are
 
@@ -426,8 +426,8 @@ When calling `autodiff`, every argument needs an "Activity" wrapper to tell Enzy
 
 1.  **Are you differentiating with respect to this argument?**
     * For data held fixed throughout the calculation, use `Const(x)`.
-    * For a scalar or a named tuple of floating-point parameters, use `Active(x)` in reverse mode to return the derivative. In forward mode, use `Duplicated(x, dx)` with the input direction `dx`.
-    * For an array, use `Duplicated(x, dx)`. In forward mode, `dx` supplies the direction. In reverse mode, Enzyme adds the gradient to `dx`, so initialize it to zero for each independent gradient.
+    * For an immutable value—such as a scalar, a named tuple of floating-point parameters, or a `StaticArray` (`SVector`, `SMatrix`)—use `Active(x)` in reverse mode to return the derivative. In forward mode, use `Duplicated(x, dx)` with the input direction `dx`.
+    * For a mutable `Array` (or a container of mutable `Array`s), use `Duplicated(x, dx)`. In forward mode, `dx` supplies the direction. In reverse mode, Enzyme adds the gradient to `dx`, so initialize it to zero for each independent gradient.
 
 2.  **Is the argument mutated (written to) inside the function?**
     * Give each buffer that carries derivatives a shadow, even if we have no interest in its initial value.
@@ -449,8 +449,8 @@ We use this pattern in {ref}`simm_lss_checks`.
 | Wrapper | Typical use | Derivative storage |
 | :--- | :--- | :--- |
 | [`Const(x)`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.Const) | Fixed inputs | None |
-| [`Active(x)`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.Active) | Scalar or tuple of floats in reverse mode | Returned by `autodiff` |
-| [`Duplicated(x, dx)`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.Duplicated) | Arrays, workspaces or forward seeds | `dx` |
+| [`Active(x)`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.Active) | Immutable values (scalars, tuples of floats, `StaticArray`s) in reverse mode | Returned by `autodiff` |
+| [`Duplicated(x, dx)`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.Duplicated) | Mutable arrays, workspaces or forward seeds | `dx` |
 | [`DuplicatedNoNeed(x, dx)`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.DuplicatedNoNeed) | Write-only output whose primal we can discard | `dx` |
 | [`BatchDuplicated`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.BatchDuplicated) | Several directions at once | A tuple of shadows |
 

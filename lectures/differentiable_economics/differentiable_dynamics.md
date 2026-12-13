@@ -51,7 +51,7 @@ We assume familiarity with Julia's array operations and the distinction between 
 
 ```{code-cell} julia
 ---
-tags: [hide-output]
+tags: [remove-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "EnzymeTestUtils", "Optimization", "OptimizationOptimJL", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Random, Test, Enzyme, Statistics
@@ -289,8 +289,8 @@ L(a) = \left(\frac{1}{T+1} \sum_{t=0}^T y_{1,t}(a) - y^*\right)^2.
 $$
 
 In [Optimization.jl](https://github.com/SciML/Optimization.jl), `u` contains the variables we optimize over and `p` holds the fixed inputs.
-Only `A` depends on `u`. The other three matrices in `model` are fixed.
-In this example, marking both `g2` and `simulate_lss!` with `@inline` helps Enzyme distinguish their activities.
+Only `A` depends on `u`. The other three matrices in `model` are fixed, so `model = (; A, C, G, H)` mixes active and constant fields.
+Marking both `g2` and `simulate_lss!` with `@inline` lets the compiler unpack `model` before Enzyme analyzes activity (for larger non-inlined simulators, pass active matrices separately from `Const` ones).
 
 ```{code-cell} julia
 function loss(u, p)
