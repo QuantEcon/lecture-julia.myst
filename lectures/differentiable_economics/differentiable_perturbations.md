@@ -32,7 +32,7 @@ kernelspec:
 We often approximate nonlinear macroeconomic models by linearizing or log-linearizing their equilibrium conditions around a nonstochastic steady state.
 We will solve the resulting system in Julia and use {doc}`Automatic Differentiation <../more_julia/auto_differentiation>` to differentiate its impulse responses.
 
-We use the canonical form in {cite}`schmittgrohe2004` and solve the linearized model using a generalized Schur decomposition.
+We use the canonical form in {cite}`schmittgrohe2004` and solve the linearized model with the generalized Schur method in {cite}`klein2000`.
 Dynare provides a more comprehensive system for solving and estimating these models {cite}`juillard1996dynare` {cite}`barillas2010practicing`.
 Under [Dynare's default timing convention](https://www.dynare.org/manual/the-model-file.html#predetermined_variables), capital used in production at date $t$ is `k(-1)`. Here we write it as $k_t$.
 
