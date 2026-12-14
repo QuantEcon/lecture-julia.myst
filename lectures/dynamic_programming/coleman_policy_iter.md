@@ -214,7 +214,7 @@ There are two parts to this story.
 
 First, on a theoretical level, the two methods are essentially isomorphic.
 
-In particular, they converge at  the same rate.
+In particular, their corresponding policy iterates coincide under a change of variables (though the value and policy operators need not share the same sup-norm contraction rate).
 
 We'll prove this in just a moment.
 
@@ -312,7 +312,7 @@ Have you guessed where this is leading?
 What we're going to show now is that the operators $T$ and $K$
 commute under a certain bijection.
 
-The implication is that they have exactly the same rate of convergence.
+The implication is that exact iterates of $T$ and $K$ correspond step-for-step in policy space.
 
 To make life a little easier, we'll assume in the following analysis (although not
 always in our applications) that $u(0) = 0$.
@@ -351,11 +351,11 @@ $$
 T^n = M^{-1} \circ K^n \circ M
 $$
 
-Hence, $T$ and $K$ converge at exactly the same rate!
+Hence, iterating $T$ from $v_0$ and mapping to policy space via $M$ produces the exact same sequence of policies $M(T^n v_0) = K^n(M v_0)$ as iterating $K$ from $M v_0$ (even though $\|T^n v_0 - v^*\|_\infty$ and $\|K^n(M v_0) - c^*\|_\infty$ can contract at different rates, e.g., $\beta$ versus $\alpha\beta$ in the log-linear benchmark below).
 
 ## Implementation
 
-We've just shown that the operators $T$ and $K$ have the same rate of convergence.
+We've just shown that in exact arithmetic $T$ and $K$ generate identical policy iterates under $M$.
 
 However, it turns out that, once numerical approximation is taken into account, significant differences arise.
 
@@ -568,13 +568,12 @@ Now let's compare the accuracy of iteration using the Coleman and Bellman operat
 
 We'll generate
 
-1. $K^n c$ where $c(y) = y$
-1. $(M \circ T^n \circ M^{-1}) c$ where $c(y) = y$
+1. $K^n g_0$ starting from $g_0(y) = y$
+1. the $T^{n-1} w_0$-greedy policy $M(T^n w_0)$ starting from $w_0(y) = \ln y$
 
 In each case we'll compare the resulting policy to $c^*$.
 
-The theory on equivalent dynamics says we will get the same policy function
-and hence the same errors.
+Although $g_0(y) = y$ is not interior and $M^{-1}$ does not apply at $0$, we still have $g_0 = (u')^{-1} \circ w_0'$ on $(0, \infty)$; by the first-order and envelope conditions, equivalent dynamics implies that in exact arithmetic both methods yield the same policy function for every $n \ge 1$.
 
 But in fact we expect the first method to be more accurate for reasons
 discussed above

@@ -175,7 +175,9 @@ function coleman_egm(g, k_grid, beta, u_prime, u_prime_inv, f, f_prime,
     y = k_grid + c  # y_i = k_i + c_i
 
     # Update policy function and return
-    Kg = LinearInterpolation(y, c, extrapolation_bc = Line())
+    # Anchor at (0, 0) so linear interpolation on (0, y[1]) stays feasible
+    Kg = LinearInterpolation([zero(eltype(y)); y], [zero(eltype(c)); c],
+                             extrapolation_bc = Line())
     Kg_f(x) = Kg(x)
     return Kg_f
 end
@@ -442,6 +444,7 @@ tags: [remove-cell]
     g_crra = egm(mcrra, shocks)
     @test g_crra[100] ≈ 0.5974943831299212
     @test g_crra[end] ≈ 1.067786554505152
+    @test all(0 .< g_crra .< mcrra.grid)
     @test maximum(abs, g_crra .- coleman(mcrra, shocks)) < 1e-3
     @test coleman(mcrra, shocks; sim_length = 5) !=
           coleman(mcrra, shocks; sim_length = 20)
@@ -451,8 +454,5 @@ tags: [remove-cell]
 end
 ```
 
-We see that the EGM version is much faster.
-
-At the same time, the absence of numerical root finding means that it is
-typically more accurate at each step as well.
+We see that the EGM version is much faster, because it replaces numerical root finding with direct inversion of $u'$ (trading root-finding costs for interpolation error on the endogenous grid).
 
