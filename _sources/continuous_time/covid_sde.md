@@ -46,10 +46,10 @@ Among the appealing features of Levy Processes is that they fit well into the so
 
 Unlike in discrete-time, where a modeller has license to be creative, the rules of continuous-time stochastic processes are much stricter.  One can show that a Levy process's noise can be decomposed into two portions:
 
-1. [Weiner Processes](https://en.wikipedia.org/wiki/Wiener_process) (as known as Brownian Motion) which leads to a diffusion equations, and is the only continuous-time Levy process with continuous paths
+1. [Wiener Processes](https://en.wikipedia.org/wiki/Wiener_process) (as known as Brownian Motion) which leads to a diffusion equations, and is the only continuous-time Levy process with continuous paths
 1. [Poisson Processes](https://en.wikipedia.org/wiki/Poisson_point_process) with an arrival rate of jumps in the variable.
 
-Every other Levy Process can be represented by these building blocks (e.g. a [Diffusion Process](https://en.wikipedia.org/wiki/Diffusion_process) such as Geometric Brownian Motion is a transformation of a Weiner process, a [jump diffusion](https://en.wikipedia.org/wiki/Jump_diffusion#In_economics_and_finance) is a diffusion process with a Poisson arrival of jumps, and a continuous-time markov chain (CMTC) is a Poisson process jumping between a finite number of states).
+Every other Levy Process can be represented by these building blocks (e.g. a [Diffusion Process](https://en.wikipedia.org/wiki/Diffusion_process) such as Geometric Brownian Motion is a transformation of a Wiener process, a [jump diffusion](https://en.wikipedia.org/wiki/Jump_diffusion#In_economics_and_finance) is a diffusion process with a Poisson arrival of jumps, and a continuous-time markov chain (CMTC) is a Poisson process jumping between a finite number of states).
 
 In this lecture, we will examine shocks driven by transformations of Brownian motion, as the prototypical Stochastic Differential Equation (SDE).
 
@@ -146,7 +146,7 @@ d R_{0t} &= \eta (\bar{R}_{0t} - R_{0t}) dt + \sigma \sqrt{R_{0t}} dW_t\\
 \end{aligned}
 ```
 
-where $W$ is standard Brownian motion (i.e a [Weiner Process](https://en.wikipedia.org/wiki/Wiener_process).
+where $W$ is standard Brownian motion (i.e. a [Wiener Process](https://en.wikipedia.org/wiki/Wiener_process)).
 
 Heuristically, if $\sigma = 0$, divide this equation by $dt$ and it nests the original ODE used in the previous lecture.
 
@@ -181,7 +181,7 @@ Where the $W_t$ Brownian motion is independent from the previous process.
 
 ### System of SDEs
 
-The system {eq}`SIRD` can be written in vector form $x := [s, i, r, d, R₀, \delta]$ with parameter tuple parameter tuple $p := (\gamma, \eta, \sigma, \theta, \xi, \bar{R}_0(\cdot), \bar{ \delta})$
+The system {eq}`SIRD` can be written in vector form $x := [s, i, r, d, R₀, \delta]$ with parameter tuple $p := (\gamma, \eta, \sigma, \theta, \xi, \bar{R}_0(\cdot), \bar{ \delta})$
 
 The general form of the SDE is.
 
@@ -316,8 +316,8 @@ If we take two solutions and plot the number of infections, we will see differen
 Random.seed!(123)
 sol_2 = solve(prob, SOSRI())
 plot(sol_1; idxs = [2], title = "Number of Infections", label = "Trajectory 1",
-     lm = 2, xlabel = L"t", ylabel = L"i(t)")
-plot!(sol_2; idxs = [2], label = "Trajectory 2", lm = 2, xlabel = L"t",
+     lw = 2, xlabel = L"t", ylabel = L"i(t)")
+plot!(sol_2; idxs = [2], label = "Trajectory 2", lw = 2, xlabel = L"t",
       ylabel = L"i(t)")
 ```
 
@@ -340,7 +340,7 @@ plot_1 = plot(sol_1; idxs = [4], title = "Cumulative Death Proportion",
               legend = :topleft)
 plot!(plot_1, sol_2; idxs = [4], label = "Trajectory 2", lw = 2, xlabel = L"t")
 plot_2 = plot(sol_1; idxs = [3], title = "Cumulative Recovered Proportion",
-              label = "Trajectory 1", lw = 2, xlabel = L"t", ylabel = L"d(t)",
+              label = "Trajectory 1", lw = 2, xlabel = L"t", ylabel = L"r(t)",
               legend = :topleft)
 plot!(plot_2, sol_2; idxs = [3], label = "Trajectory 2", lw = 2, xlabel = L"t")
 plot_3 = plot(sol_1; idxs = [5], title = L"$R_0$ transition from lockdown",
@@ -350,7 +350,7 @@ plot_4 = plot(sol_1; idxs = [6], title = "Mortality Rate",
               label = "Trajectory 1", lw = 2, xlabel = L"t",
               ylabel = L"\delta(t)", ylim = (0.006, 0.014))
 plot!(plot_4, sol_2; idxs = [6], label = "Trajectory 2", lw = 2, xlabel = L"t")
-plot(plot_1, plot_2, plot_3, plot_4, size = (700, 600))
+plot(plot_1, plot_2, plot_3, plot_4, size = (800, 600), titlefontsize = 11)
 ```
 
 See [here](https://diffeq.sciml.ai/stable/solvers/sde_solve/#Recommended-Methods-1) for comments on finding the appropriate SDE algorithm given the structure of $F(x, t)$ and $G(x, t)$
@@ -373,7 +373,7 @@ Random.seed!(42)
 ensembleprob = EnsembleProblem(prob)
 sol = solve(ensembleprob, SOSRI(), EnsembleSerial(), trajectories = 10)
 plot(sol; idxs = [2], title = "Infection Simulations", ylabel = L"i(t)",
-     xlabel = L"t", lm = 2)
+     xlabel = L"t", lw = 2)
 ```
 
 Or, more frequently, you may want to run many trajectories and plot quantiles, which can be automatically run in [parallel](https://docs.sciml.ai/stable/features/ensemble/) using multiple threads, processes, or GPUs. Here we showcase `EnsembleSummary` which calculates summary information from an ensemble and plots the mean of the solution along with calculated quantiles of the simulation:
@@ -655,7 +655,7 @@ ensemble_sol_re_early = solve(EnsembleProblem(prob_re_early), SOSRI(),
 ensemble_sol_re_late = solve(EnsembleProblem(prob_re_late), SOSRI(),
                              EnsembleThreads(); trajectories, saveat)
 summ_re_early = EnsembleSummary(ensemble_sol_re_early)
-summ_re_late = EnsembleSummary(ensemble_sol_re_late)
+summ_re_late = EnsembleSummary(ensemble_sol_re_late);
 ```
 
 The ensemble simulations for the $\nu = 0$ and $\nu > 0$ can be compared to see the impact in the absence of medical innovations.
@@ -694,7 +694,7 @@ hist_re_2 = histogram([ensemble_sol_re_early.u[i][4, end]
 histogram!(hist_re_2,
            [ensemble_sol_re_late.u[i][4, end] for i in 1:trajectories],
            label = "Late", fillalpha = 0.5, normalize = :probability,
-           bins = bins = bins_re_2)
+           bins = bins_re_2)
 plot(hist_re_1, hist_re_2, size = (600, 600), layout = (2, 1))
 ```
 
