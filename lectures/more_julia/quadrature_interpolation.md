@@ -245,38 +245,20 @@ W_h3 = draw_samples(100, 6, :hermite3)
        for (p, target) in enumerate((0.0, 1.0, 0.0, 3.0, 0.0))]
 ```
 
-### Test Functions and Control-Variate Baselines
+### Test Functions
 
-We compare the four schemes on two $1/N$-scaled test functions $f : \mathbb{R}^N \to \mathbb{R}$ of the form $f(x) = g(\bar{y}(x))$, where $\bar{y}(x) = \frac{1}{N}\sum_{n=1}^N y(x_n)$ has a known analytical mean $\mu_y = \mathbb{E}[y(X_n)]$ under $X \sim \mathcal{N}(0, I_N)$.
-To measure small biases accurately without millions of Monte Carlo draws, we define the first-order control-variate integrand
-
-$$
-f_{\text{cv}}(x) = f(x) - g'(\mu_y)\bigl(\bar{y}(x) - \mu_y\bigr), \qquad \mathbb{E}[f_{\text{cv}}(X)] = \mathbb{E}[f(X)].
-$$
-
-Because $\mathbb{E}[\bar{y}(X) - \mu_y] = 0$, subtracting this first-order Taylor term around $\mu_y$ keeps the baseline estimator unbiased while canceling the leading $O(1/N)$ variance, allowing $M_{\text{base}} = 4000$ antithetic draws to yield tight baseline expectations.
+We compare the four schemes on two $1/N$-scaled test functions $f : \mathbb{R}^N \to \mathbb{R}$ under $X \sim \mathcal{N}(0, I_N)$: a smooth shifted norm and a non-smooth generalized mean.
 
 #### Scaled Shifted Norm
 
 Shifting $x$ by $+1$ breaks even symmetry $f(-x) = f(x)$ (which would otherwise double `:antithetic` variance and give `:rademacher` zero variance):
 
 $$
-f_{\text{norm}}(x) = \frac{\|x + \mathbf{1}_N\|_2}{\sqrt{N}} = \sqrt{\bar{y}_{\text{norm}}(x)}, \qquad \bar{y}_{\text{norm}}(x) = \frac{1}{N}\sum_{n=1}^N (x_n + 1)^2 = f_{\text{norm}}(x)^2.
-$$
-
-With $g(u) = \sqrt{u}$ and $\mu_{\text{norm},y} = \mathbb{E}[(X_n + 1)^2] = 2$, we have $g'(2) = \frac{1}{2\sqrt{2}}$, giving
-
-$$
-f_{\text{norm,cv}}(x) = f_{\text{norm}}(x) - \frac{f_{\text{norm}}(x)^2 - 2}{2\sqrt{2}}.
+f_{\text{norm}}(x) = \frac{\|x + \mathbf{1}_N\|_2}{\sqrt{N}} = \sqrt{\frac{1}{N}\sum_{n=1}^N (x_n + 1)^2}.
 $$
 
 ```{code-cell} julia
 f_norm(x) = sqrt(mean(v -> (v + 1.0)^2, x))
-
-function f_norm_cv(x)
-    f_val = f_norm(x)
-    return f_val - (f_val^2 - 2.0) / (2 * sqrt(2))
-end
 ```
 
 #### Generalized Mean with Pointwise Max
@@ -284,35 +266,16 @@ end
 For $\nu > 0$ (setting $\nu = 0.75$), the pointwise $\max$ introduces a non-smooth kink at zero:
 
 $$
-f_{\text{gm}}(x; \nu) = \left(\bar{y}_{\text{gm}}(x; \nu)\right)^{1/\nu}, \qquad \bar{y}_{\text{gm}}(x; \nu) = \frac{1}{N}\sum_{n=1}^N \max(0, x_n)^\nu = f_{\text{gm}}(x; \nu)^\nu.
-$$
-
-For $X_n \sim \mathcal{N}(0, 1)$, the exact inner moment is
-
-$$
-\mu_y(\nu) = \mathbb{E}[\max(0, X_n)^\nu] = \frac{2^{\nu/2 - 1}}{\sqrt{\pi}}\,\Gamma\!\left(\frac{\nu + 1}{2}\right)
-$$
-
-and $g(u) = u^{1/\nu}$ has $g'(\mu_y(\nu)) = \frac{\mu_y(\nu)^{1/\nu - 1}}{\nu}$, giving
-
-$$
-f_{\text{gm,cv}}(x; \nu) = f_{\text{gm}}(x; \nu) - \frac{\mu_y(\nu)^{1/\nu - 1}}{\nu}\bigl(f_{\text{gm}}(x; \nu)^\nu - \mu_y(\nu)\bigr).
+f_{\text{gm}}(x; \nu) = \left(\frac{1}{N}\sum_{n=1}^N \max(0, x_n)^\nu\right)^{1/\nu}.
 $$
 
 ```{code-cell} julia
 f_gm(x, nu = 0.75) = mean(v -> max(0.0, v)^nu, x)^(1 / nu)
-mu_y(nu = 0.75) = 2.0^(nu / 2 - 1) / sqrt(pi) * gamma((nu + 1) / 2)
-
-function f_gm_cv(x, nu = 0.75)
-    f_val = f_gm(x, nu)
-    mu = mu_y(nu)
-    return f_val - (mu^(1 / nu - 1) / nu) * (f_val^nu - mu)
-end
 ```
 
 ### Variance, Bias, and RMSE Experiments
 
-We compute the baseline expectations using $M_{\text{base}} = 4000$ antithetic draws with `f_norm_cv` and `f_gm_cv`, and define `mc_stats` to evaluate sample variance, absolute bias, and RMSE across schemes.
+Because neither expectation $\mathbb{E}[f(X)]$ has an elementary closed form in finite $N$, we compute high-precision baseline expectations using $M_{\text{base}} = 200{,}000$ antithetic draws (accumulated in batches of $10{,}000$) and define `mc_stats` to evaluate sample variance, absolute bias, and RMSE across schemes.
 
 ```{code-cell} julia
 function mc_stats(N, M, scheme, R, mu_norm, mu_gm)
@@ -335,13 +298,18 @@ end
 Ns = [32, 64, 128, 256, 512, 1024, 2048]
 schemes = (:raw, :antithetic, :rademacher, :hermite3)
 
-M_base = 4000
+M_base = 200_000
+M_chunk = 10_000
+@assert M_base % M_chunk == 0
+n_chunks = M_base ÷ M_chunk
 base_norm = zeros(length(Ns))
 base_gm = zeros(length(Ns))
 for j in eachindex(Ns)
-    X = draw_samples(Ns[j], M_base, :antithetic)
-    base_norm[j] = mean(f_norm_cv, eachcol(X))
-    base_gm[j] = mean(f_gm_cv, eachcol(X))
+    for _ in 1:n_chunks
+        X = draw_samples(Ns[j], M_chunk, :antithetic)
+        base_norm[j] += mean(f_norm, eachcol(X)) / n_chunks
+        base_gm[j] += mean(f_gm, eachcol(X)) / n_chunks
+    end
 end
 ```
 
@@ -450,15 +418,12 @@ using Test
     end
     @test res_N[4][4].var_norm < res_N[2][4].var_norm < res_N[1][4].var_norm
     @test res_N[4][4].var_gm < res_N[2][4].var_gm < res_N[1][4].var_gm
+    @test res_N[4][4].bias_norm < res_N[3][4].bias_norm
+    @test res_M[4][end].rmse_norm < res_M[3][end].rmse_norm
 
-    @test isapprox(mu_y(1.0), 1 / sqrt(2 * pi); atol = 1e-12)
-    X_cv = draw_samples(256, 2000, :raw)
-    @test var(f_norm_cv.(eachcol(X_cv))) < 1e-2 * var(f_norm.(eachcol(X_cv)))
-    @test var(f_gm_cv.(eachcol(X_cv))) < 1e-2 * var(f_gm.(eachcol(X_cv)))
-    @test isapprox(mean(f_norm_cv, eachcol(X_cv)), base_norm[4]; atol = 5e-4)
-    @test isapprox(mean(f_gm_cv, eachcol(X_cv)), base_gm[4]; atol = 5e-4)
-    @test isapprox(mean(f_norm, eachcol(X_cv)), base_norm[4]; atol = 1e-2)
-    @test isapprox(mean(f_gm, eachcol(X_cv)), base_gm[4]; atol = 1e-2)
+    X_check = draw_samples(256, 4000, :antithetic)
+    @test isapprox(mean(f_norm, eachcol(X_check)), base_norm[4]; atol = 5e-3)
+    @test isapprox(mean(f_gm, eachcol(X_check)), base_gm[4]; atol = 5e-3)
 end
 ```
 
