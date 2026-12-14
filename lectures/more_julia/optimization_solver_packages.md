@@ -310,7 +310,7 @@ p = 2.0
 prob = NonlinearProblem(f, u0, p) # pass the `p`
 ```
 
-Note that the `prob` shows In-place: true.
+Note that `prob` shows `In-place: false`.
 
 Benchmarking this version.
 
@@ -384,11 +384,13 @@ For example, we can use the Anderson Acceleration in [FixedPointAcceleration.jl'
 ```{code-cell} julia
 using FixedPointAcceleration
 prob = NonlinearProblem(f, u0, p)
-@btime solve($prob, FixedPointAccelerationJL())
-@btime solve($prob, FixedPointAccelerationJL(; algorithm = :Simple))
+f_fp(u, p) = -0.25 .* (u .* u .- p)
+prob_fp = NonlinearProblem(f_fp, u0, p)
+@btime solve($prob_fp, FixedPointAccelerationJL())
+@btime solve($prob_fp, FixedPointAccelerationJL(; algorithm = :Simple))
 ```
 
-The default algorithm in this case is `:Anderson`, but we can also use `:Simple` fixed-point iteration.
+The default algorithm in this case is `:Anderson`, but we can also use `:Simple` fixed-point iteration.  Because `FixedPointAccelerationJL` iterates $g(u) = u + f(u, p)$, `:Simple` requires a contractive residual such as `f_fp` (whereas `:Anderson` also converges on `prob` directly).
 
 In this case, the fixed-point iteration algorithm is slower than the gradient-based Newton-Raphson, but shows the flexibility in cases where gradients are not available.
 

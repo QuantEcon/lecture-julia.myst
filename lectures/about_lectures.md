@@ -173,11 +173,11 @@ Writing your entire program in Fortran / C / C++ is best thought of as “premat
 
 On this topic we quote the godfather:
 
-[](https://en.wikipedia.org/wiki/Donald_Knuth)> We should forget about small efficiencies, say about 97% of the time: premature optimization is the root of all evil. – Donald Knuth
+> We should forget about small efficiencies, say about 97% of the time: premature optimization is the root of all evil. – [Donald Knuth](https://en.wikipedia.org/wiki/Donald_Knuth)
 
 But, to put the final part of the quote
 
-[](https://en.wikipedia.org/wiki/Donald_Knuth)> ... Yet we should not pass up our opportunities in that critical 3%. – Donald Knuth
+> ... Yet we should not pass up our opportunities in that critical 3%. – [Donald Knuth](https://en.wikipedia.org/wiki/Donald_Knuth)
 
 Julia is an excellent language to attain those last few percent, without having to resort to C or Fortran code and mix languages in your project
 

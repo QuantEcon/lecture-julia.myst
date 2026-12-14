@@ -78,7 +78,7 @@ f(x) = x^2
 With the `FastGaussQuadrature` package you may need to deal with affine transformations to the non-default domains yourself.
 
 
-### Gauss Legendre
+### Gauss Jacobi
 
 Another commonly used quadrature well suited to random variables with bounded support is [Gauss–Jacobi quadrature](https://en.wikipedia.org/wiki/Gauss–Jacobi_quadrature).
 

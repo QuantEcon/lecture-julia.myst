@@ -79,7 +79,7 @@ V(w)
 ```
 
 The optimal policy has the form $\mathbf{1}\{w \geq \bar w\}$, where
-$\bar w$ is a constant depending called the *reservation wage*.
+$\bar w$ is a constant called the *reservation wage*.
 
 ### Offer Distribution Unknown
 
@@ -160,14 +160,20 @@ using Test # At the head of every lecture.
 ```
 
 ```{code-cell} julia
+---
+tags: [hide-output]
+---
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NLsolve", "Plots", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, SpecialFunctions
 using Distributions, LaTeXStrings, Plots, Interpolations, FastGaussQuadrature, NLsolve
 using Random
+```
 
+```{code-cell} julia
 w_max = 2
 x = range(0, w_max, length = 200)
 
-G = Beta(3, 1.6)
+G = Beta(3, 1.2)
 F = Beta(1, 1)
 plot(x, pdf.(G, x / w_max) / w_max, label = L"g")
 plot!(x, pdf.(F, x / w_max) / w_max, label = L"f")

@@ -136,14 +136,14 @@ For example, we can't at present add an integer and a string in Julia (i.e. `100
 
 This is sensible behavior, but if you want to change it there's nothing to stop you.
 
-```{code-cell} none
+```julia
 import Base: +  # enables adding methods to the + function
 +(x::Integer, y::String) = x + parse(Int, y)
 @show +(100, "100")
 @show 100 + "100";  # equivalent
 ```
 
-The above code is not executed to avoid any chance of a [method invalidation](https://julialang.org/blog/2020/08/invalidations/), where are a source of compile-time latency.
+The above code is not executed to avoid any chance of a [method invalidation](https://julialang.org/blog/2020/08/invalidations/), which are a source of compile-time latency.
 
 ### Understanding the Compilation Process
 
@@ -178,7 +178,7 @@ If the interpreter can't find a match in immediate parents (supertypes) it proce
 * If it eventually finds a matching method, it invokes that method.
 * If not, we get an error.
 
-This is the process that leads to the following error (since we only added the `+` for adding `Integer` and `String` above)
+This is the process that leads to the following error (even if we had added the `+` method for `Integer` and `String` above)
 
 ```{code-cell} julia
 ---

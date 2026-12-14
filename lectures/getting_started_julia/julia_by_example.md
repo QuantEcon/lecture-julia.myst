@@ -9,7 +9,6 @@ kernelspec:
   name: julia
 ---
 
-(julia_by_example)=
 ```{raw} html
 <div id="qe-notebook-header" style="text-align:right;">
         <a href="https://quantecon.org/" title="quantecon.org">
@@ -18,6 +17,7 @@ kernelspec:
 </div>
 ```
 
+(julia_by_example)=
 # Introductory Examples
 
 ```{contents} Contents
@@ -916,7 +916,7 @@ f(0.1), f_prime(0.1)
 ```
 
 1. Using the `D(f)` operator definition above, implement a version of Newton's method that does not require the user to provide an analytical derivative.
-1. Test the sorts of `f` functions which can be automatically integrated by `ForwardDff.jl`.
+1. Test the sorts of `f` functions which can be automatically integrated by `ForwardDiff.jl`.
 
 ## Solutions
 
