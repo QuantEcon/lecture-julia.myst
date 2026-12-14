@@ -5,14 +5,15 @@ The following guidelines are used for code in the lecture notes (i.e., not to th
 For the most part, we will try to follow the formatting with the [SciMLStyle](https://github.com/SciML/SciMLStyle).  Some of the details suggestions in that are for more advanced usage intended for generic package code will be avoided.
 
 ## Code Formatting
-The repo now has a [JuliaFormatter.jl](https://github.com/domluna/JuliaFormatter.jl) file (i.e., the `.JuliaFormatter.toml`) which will help impose code-formatting style.  All new code should be run through the formatter, which require some manual steps until Julia for VS Code supports formatting myst files.  You will need to ensure you have added `] add JuliaFormatter` in your default environment, as discussed in the setup instructions.
 
-To format code, on the commandline with the root directory installed, execute the following on the commandline (replacing the path as required)
-```
-julia format_myst.jl lectures/getting_started_julia/getting_started.md
-```
+Lecture code follows [SciMLStyle](https://github.com/SciML/SciMLStyle) formatting conventions:
 
-This should be executed before any pull request is made.
+- ~80-character line margin
+- 4-space indentation
+- YAS-style multi-line argument alignment (aligning wrapped arguments under the opening delimiter)
+- Spaces around `=` in keyword arguments (e.g., `f(x; alpha = 0.5)`)
+- No `::Any` annotations on untyped fields
+- ASCII identifiers
 
 ## Basic Principles
 
@@ -41,7 +42,7 @@ See [here](https://github.com/SciML/SciMLStyle#general-naming-principles) and a 
 - **Do not** use docstrings in any lecture code - except when explaining packages and the `?` environment.
 
 ## Comment Spacing
-The Code Formatter will impose much of these, but a few points:
+A few points on comment spacing:
 
 - Comments on their own lines, which are generally preferred, and without capitalization unless intending emphasis
 ```julia

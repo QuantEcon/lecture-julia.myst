@@ -393,20 +393,16 @@ using BenchmarkTools, Interpolations, Plots, Roots
 ```
 
 ```{code-cell} julia
-function K!(Kg, g, grid, beta, dudc, f, f_prime, shocks)
+function K!(Kg, g, grid, beta, u_prime, f, f_prime, shocks)
     # This function requires the container of the output value as argument Kg
     g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
 
     # solve for updated consumption value
     for (i, y) in enumerate(grid)
         function h(c)
-            k = y - c
-            fk = f(k)
-            ez = zero(c)
-            @inbounds for z in shocks
-                ez += dudc(g_func(fk * z)) * z
-            end
-            return dudc(c) - beta * f_prime(k) * (ez / length(shocks))
+            vals = u_prime.(g_func.(f(y - c) * shocks)) .* f_prime(y - c) .*
+                   shocks
+            return u_prime(c) - beta * mean(vals)
         end
         Kg[i] = find_zero(h, (1e-10, y - 1e-10), Roots.Brent())
     end
@@ -414,8 +410,8 @@ function K!(Kg, g, grid, beta, dudc, f, f_prime, shocks)
 end
 
 # The following function does NOT require the container of the output value
-function K(g, grid, beta, dudc, f, f_prime, shocks)
-    K!(similar(g), g, grid, beta, dudc, f, f_prime, shocks)
+function K(g, grid, beta, u_prime, f, f_prime, shocks)
+    K!(similar(g), g, grid, beta, u_prime, f, f_prime, shocks)
 end
 ```
 
@@ -451,7 +447,7 @@ As we {doc}`did for value function iteration <../dynamic_programming/optgrowth>`
 testing our method in the presence of a model that does have an analytical
 solution.
 
-Here's an object containing parameters for a log-linear growth model (similar to the one we studied in the {doc}`value function iteration lecture <../dynamic_programming/optgrowth>`, here with $\alpha = 0.65$ and $\beta = 0.95$)
+Here's an object containing parameters for the log-linear growth model
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
@@ -465,11 +461,11 @@ function Model(; alpha = 0.65,            # Productivity parameter
                grid_size = 200,         # Number of grid points
                grid = range(grid_min, grid_max, length = grid_size),
                u = c -> isoelastic(c, gamma),  # utility function
-               dudc = c -> c^(-gamma),  # u_prime
+               u_prime = c -> c^(-gamma),  # marginal utility
                f = k -> k^alpha,        # production function
                f_prime = k -> alpha * k^(alpha - 1))
     return (; alpha, beta, gamma, mu, s, grid_min, grid_max, grid_size, grid,
-            u, dudc, f, f_prime)
+            u, u_prime, f, f_prime)
 end
 ```
 
@@ -505,8 +501,8 @@ end
 ```{code-cell} julia
 function verify_true_policy(m, shocks, c_star)
     # compute (Kc_star)
-    (; grid, beta, dudc, f, f_prime) = m
-    c_star_new = K(c_star, grid, beta, dudc, f, f_prime, shocks)
+    (; grid, beta, u_prime, f, f_prime) = m
+    c_star_new = K(c_star, grid, beta, u_prime, f, f_prime, shocks)
 
     # plot c_star and Kc_star
     plot(grid, c_star, label = L"optimal policy $c^*$")
@@ -528,7 +524,7 @@ tags: [remove-cell]
     m_test = Model(grid_size = 50, grid_max = 2.0)
     @test length(m_test.grid) == 50
     @test last(m_test.grid) == 2.0
-    c_star_new = K(c_star, m.grid, m.beta, m.dudc, m.f, m.f_prime, shocks)
+    c_star_new = K(c_star, m.grid, m.beta, m.u_prime, m.f, m.f_prime, shocks)
     @test maximum(abs, c_star_new .- c_star) < 1e-13
     @test c_star[4] ≈ 0.023065703366834174
     @test c_star[200] ≈ 1.5300000000000002
@@ -547,12 +543,12 @@ The initial condition we'll use is the one that eats the whole pie: $c(y) = y$
 
 ```{code-cell} julia
 function check_convergence(m, shocks, c_star, g_init; n_iter = 15)
-    (; grid, beta, dudc, f, f_prime) = m
+    (; grid, beta, u_prime, f, f_prime) = m
     g = g_init
     plot(grid, g, lw = 2, alpha = 0.6,
          label = L"initial condition $c(y) = y$")
     for i in 1:n_iter
-        new_g = K(g, grid, beta, dudc, f, f_prime, shocks)
+        new_g = K(g, grid, beta, u_prime, f, f_prime, shocks)
         g = new_g
         plot!(grid, g, lw = 2, alpha = 0.6, label = "")
     end
@@ -597,11 +593,11 @@ function compare_error(m, shocks, g_init = m.grid, w_init = m.u.(m.grid);
                        sim_length = 20)
     @assert isone(m.gamma)
     @assert sim_length >= 1
-    (; alpha, beta, grid, u, dudc, f, f_prime) = m
+    (; alpha, beta, grid, u, u_prime, f, f_prime) = m
     c_star = (1 - alpha * beta) * grid
 
     bellman_single_arg(w) = T(w, grid, beta, u, f, shocks).w
-    coleman_single_arg(g) = K(g, grid, beta, dudc, f, f_prime, shocks)
+    coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
 
     g = iterate_updating(coleman_single_arg, g_init; sim_length)
     w = iterate_updating(bellman_single_arg, w_init;
@@ -627,12 +623,12 @@ compare_error(m, shocks, m.grid, m.u.(m.grid), sim_length = 20)
 tags: [remove-cell]
 ---
 @testset "Coleman Convergence Canary" begin
-    (; grid, beta, dudc, f, f_prime) = m
-    coleman_single_arg(g) = K(g, grid, beta, dudc, f, f_prime, shocks)
+    (; grid, beta, u_prime, f, f_prime) = m
+    coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
     g_converged = iterate_updating(coleman_single_arg, m.grid, sim_length = 20)
     # canary: 20-step log-linear policy depends on all prior K iterations
-    @test g_converged[100] ≈ 0.761186510982564
-    @test g_converged[200] ≈ 1.5300613882221705
+    @test g_converged[100] ≈ 0.7611865109825631
+    @test g_converged[200] ≈ 1.5300613882221752
 end
 ```
 
@@ -758,9 +754,9 @@ m_ex = Model(gamma = 1.5);
 function exercise3(m, shocks, g_init = m.grid, w_init = m.u.(m.grid);
                    sim_length = 20)
     @assert sim_length >= 1
-    (; grid, beta, u, dudc, f, f_prime) = m
+    (; grid, beta, u, u_prime, f, f_prime) = m
     bellman_single_arg(w) = T(w, grid, beta, u, f, shocks).w
-    coleman_single_arg(g) = K(g, grid, beta, dudc, f, f_prime, shocks)
+    coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
 
     g = iterate_updating(coleman_single_arg, g_init; sim_length)
     w = iterate_updating(bellman_single_arg, w_init;
@@ -796,14 +792,9 @@ function bellman(m, shocks; sim_length = 20)
 end
 function coleman(m, shocks; sim_length = 20)
     @assert sim_length >= 1
-    (; grid, beta, dudc, f, f_prime) = m
-    g = collect(grid)
-    Kg = similar(g)
-    for i in 1:sim_length
-        K!(Kg, g, grid, beta, dudc, f, f_prime, shocks)
-        g, Kg = Kg, g
-    end
-    return g
+    (; grid, beta, u_prime, f, f_prime) = m
+    coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
+    return iterate_updating(coleman_single_arg, grid; sim_length)
 end
 ```
 
@@ -815,9 +806,7 @@ end
 @benchmark coleman($m_ex, $shocks)
 ```
 
-Notice that while `coleman` allocates almost no memory (~45 KiB vs. ~141 MiB for `bellman`) and achieves much higher accuracy per iteration, each `Roots.Brent()` trial on an exogenous grid evaluates `dudc` (`c^(-gamma)`) across all 250 Monte Carlo draws (whereas `T` evaluates `u(c)` once outside the expectation and only linearly interpolates inside).
-Consequently, 20 raw exogenous-grid steps of `coleman` take longer here than 20 steps of `bellman`.
-This motivates the {doc}`endogenous grid method <../dynamic_programming/egm_policy_iter>` in the next lecture, which eliminates root-finding completely and makes Euler equation time iteration an order of magnitude faster than exogenous-grid time iteration (and faster than value function iteration as well).
+Because exogenous-grid time iteration requires numerical root-finding at every grid point, we turn next to the {doc}`endogenous grid method <../dynamic_programming/egm_policy_iter>`, which eliminates the root-finding step altogether.
 
 ```{code-cell} julia
 ---

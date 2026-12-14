@@ -134,20 +134,5 @@ After execution, you can find the generated `.ipynb` and `.jl` files in `_build/
 - If using the Julia REPL in VS Code, make sure to do `] activate lectures` prior to testing to ensure the packages are activated.  This is not necessary when opening in Jupyter.
 
 ## Formatting code
-Julia code blocks in the myst `.md` files can be formatted using a script in this folder.  To manually do so, insure you have the `] add JuliaFormatter` within your default julia environment, then call on the commandline like
-    
-```bash 
-julia format_myst.jl lectures/getting_started_julia/getting_started.md
-```
 
-As a helper, you can call a shell script to do it for an entire folder
-
-```bash
-bash format_all_directory.sh lectures/dynamic_programming
-```
-
-or to also do the unicode substitutions
-
-```bash
-bash format_all_directory.sh lectures/dynamic_programming true
-```
+Please format Julia code in lecture `.md` files according to [style.md](./style.md) and the [SciML Style Guide](https://github.com/SciML/SciMLStyle) conventions (including an ~80-character line margin, 4-space indentation, YAS-style multi-line argument alignment, spaces around `=` in keyword arguments, no `::Any` annotations on untyped fields, and ASCII identifiers).

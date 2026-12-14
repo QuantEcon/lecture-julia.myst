@@ -29,7 +29,7 @@ kernelspec:
 We solved the stochastic optimal growth model using
 
 1. {doc}`value function iteration <../dynamic_programming/optgrowth>`
-1. {doc}`Euler equation based time iteration <../dynamic_programming/coleman_policy_iter>`
+1. {doc}`Euler-equation-based time iteration <../dynamic_programming/coleman_policy_iter>`
 
 We found time iteration to be significantly more accurate at each step.
 
@@ -64,7 +64,7 @@ As we saw, the Coleman operator is a nonlinear operator $K$ engineered so that $
 
 It takes as its argument a continuous strictly increasing consumption policy $g \in \Sigma$.
 
-It returns a new function $Kg$,  where $(Kg)(y)$ is the $c \in (0, \infty)$ that solves
+It returns a new function $Kg$,  where $(Kg)(y)$ is the $c \in (0, y)$ that solves
 
 ```{math}
 :label: egm_coledef
@@ -146,7 +146,7 @@ Here's an implementation of $K$ using EGM as described above.
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools", "Interpolations", "LaTeXStrings", "Plots", "Roots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using Statistics
 using BenchmarkTools, Interpolations, LaTeXStrings, Random, Roots
 using Plots
 ```
@@ -159,7 +159,8 @@ using Test
 ```
 
 ```{code-cell} julia
-function coleman_egm(g, k_grid, beta, u_prime, u_prime_inv, f, f_prime, shocks)
+function coleman_egm(g, k_grid, beta, u_prime, u_prime_inv, f, f_prime,
+                     shocks)
 
     # Allocate memory for value of consumption on endogenous grid points
     c = similar(k_grid)
@@ -186,57 +187,52 @@ We'll also run our original implementation, which uses an exogenous grid and req
 
 ```{code-cell} julia
 function K!(Kg, g, grid, beta, u_prime, f, f_prime, shocks)
-
     # This function requires the container of the output value as argument Kg
-
-    # Construct linear interpolation object #
     g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
 
-    # solve for updated consumption value #
+    # solve for updated consumption value
     for (i, y) in enumerate(grid)
         function h(c)
             vals = u_prime.(g_func.(f(y - c) * shocks)) .* f_prime(y - c) .*
                    shocks
             return u_prime(c) - beta * mean(vals)
         end
-        Kg[i] = find_zero(h, (1e-10, y - 1e-10))
+        Kg[i] = find_zero(h, (1e-10, y - 1e-10), Roots.Brent())
     end
     return Kg
 end
 
-# The following function does NOT require the container of the output value as argument
+# The following function does NOT require the container of the output value
 function K(g, grid, beta, u_prime, f, f_prime, shocks)
     K!(similar(g), g, grid, beta, u_prime, f, f_prime, shocks)
 end
 ```
 
-Let's test out the code above on some example parameterizations, after the following imports.
+Let's test out the code above on some example parameterizations.
 
 ### Testing on the Log / Cobb--Douglas case
 
 As we {doc}`did for value function iteration <../dynamic_programming/optgrowth>` and {doc}`time iteration <../dynamic_programming/coleman_policy_iter>`, let's start by testing our method with the log-linear benchmark.
 
-The first step is to bring in the model that we used in the {doc}`Coleman policy function iteration <../dynamic_programming/coleman_policy_iter>`
+The first step is to bring in the model that we used in the {doc}`time iteration lecture <../dynamic_programming/coleman_policy_iter>`.
 
 ```{code-cell} julia
-# model
-
-function Model(; alpha = 0.65, # productivity parameter
-               beta = 0.95, # discount factor
-               gamma = 1.0,  # risk aversion
-               mu = 0.0,  # lognorm(mu, sigma)
-               s = 0.1,  # lognorm(mu, sigma)
-               grid_min = 1e-6, # smallest grid point
-               grid_max = 4.0,  # largest grid point
-               grid_size = 200, # grid size
-               u = gamma == 1 ? log : c -> (c^(1 - gamma) - 1) / (1 - gamma), # utility function
-               u_prime = c -> c^(-gamma), # u'
-               f = k -> k^alpha, # production function
-               f_prime = k -> alpha * k^(alpha - 1), # f'
-               grid = range(grid_min, grid_max, length = grid_size)) # grid
-    return (; alpha, beta, gamma, mu, s, grid_min, grid_max, grid_size, u,
-            u_prime,
-            f, f_prime, grid)
+isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
+function Model(; alpha = 0.65,            # Productivity parameter
+               beta = 0.95,             # Discount factor
+               gamma = 1.0,             # Risk aversion
+               mu = 0.0,                # First parameter in lognorm(mu, s)
+               s = 0.1,                 # Second parameter in lognorm(mu, s)
+               grid_min = 1e-6,         # Smallest grid point
+               grid_max = 4.0,          # Largest grid point
+               grid_size = 200,         # Number of grid points
+               grid = range(grid_min, grid_max, length = grid_size),
+               u = c -> isoelastic(c, gamma),  # utility function
+               u_prime = c -> c^(-gamma),  # marginal utility
+               f = k -> k^alpha,        # production function
+               f_prime = k -> alpha * k^(alpha - 1))
+    return (; alpha, beta, gamma, mu, s, grid_min, grid_max, grid_size, grid,
+            u, u_prime, f, f_prime)
 end
 ```
 
@@ -285,20 +281,21 @@ v_star(y) = c1 + c2 * (c3 - c4) + c4 * log(y)
 tags: [remove-cell]
 ---
 @testset "Fixed-Point Tests" begin
-    @test [c1, c2, c3, c4] ≈ [-19.22053251431091, -0.8952843908914377, 19.999999999999982,
-                              2.61437908496732]
+    @test [c1, c2, c3, c4] ≈
+          [-19.22053251431091, -0.8952843908914377, 19.999999999999982,
+           2.61437908496732]
 end
 ```
 
 ```{code-cell} julia
 function verify_true_policy(m, shocks, c_star)
-    k_grid = m.grid
-    c_star_new = coleman_egm(c_star, k_grid, m.beta, m.u_prime, m.u_prime, m.f,
-                             m.f_prime, shocks)
+    (; grid, beta, u_prime, f, f_prime) = m
+    c_star_new = coleman_egm(c_star, grid, beta, u_prime, u_prime, f, f_prime,
+                             shocks)
 
     plt = plot()
-    plot!(plt, k_grid, c_star.(k_grid), lw = 2, label = L"optimal policy $c^*$")
-    plot!(plt, k_grid, c_star_new.(k_grid), lw = 2, label = L"Kc^*")
+    plot!(plt, grid, c_star.(grid), lw = 2, label = L"optimal policy $c^*$")
+    plot!(plt, grid, c_star_new.(grid), lw = 2, label = L"Kc^*")
     plot!(plt, legend = :topleft)
 end
 ```
@@ -314,11 +311,11 @@ tags: [remove-cell]
 # This should look like a 45-degree line.
 ```
 
-Notice that we're passing u_prime to coleman_egm twice.
+Notice that we're passing `u_prime` to `coleman_egm` twice.
 
 The reason is that, in the case of log utility, $u'(c) = (u')^{-1}(c) = 1/c$.
 
-Hence u_prime and u_prime_inv are the same.
+Hence `u_prime` and `u_prime_inv` are the same.
 
 We can't really distinguish the two plots.
 
@@ -336,7 +333,8 @@ tags: [remove-cell]
 ---
 @testset "Discrepancy Test" begin
     # check that the error is the same as it was before
-    @test maximum(abs(c_star_new(g) - c_star(g)) for g in mlog.grid) < 1.3322676295501878e-13
+    @test maximum(abs(c_star_new(g) - c_star(g)) for g in mlog.grid) <
+          1.3322676295501878e-13
     # test that the error is objectively very small
     @test maximum(abs(c_star_new(g) - c_star(g)) for g in mlog.grid) < 1e-5
     # canary: EGM fixed-point discrepancy should be near machine epsilon
@@ -350,25 +348,23 @@ converge towards $c^*$.
 Let's start from the consumption policy that eats the whole pie: $c(y) = y$
 
 ```{code-cell} julia
-n = 15
-function check_convergence(m, shocks, c_star, g_init, n_iter)
-    k_grid = m.grid
+function check_convergence(m, shocks, c_star, g_init; n_iter = 15)
+    (; grid, beta, u_prime, f, f_prime) = m
     g = g_init
     plt = plot()
-    plot!(plt, m.grid, g.(m.grid),
+    plot!(plt, grid, g.(grid),
           color = RGBA(0, 0, 0, 1), lw = 2, alpha = 0.6,
           label = L"initial condition $c(y) = y$")
     for i in 1:n_iter
-        new_g = coleman_egm(g, k_grid, m.beta, m.u_prime, m.u_prime, m.f,
-                            m.f_prime,
+        new_g = coleman_egm(g, grid, beta, u_prime, u_prime, f, f_prime,
                             shocks)
         g = new_g
-        plot!(plt, k_grid, new_g.(k_grid), alpha = 0.6,
+        plot!(plt, grid, new_g.(grid), alpha = 0.6,
               color = RGBA(0, 0, (i / n_iter), 1),
               lw = 2, label = "")
     end
 
-    plot!(plt, k_grid, c_star.(k_grid),
+    plot!(plt, grid, c_star.(grid),
           color = :black, lw = 2, alpha = 0.8,
           label = L"true policy function $c^*$")
     plot!(plt, legend = :topleft)
@@ -376,7 +372,7 @@ end
 ```
 
 ```{code-cell} julia
-check_convergence(mlog, shocks, c_star, identity, n)
+check_convergence(mlog, shocks, c_star, identity, n_iter = 15)
 ```
 
 We see that the policy has converged nicely, in only a few steps.
@@ -408,34 +404,33 @@ end
 Here's the result
 
 ```{code-cell} julia
-function crra_coleman(g, m, shocks)
-    K(g, m.grid, m.beta, m.u_prime, m.f, m.f_prime, shocks)
-end
-function crra_coleman_egm(g, m, shocks)
-    coleman_egm(g, m.grid, m.beta, m.u_prime,
-                u_prime_inv, m.f, m.f_prime, shocks)
-end
-function coleman(m = m, shocks = shocks; sim_length = 20)
-    g = m.grid
+function coleman(m, shocks; sim_length = 20)
+    @assert sim_length >= 1
+    (; grid, beta, u_prime, f, f_prime) = m
+    g = grid
     for i in 1:sim_length
-        g = crra_coleman(g, m, shocks)
+        g = K(g, grid, beta, u_prime, f, f_prime, shocks)
     end
     return g
 end
-function egm(m, g = identity, shocks = shocks; sim_length = 20)
+function egm(m, shocks, g = identity,
+             u_prime_inv = c -> c^(-1 / m.gamma); sim_length = 20)
+    @assert sim_length >= 1
+    (; grid, beta, u_prime, f, f_prime) = m
     for i in 1:sim_length
-        g = crra_coleman_egm(g, m, shocks)
+        g = coleman_egm(g, grid, beta, u_prime, u_prime_inv, f, f_prime,
+                        shocks)
     end
-    return g.(m.grid)
+    return g.(grid)
 end
 ```
 
 ```{code-cell} julia
-@benchmark coleman($mcrra)
+@benchmark coleman($mcrra, $shocks)
 ```
 
 ```{code-cell} julia
-@benchmark egm($mcrra)
+@benchmark egm($mcrra, $shocks)
 ```
 
 ```{code-cell} julia
@@ -443,14 +438,20 @@ end
 tags: [remove-cell]
 ---
 @testset "EGM CRRA Canary" begin
-    # canary: converged CRRA policy at end of grid depends on all prior computations
-    g_crra = egm(mcrra)
+    # canary: converged CRRA policy depends on all prior computations
+    g_crra = egm(mcrra, shocks)
     @test g_crra[100] ≈ 0.5974943831299212
     @test g_crra[end] ≈ 1.067786554505152
+    @test maximum(abs, g_crra .- coleman(mcrra, shocks)) < 1e-3
+    @test coleman(mcrra, shocks; sim_length = 5) !=
+          coleman(mcrra, shocks; sim_length = 20)
+    @test egm(mcrra, shocks; sim_length = 5) !=
+          egm(mcrra, shocks; sim_length = 20)
+    @test maximum(abs, egm(mlog, shocks) .- c_star.(mlog.grid)) < 1e-4
 end
 ```
 
-We see that the EGM version is about 30 times faster.
+We see that the EGM version is much faster.
 
 At the same time, the absence of numerical root finding means that it is
 typically more accurate at each step as well.

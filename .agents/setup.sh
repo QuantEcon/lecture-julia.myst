@@ -111,16 +111,16 @@ fi
 
 uv pip install --python "$REPO_ROOT/.venv/bin/python" -r "$REPO_ROOT/requirements.txt"
 
-# Idempotently install IJulia and JuliaFormatter in the default @v1.13 env and register version-free kernel
+# Idempotently install IJulia in the default @v1.13 env and register version-free kernel
 JULIA_PKG_PRECOMPILE_TASKS="${JULIA_PKG_PRECOMPILE_TASKS:-2}" \
   julia --startup-file=no -e '
 using Pkg
-pkgs = ["IJulia", "JuliaFormatter"]
+pkgs = ["IJulia"]
 missing_pkgs = filter(p -> !haskey(Pkg.project().dependencies, p), pkgs)
 if !isempty(missing_pkgs)
     Pkg.add(missing_pkgs)
 end
-using IJulia, JuliaFormatter
+using IJulia
 installkernel("Julia", "--project=@.", specname="julia")
 '
 
