@@ -322,7 +322,7 @@ This function takes the vector `x` of states in the system and extracts the fixe
 The only confusing part of the notation is the `R_bar_0(t, p)` which evaluates the `p.R_bar_0` at this time (and also allows it to depend on the `p` parameter).
 
 ### Parameters
-#####HERE ENDED
+
 The baseline parameters are put into a named tuple generator (see previous lectures using [Parameters.jl](https://github.com/mauro3/Parameters.jl)) with default values discussed above.
 
 ```{code-cell} julia
@@ -431,8 +431,8 @@ Let's plot current cases as a fraction of the population.
 ```{code-cell} julia
 labels = permutedims([L"R_0 = %$r" for r in R_0_n_vals])
 infecteds = [sol[3, :] for sol in sols]
-plot(infecteds; label = labels, legend = :topleft, lw = 2, xlabel = L"t",
-     ylabel = L"i(t)", title = "Current Cases")
+plot(sols[1].t, infecteds; label = labels, legend = :topleft, lw = 2,
+     xlabel = L"t", ylabel = L"i(t)", title = "Current Cases")
 ```
 
 As expected, lower effective transmission rates defer the peak of infections.
@@ -443,8 +443,8 @@ Here is cumulative cases, as a fraction of population:
 
 ```{code-cell} julia
 cumulative_infected = [sol[6, :] for sol in sols]
-plot(cumulative_infected; label = labels, legend = :topleft, lw = 2,
-     xlabel = L"t", ylabel = L"c(t)", title = "Cumulative Cases")
+plot(sols[1].t, cumulative_infected; label = labels, legend = :topleft,
+     lw = 2, xlabel = L"t", ylabel = L"c(t)", title = "Cumulative Cases")
 ```
 
 ### Experiment 2: Changing Mitigation
@@ -492,7 +492,7 @@ Next, plot the $R_0$ over time:
 
 ```{code-cell} julia
 Rs = [sol[5, :] for sol in sols]
-plot(Rs; label = labels, legend = :topright, lw = 2, xlabel = L"t",
+plot(sols[1].t, Rs; label = labels, legend = :topright, lw = 2, xlabel = L"t",
      ylabel = L"R_0(t)", title = "Basic Reproduction Number")
 ```
 
@@ -501,14 +501,14 @@ of infected persons:
 
 ```{code-cell} julia
 infecteds = [sol[3, :] for sol in sols]
-plot(infecteds; label = labels, legend = :topleft, lw = 2, xlabel = L"t",
-     ylabel = L"i(t)", title = "Current Infected")
+plot(sols[1].t, infecteds; label = labels, legend = :topleft, lw = 2,
+     xlabel = L"t", ylabel = L"i(t)", title = "Current Infected")
 ```
 
 ```{code-cell} julia
 cumulative_infected = [sol[6, :] for sol in sols]
-plot(cumulative_infected; label = labels, legend = :topleft, lw = 2,
-     xlabel = L"t", ylabel = L"c(t)", title = "Cumulative Infected")
+plot(sols[1].t, cumulative_infected; label = labels, legend = :topleft,
+     lw = 2, xlabel = L"t", ylabel = L"c(t)", title = "Cumulative Infected")
 ```
 
 ## Ending Lockdown

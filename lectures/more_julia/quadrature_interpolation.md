@@ -78,7 +78,7 @@ f(x) = x^2
 With the `FastGaussQuadrature` package you may need to deal with affine transformations to the non-default domains yourself.
 
 
-### Gauss Legendre
+### Gauss Jacobi
 
 Another commonly used quadrature well suited to random variables with bounded support is [Gauss–Jacobi quadrature](https://en.wikipedia.org/wiki/Gauss–Jacobi_quadrature).
 
@@ -245,18 +245,39 @@ W_h3 = draw_samples(100, 6, :hermite3)
        for (p, target) in enumerate((0.0, 1.0, 0.0, 3.0, 0.0))]
 ```
 
-We compare the four schemes on two $1/N$-scaled test functions $f : \mathbb{R}^N \to \mathbb{R}$:
+### Test Functions
 
-* **Scaled shifted norm:** $f_{\text{norm}}(x) = \|x + \mathbf{1}_N\|_2 / \sqrt{N}$, where shifting by $+1$ breaks even symmetry $f(-x) = f(x)$ (which would otherwise double `:antithetic` variance and give `:rademacher` zero variance).
-* **Generalized mean with pointwise max:** $f_{\text{gm}}(x) = \bigl(\frac{1}{N}\sum_{n=1}^N \max(0, x_n)^\nu\bigr)^{1/\nu}$ with $\nu = 0.75$, which introduces a kink at zero.
+We compare the four schemes on two $1/N$-scaled test functions $f : \mathbb{R}^N \to \mathbb{R}$ under $X \sim \mathcal{N}(0, I_N)$: a smooth shifted norm and a non-smooth generalized mean.
 
-To measure bias accurately, we compute baseline expectations $\mathbb{E}[f(X)]$ using $M_{\text{base}} = 4000$ antithetic draws with first-order control variates.
+#### Scaled Shifted Norm
+
+Shifting $x$ by $+1$ breaks even symmetry $f(-x) = f(x)$ (which would otherwise double `:antithetic` variance and give `:rademacher` zero variance):
+
+$$
+f_{\text{norm}}(x) = \frac{\|x + \mathbf{1}_N\|_2}{\sqrt{N}} = \sqrt{\frac{1}{N}\sum_{n=1}^N (x_n + 1)^2}.
+$$
 
 ```{code-cell} julia
 f_norm(x) = sqrt(mean(v -> (v + 1.0)^2, x))
+```
 
+#### Generalized Mean with Pointwise Max
+
+For $\nu > 0$ (setting $\nu = 0.75$), the pointwise $\max$ introduces a non-smooth kink at zero:
+
+$$
+f_{\text{gm}}(x; \nu) = \left(\frac{1}{N}\sum_{n=1}^N \max(0, x_n)^\nu\right)^{1/\nu}.
+$$
+
+```{code-cell} julia
 f_gm(x, nu = 0.75) = mean(v -> max(0.0, v)^nu, x)^(1 / nu)
+```
 
+### Variance, Bias, and RMSE Experiments
+
+Because neither expectation $\mathbb{E}[f(X)]$ has an elementary closed form in finite $N$, we compute high-precision baseline expectations using $M_{\text{base}} = 500{,}000$ antithetic draws (accumulated in batches of $10{,}000$) and define `mc_stats` to evaluate sample variance, absolute bias, and RMSE across schemes.
+
+```{code-cell} julia
 function mc_stats(N, M, scheme, R, mu_norm, mu_gm)
     est_norm = zeros(R)
     est_gm = zeros(R)
@@ -277,19 +298,18 @@ end
 Ns = [32, 64, 128, 256, 512, 1024, 2048]
 schemes = (:raw, :antithetic, :rademacher, :hermite3)
 
-M_base = 4000
-nu = 0.75
-mu_y = 2.0^(nu / 2 - 1) / sqrt(pi) * gamma((nu + 1) / 2)
+M_base = 500_000
+M_chunk = 10_000
+@assert M_base % M_chunk == 0
+n_chunks = M_base ÷ M_chunk
 base_norm = zeros(length(Ns))
 base_gm = zeros(length(Ns))
 for j in eachindex(Ns)
-    X = draw_samples(Ns[j], M_base, :antithetic)
-    base_norm[j] = mean(c -> f_norm(c) -
-                             (mean(v -> v^2, c) - 1.0) / (2 * sqrt(2)),
-                        eachcol(X))
-    base_gm[j] = mean(c -> f_gm(c, nu) -
-                           (mean(v -> max(0.0, v)^nu, c) - mu_y) *
-                           (mu_y^(1 / nu - 1) / nu), eachcol(X))
+    for _ in 1:n_chunks
+        X = draw_samples(Ns[j], M_chunk, :antithetic)
+        base_norm[j] += mean(f_norm, eachcol(X)) / n_chunks
+        base_gm[j] += mean(f_gm, eachcol(X)) / n_chunks
+    end
 end
 ```
 
@@ -342,7 +362,7 @@ plot!(p3, Ns, 1.8 * res_N[3][1].bias_norm .* (Ns[1] ./ Ns);
 
 p4 = plot_schemes(xs_N, res_N, r -> max(r.bias_gm, 1e-7),
                   "Abs. Bias: Gen. Mean (M = 6)", "Dimension N", "";
-                  legend = (0.58, 0.72), ylims = (1e-5, 4e-1))
+                  legend = (0.58, 0.72), ylims = (1e-6, 4e-1))
 
 plot(p1, p2, p3, p4; layout = (2, 2), size = (920, 680))
 ```
@@ -398,6 +418,129 @@ using Test
     end
     @test res_N[4][4].var_norm < res_N[2][4].var_norm < res_N[1][4].var_norm
     @test res_N[4][4].var_gm < res_N[2][4].var_gm < res_N[1][4].var_gm
+    @test res_N[4][4].bias_norm < res_N[3][4].bias_norm
+    @test res_M[4][end].rmse_norm < res_M[3][end].rmse_norm
+
+    X_check = draw_samples(256, 4000, :antithetic)
+    @test isapprox(mean(f_norm, eachcol(X_check)), base_norm[4]; atol = 5e-3)
+    @test isapprox(mean(f_gm, eachcol(X_check)), base_gm[4]; atol = 5e-3)
+end
+```
+
+## Comparing Quadrature and Monte Carlo Near Kinks
+
+In low dimensions, tensor-product Gauss–Hermite quadrature uses only $K^2$ evaluations in 2D, so randomizing discrete stencils is unnecessary—the relevant comparison is deterministic product quadrature against continuous `Raw MC` and `Antithetic MC`.
+
+Consider a 2D continuation-value integrand with a consumption floor (cf. {doc}`the income fluctuation problem <../dynamic_programming/ifp>`), asset state $x > 0$, and shocks $\epsilon = (\epsilon_1, \epsilon_2) \sim \mathcal{N}(0, I_2)$:
+
+$$
+w(x, \epsilon) = e^{\mu_r + \sigma_r \epsilon_1} x + y_0 e^{\sigma_y \epsilon_2 - \sigma_y^2 / 2}, \qquad
+v(x, \epsilon; c_0) = \frac{\max\bigl(c_0,\; w(x, \epsilon)\bigr)^{1 - \gamma}}{1 - \gamma}.
+$$
+
+Across $x$, we compare 2D product Gauss–Hermite for $K \in \{3, 5, 7\}$ ($9$, $25$, and $49$ nodes) against `Raw MC` and `Antithetic MC` fixed at $M = 24$ draws (nearly matching `GH-5`'s $25$ evaluations) under a binding floor ($c_0 = 1.3$) and a relaxed floor ($c_0 = 0$).
+
+```{code-cell} julia
+w_2d(x, e1, e2, p) = exp(p.mu_r + p.sigma_r * e1) * x +
+                     p.y_0 * exp(p.sigma_y * e2 - 0.5 * p.sigma_y^2)
+v_2d(x, e1, e2, p) = max(p.c_0, w_2d(x, e1, e2, p))^(1 - p.gamma) /
+                     (1 - p.gamma)
+
+function gh_ev_2d(x, K, p)
+    z, w = FastGaussQuadrature.gausshermite(K; normalize = true)
+    return sum(w[i] * w[j] * v_2d(x, z[i], z[j], p) for i in 1:K, j in 1:K)
+end
+
+function exact_ev_2d(x, p; K_ref = 60)
+    z, w = FastGaussQuadrature.gausshermite(K_ref; normalize = true)
+    phi = Normal()
+    total = 0.0
+    for i in eachindex(z)
+        rem = p.c_0 - exp(p.mu_r + p.sigma_r * z[i]) * x
+        knots = if rem > 0.0
+            e_kink = (log(rem / p.y_0) + 0.5 * p.sigma_y^2) / p.sigma_y
+            if e_kink < 0.0
+                (e_kink, 0.0)
+            elseif e_kink > 0.0
+                (0.0, e_kink)
+            else
+                (0.0,)
+            end
+        else
+            (0.0,)
+        end
+        val, _ = quadgk(e2 -> v_2d(x, z[i], e2, p) * pdf(phi, e2),
+                        -Inf, knots..., Inf; rtol = 1e-11)
+        total += w[i] * val
+    end
+    return total
+end
+
+function compare_2d_errors(xs, p; M = 24, R = 500)
+    truth = [exact_ev_2d(x, p) for x in xs]
+    err_gh = [[abs(gh_ev_2d(x, K, p) - truth[j]) for (j, x) in enumerate(xs)]
+              for K in (3, 5, 7)]
+    err_mc = [zeros(length(xs)) for _ in 1:2]
+    for (i, scheme) in enumerate((:raw, :antithetic))
+        draws = [draw_samples(2, M, scheme) for _ in 1:R]
+        for (j, x) in enumerate(xs)
+            err_mc[i][j] = median(abs(mean(c -> v_2d(x, c[1], c[2], p),
+                                           eachcol(X)) - truth[j])
+                                  for X in draws)
+        end
+    end
+    return (; err_gh, err_mc)
+end
+
+p_kink = (; mu_r = 0.04, sigma_r = 0.25, y_0 = 0.6, sigma_y = 0.55,
+          c_0 = 1.3, gamma = 2.0)
+p_rel = (; p_kink..., c_0 = 0.0)
+xs_2d = [0.1, 0.25, 0.4, 0.6, 0.85, 1.15, 1.5, 2.0, 2.8, 4.0]
+
+Random.seed!(42)
+res_kink = compare_2d_errors(xs_2d, p_kink)
+res_rel = compare_2d_errors(xs_2d, p_rel)
+
+function plot_2d_errors(xs, res, title, ylabel; legend = false)
+    p = plot(; title, xlabel = "Assets x", ylabel, yscale = :log10,
+             ylims = (1e-10, 3e-1), yticks = 10.0 .^ (-10:2:-2), legend,
+             titlefontsize = 10, guidefontsize = 9, tickfontsize = 8,
+             legendfontsize = 7)
+    mc_specs = (("Raw MC (24)", :steelblue, :circle),
+                ("Antithetic MC (24)", :darkorange, :square))
+    for (i, (lbl, col, mk)) in enumerate(mc_specs)
+        plot!(p, xs, res.err_mc[i]; label = lbl, color = col, marker = mk,
+              lw = 2, ms = 3.5)
+    end
+    gh_specs = (("GH-3 (9 nodes)", :crimson, :utriangle),
+                ("GH-5 (25 nodes)", :purple, :xcross),
+                ("GH-7 (49 nodes)", :forestgreen, :diamond))
+    for (i, (lbl, col, mk)) in enumerate(gh_specs)
+        plot!(p, xs, max.(res.err_gh[i], 1e-10); label = lbl, color = col,
+              marker = mk, lw = 2, ms = 3.8)
+    end
+    return p
+end
+
+r1 = plot_2d_errors(xs_2d, res_kink, "Binding Floor (c_0 = 1.3)",
+                    "Median Absolute Error"; legend = :bottomleft)
+r2 = plot_2d_errors(xs_2d, res_rel, "Relaxed Floor (c_0 = 0.0)", "")
+plot(r1, r2; layout = (1, 2), size = (920, 400),
+     left_margin = 4Plots.mm, bottom_margin = 4Plots.mm)
+```
+
+Near the binding floor (low $x$ in the left panel), the kink degrades polynomial quadrature so `GH-3`, `GH-5`, and `GH-7` cluster near $10^{-3}$–$10^{-2}$ alongside `Antithetic MC`; once $x$ moves away from the kink—or when the floor is relaxed ($c_0 = 0$)—`GH-5` beats $24$-draw Monte Carlo by $4$–$5$ orders of magnitude at virtually the same evaluation count.
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Low-Dimensional Quadrature vs MC" begin
+    @test maximum(res_rel.err_gh[2]) < 1e-5
+    @test maximum(res_rel.err_gh[3]) < 1e-7
+    @test res_kink.err_gh[2][3] > 100 * res_rel.err_gh[2][3]
+    @test all(res_rel.err_mc[2] .< res_rel.err_mc[1])
+    @test res_kink.err_gh[3][end] < 1e-3 * res_kink.err_mc[2][end]
 end
 ```
 
