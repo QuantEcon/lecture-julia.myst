@@ -45,7 +45,7 @@ After editing any lecture `.md` file, always verify the build:
 
 ## Julia Code Style
 
-Follow the [SciML Style Guide](https://github.com/SciML/SciMLStyle) and local [style.md](style.md). We use `sciml` style in JuliaFormatter.
+Follow the [SciML Style Guide](https://github.com/SciML/SciMLStyle) and local [style.md](style.md). Use SciML formatting conventions: ~80-character line margin, 4-space indentation, YAS-style multi-line argument nesting, spaces around `=` in keyword arguments, no `::Any` on untyped fields, and ASCII identifiers.
 
 ### Naming and Functions
 - Non-mutating vs. mutating: `f` vs. `f!` vs. `f!!` (in-place without out-of-place fallback)
