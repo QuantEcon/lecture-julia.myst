@@ -39,24 +39,22 @@ This lecture builds on {doc}`differentiable dynamics <differentiable_dynamics>` 
 
 Along the way, you will learn several patterns for writing high-performance numerical code that is both generic and AD-compatible:
 
-* The **bang-bang (`!!`) convention** -- a single algorithm that works with both heap-allocated mutable arrays (for large problems) and stack-allocated `StaticArrays` (for dramatic speedups on small problems)
+* The **bang-bang (`!!`) convention** for writing a single algorithm for mutable arrays and small immutable arrays
 * **Prototype-based allocation** for writing generic code that infers array types from inputs
 * A **nonlinear state-space simulator** with callback-based transitions and observations, compatible with Enzyme
-* A **high-performance zero-allocation Kalman filter** with forward- and reverse-mode AD, enabling gradient-based estimation of all model parameters in a single sweep
-* Examples of auto-differentiation of more complicated functions, such as in-place solutions to linear systems (i.e., `ldiv!`) and matrix factorizations (i.e., `cholesky!`), which are common in many likelihoods
+* A **Kalman filter** that reuses its workspace and supports both modes of AD
+* Differentiating through linear solves (`ldiv!`) and Cholesky factorizations (`cholesky!`) in the log likelihood
 
 ```{caution}
-The code in this lecture is significantly more advanced than some of the other lectures, and requires some experience with both auto-differentiation concepts and a more detailed understanding of type-safety and memory management in Julia.
-
-Enzyme.jl is under active development and while state-of-the-art, it is often bleeding-edge. Some of the patterns shown here may change in future releases. See {doc}`auto-differentiation <../more_julia/auto_differentiation>` for the latest best practices.
+This lecture assumes familiarity with in-place linear algebra and Enzyme's {ref}`activity annotations <enzyme-activity-rules>`.
 ```
 
 ```{code-cell} julia
 ---
-tags: [hide-output]
+tags: [remove-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "EnzymeTestUtils", "Plots", "RecursiveArrayTools", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Random, Test, Enzyme, Statistics, RecursiveArrayTools
+using LinearAlgebra, Random, Test, Enzyme, RecursiveArrayTools
 using BenchmarkTools, EnzymeTestUtils, StaticArrays
 using Plots
 ```
@@ -76,11 +74,13 @@ using Test
 
 The best coding strategy for numerical algorithms depends on the size of the problem. Different array types and mutation patterns are appropriate at different scales.
 
-For large vectors and matrices, allocation of intermediate arrays can be a major bottleneck. In these cases, we want to write **in-place code** that mutates pre-allocated buffers to achieve zero allocations and maximum performance -- see {ref}`in-place-functions` for background. Writing zero-allocation code is also essential in practice for compatibility with Enzyme.
+For large vectors and matrices, allocating intermediate arrays can be costly.
+Reusing preallocated buffers helps us control that cost (see {ref}`in-place-functions`).
+Enzyme can also differentiate functions that allocate their own buffers, as we will see below.
 
-For small fixed-size problems, `StaticArrays` (stack-allocated, no heap) can be dramatically faster than standard `Vector`/`Matrix`. The [rule of thumb](https://juliaarrays.github.io/StaticArrays.jl/stable/) is that StaticArrays are beneficial when the **total number of elements** is under about 100 -- so an `SVector{10}` or an `SMatrix{3,3}` are good candidates, while an `SMatrix{20,20}` (400 elements) is not. The biggest wins (10x--100x) come at very small sizes (under ~20 elements); beyond 100 elements, compilation costs explode and the stack/register advantages disappear.
-
-The challenge is that these two approaches seem incompatible: standard in-place operations (`mul!`, `ldiv!`, `copyto!`) only work with mutable arrays, while StaticArrays are immutable and require returning new values. Ideally, we want to write a **single algorithm** that works with both array types -- choosing the optimal strategy for each problem size without duplicating code.
+For small, fixed-size problems, the compiler can often eliminate temporary arrays when we use `SVector` and `SMatrix` from [StaticArrays.jl](https://juliaarrays.github.io/StaticArrays.jl/stable/).
+These types are immutable, so an operation must return a new value.
+We would like to use the same algorithm for these types and for ordinary Julia vectors and matrices.
 
 ### The `!!` Convention
 
@@ -88,47 +88,38 @@ One approach is a pattern called the "bang-bang" convention.
 
 A function `f!!` **always returns its result** and **tries to mutate in-place when possible**.
 
-It checks if a type can be modified directly with `ismutable(Y)` and then modifies in place if possible. For example, if mutable it might call `mul!(Y, A, B)` and return `Y`; if immutable it would simply return `A * B`.
-
-This makes the natural data structure **arrays of arrays** (e.g., `Vector{SVector{N}}`) rather than 2D matrices, since each element can be either mutable or immutable.
+For the arrays we use below, `ismutable(Y)` distinguishes `Vector` and `Matrix` from `SVector` and `SMatrix`.
+In the first case, we can call `mul!(Y, A, B)` and return `Y`.
+In the second, we return `A * B`.
+In either case, the caller writes `Y = mul!!(Y, A, B)`.
 
 ### Key `!!` Utilities
 
 | Function | Mutable path | Immutable path | Use case |
 |----------|-------------|----------------|----------|
 | `mul!!(Y, A, B)` | `mul!(Y,A,B); return Y` | `return A*B` | Matrix/vector multiply |
-| `mul!!(Y, A, B, α, β)` | `mul!(Y,A,B,α,β); return Y` | `return α*(A*B) + β*Y` | Accumulate: `Y = αAB + βY` |
+| `mul!!(Y, A, B, alpha, beta)` | `mul!(Y,A,B,alpha,beta); return Y` | `return alpha*(A*B) + beta*Y` | $Y = \alpha A B + \beta Y$ |
 | `muladd!!(Y, A, B)` | `mul!(Y,A,B,1.0,1.0); return Y` | `return Y + A*B` | `Y += A*B` |
 | `copyto!!(Y, X)` | `copyto!(Y,X); return Y` | `return X` | Copy data |
-| `assign!!(Y, X)` | loop `Y[i]=X[i]; return Y` | `return X` | Enzyme-safe copy (avoids `Base.copyto!`) |
 
 ```{code-cell} julia
 @inline function mul!!(Y, A, B)
     if ismutable(Y)
-        mul!(Y, A, B)
-        return Y
+        return mul!(Y, A, B)
     else
         return A * B
     end
 end
 
-@inline function mul!!(Y, A, B, α, β)
+@inline function mul!!(Y, A, B, alpha, beta)
     if ismutable(Y)
-        mul!(Y, A, B, α, β)
-        return Y
+        return mul!(Y, A, B, alpha, beta)
     else
-        return α * (A * B) + β * Y
+        return alpha * (A * B) + beta * Y
     end
 end
 
-@inline function muladd!!(Y, A, B)
-    if ismutable(Y)
-        mul!(Y, A, B, 1.0, 1.0)
-        return Y
-    else
-        return Y + A * B
-    end
-end
+@inline muladd!!(Y, A, B) = mul!!(Y, A, B, 1.0, 1.0)
 ```
 
 We also define no-op specializations for `nothing` arguments. This lets us write generic code that handles optional components -- for example, a model with or without observation noise -- using a single code path. If `H = nothing`, then `muladd!!(y, H, v)` simply returns `y` unchanged without any branching at runtime.
@@ -146,49 +137,22 @@ We also define no-op specializations for `nothing` arguments. This lets us write
         return X
     end
 end
-
-@inline function assign!!(Y, X)
-    if ismutable(Y)
-        @inbounds for i in eachindex(X)
-            Y[i] = X[i]
-        end
-        return Y
-    else
-        return X
-    end
-end
 ```
-
-`assign!!` in this pattern helps to avoid `copyto!!` since Enzyme can have issues with runtime activity analysis errors when overwriting an initial condition in an output buffer.
 
 ### Prototype-Based Allocation
 
-When writing generic code, we often need to allocate workspace arrays that match the type family of the inputs -- mutable `Vector`/`Matrix` or immutable `SVector`/`SMatrix`. Rather than maintaining separate allocation functions for each case, we use **prototype-based allocation**: pass an existing array as a template, and `alloc_like` creates a new zeroed array of the same type. The `SVector`/`SMatrix` overloads are necessary because Julia's `similar` returns a mutable `MVector`/`MMatrix` for static arrays, which would lose immutability and stack allocation.
+We use an existing array as a template for a workspace.
+For ordinary arrays, `similar` returns uninitialized storage, so we write each entry before reading it.
+For `SVector` and `SMatrix`, `similar` would give us a mutable array. We use an immutable zero of the desired shape instead.
 
 ```{code-cell} julia
-# Same shape as prototype
 @inline alloc_like(x::AbstractArray) = similar(x)
-@inline alloc_like(::SVector{N, T}) where {N, T} = zeros(SVector{N, T})
-@inline alloc_like(::SMatrix{N, M, T}) where {N, M, T} = zeros(SMatrix{N, M, T})
+@inline alloc_like(x::Union{SVector, SMatrix}) = zero(x)
 
-# Different dimensions, same type family
 @inline alloc_like(x::AbstractArray, dims::Int...) = similar(x, dims...)
-@inline alloc_like(::SVector{<:Any, T}, n::Int) where {T} = zeros(SVector{n, T})
-@inline alloc_like(::SMatrix{<:Any, <:Any, T}, n::Int,
-                   m::Int) where {T} = zeros(SMatrix{n, m, T})
-@inline alloc_like(::SMatrix{<:Any, <:Any, T},
-                   n::Int) where {T} = zeros(SVector{n, T})
-```
-
-Similarly, `fill_zero!!` zeroes an array generically -- in-place for mutable, returning a new zeroed value for immutable. This is needed to reset workspace caches between AD calls.
-
-```{code-cell} julia
-@inline fill_zero!!(::SVector{N, T}) where {N, T} = zeros(SVector{N, T})
-@inline fill_zero!!(::SMatrix{N, M, T}) where {N, M,
-                                               T} = zeros(SMatrix{N, M, T})
-@inline function fill_zero!!(x::AbstractArray{T}) where {T}
-    fill!(x, zero(T))
-    return x
+@inline alloc_like(::SVector{N, T}, n::Int) where {N, T} = zeros(SVector{n, T})
+@inline function alloc_like(::SMatrix{N, M, T}, n::Int, m::Int) where {N, M, T}
+    return zeros(SMatrix{n, m, T})
 end
 ```
 
@@ -217,10 +181,10 @@ To implement this for both static and preallocated arrays, the state transition 
     T = length(w)
 
     # Initialize first state
-    x[1] = assign!!(x[1], x_0)
+    x[1] = copyto!!(x[1], x_0)
 
     @inbounds for t in 1:T
-        x[t + 1] = f!!(x[t + 1], x[t], w[t], p, t - 1) 
+        x[t + 1] = f!!(x[t + 1], x[t], w[t], p, t - 1)
         y[t] = g!!(y[t], x[t], p, t - 1)
         y[t] = muladd!!(y[t], H, v[t])
     end
@@ -307,13 +271,13 @@ The `RecursiveArrayTools.jl` package helps by wrapping the arrays in a `VectorOf
 x_arr = VectorOfArray(x)
 y_arr = VectorOfArray(y)
 
-@show x_arr[:,1], x_arr[1,1]
+@show x_arr[:, 1], x_arr[1, 1]
 @show x_arr[1, 5:10];
 ```
 
 ### Running with StaticArrays
 
-The same model wrapped in `SMatrix`/`SVector` produces identical results but runs on the stack.
+With `SMatrix` and `SVector`, the callbacks return new values for the simulator to store in the state and observation paths.
 
 ```{code-cell} julia
 A_s = SMatrix{N, N}(A)
@@ -343,7 +307,7 @@ end
 
 ### Benchmarks
 
-Depending on your system, you will find a significant speedup for this small model when using `StaticArrays` -- often 10x or more, and neither version should allocate any memory.
+We benchmark both versions on the same data. With the paths already allocated, neither simulation should allocate additional memory.
 
 ```{code-cell} julia
 @btime simulate_ssm!($x, $y, f_lss!!, g_lss!!, $x_0, $w, $v, $H, $model)
@@ -366,15 +330,19 @@ end
 
 ### Forward-Mode AD: Perturbing the Shocks
 
-For the linear model $x_{t+1} = Ax_t + Cw_{t+1}$ starting from $x_1 = x_0$, a unit perturbation $\delta w_1 = e_k$ (the $k$-th standard basis vector) propagates through the dynamics as
+Consider a perturbation to component $k$ of the first process shock $w_1$.
+The initial state $x_0$ is unchanged. From $x_t = A x_{t-1} + C w_t$, the impulse response is
 
 $$
-\frac{\partial x_{t+1}}{\partial w_{1,k}} = A^{t-1} C\, e_k, \qquad t \geq 1
+\frac{\partial x_t}{\partial w_{k,1}} = A^{t-1} C e_k, \qquad t \geq 1,
 $$
 
-This is the **impulse response function** -- it shows how a one-time shock decays through the system. Forward-mode AD computes exactly these derivatives: by seeding $dw_1 = e_k$ and propagating tangents forward, the output `dx[t]` gives $\partial x_t / \partial w_{1,k}$ at every horizon.
+where $e_k$ is the $k$-th unit vector.
+We write the component index first and the date second, so $w_{k,1}$ is stored in `w[1][k]`.
+We seed `dw[1]` with $e_1$. The derivative at date $t$ is stored in `dx[t + 1]`.
 
-Every argument to `autodiff` must be annotated to tell Enzyme how to handle it (see {ref}`enzyme-activity-rules`). Here `w` is `Duplicated` because we are differentiating with respect to it, and `dw` holds the seed tangent. The buffers `x` and `y` are also `Duplicated` because `simulate_ssm!` **mutates** them -- Enzyme needs shadow arrays `dx` and `dy` to propagate tangents through those writes, even though `x` and `y` are intermediate storage rather than parameters of interest. Arguments that are neither differentiated nor mutated (like the model coefficients) are wrapped in `Const`.
+As in {ref}`simm_lss_diff`, we give `x` and `y` shadows because they store values that depend on `w`.
+The initial state, measurement errors and model are held fixed.
 
 ```{code-cell} julia
 dx = Enzyme.make_zero(x)
@@ -393,24 +361,23 @@ plot(time, [dx[t][1] for t in 1:(T + 1)], lw = 2, label = "dx₁/dw₁₁",
 plot!(time, [dx[t][2] for t in 1:(T + 1)], lw = 2, label = "dx₂/dw₁₁")
 ```
 
+(kf_terminal_obs)=
 ### Reverse-Mode AD: Sensitivity of the Terminal Observation
 
-Reverse mode is best when computing the gradient of a **scalar** output with respect to **all** inputs in a single sweep, regardless of input dimension. Here the scalar is the first element of the final observation $y_{T+1,1}$ -- a "terminal observable" whose sensitivity tells us how each initial condition, shock, and model parameter affects this single outcome.
-
-We wrap the simulation in a self-contained function that allocates its own workspace, calls `simulate_ssm!`, and returns $y_{T+1,1}$. The callbacks `f!!` and `g!!` are passed as keyword arguments to keep them out of the differentiation:
+Consider the first component of the terminal observation, $y_{1,T}$, stored in `y[end][1]`.
+We want its derivatives with respect to $x_0$, every process shock $w_1,\ldots,w_T$ and the matrices $A,C,G,H$, holding the measurement shocks $v_0,\ldots,v_T$ fixed.
 
 ```{code-cell} julia
-function terminal_observable(x_0, w, v, H, p; f!! = f_lss!!, g!! = g_lss!!)
-    T_s = length(w)
-    y_proto = alloc_like(x_0, size(H, 1))
-    x = [alloc_like(x_0) for _ in 1:(T_s + 1)]
-    y = [alloc_like(y_proto) for _ in 1:(T_s + 1)]
-    simulate_ssm!(x, y, f!!, g!!, x_0, w, v, H, p)
+function terminal_observable(x_0, w, v, model)
+    T = length(w)
+    x = [alloc_like(x_0) for _ in 1:(T + 1)]
+    y = [alloc_like(x_0, size(model.G, 1)) for _ in 1:(T + 1)]
+    simulate_ssm!(x, y, f_lss!!, g_lss!!, x_0, w, v, model.H, model)
     return y[end][1]
 end
 ```
 
-Because `terminal_observable` returns an `Active` scalar, Enzyme's reverse mode will back-propagate through `simulate_ssm!` and accumulate gradients in the `Duplicated` shadow arrays we provide:
+A single reverse pass gives all these derivatives. In particular, `dw[t]` holds $\nabla_{w_t} y_{1,T}$ for each $t=1,\ldots,T$.
 
 ```{code-cell} julia
 dx_0 = Enzyme.make_zero(x_0)
@@ -419,12 +386,10 @@ dmodel = Enzyme.make_zero(model)
 
 autodiff(Reverse, terminal_observable, Active,
          Duplicated(x_0, dx_0), Duplicated(w, dw),
-         Const(v), Const(H), Duplicated(model, dmodel))
+         Const(v), Duplicated(model, dmodel))
 
-println("∂y[T+1]₁/∂x_0:       ", dx_0)
-println("∂y[T+1]₁/∂w[1]:      ", dw[1])
-println("∂y[T+1]₁/∂A:         ", dmodel.A)
-println("∂y[T+1]₁/∂G:         ", dmodel.G)
+@show dx_0 dw[1]
+@show dmodel.A dmodel.G;
 ```
 
 ```{code-cell} julia
@@ -443,29 +408,22 @@ end
 
 ### Additional `!!` Utilities
 
-Before the filter, we need utilities for Cholesky factorization, linear solves, transposition, symmetrization, and log-determinants. Each serves a specific purpose in the filter:
-
-- **`cholesky!!(A, :U)`** -- Cholesky factorization of innovation covariance $S_t$
-- **`ldiv!!(y, F, x)`** and **`ldiv!!(F, x)`** -- solving $S_t^{-1} \nu_t$ for the log-likelihood and Kalman gain (the 2-arg form avoids internal allocation)
-- **`transpose!!(Y, X)`** -- computing $K_t$ via $S_t K_t^{\top} = (\hat\Sigma_t G^{\top})^{\top}$
-- **`symmetrize_upper!!(L, A, epsilon)`** -- enforcing exact symmetry before Cholesky (numerical drift in $\hat\Sigma_t$ can break it); the `epsilon` diagonal perturbation ensures positive definiteness
-- **`logdet_chol(F)`** -- allocation-free log-determinant from Cholesky factor
+We use the same convention for Cholesky factorization, linear solves and transposition.
+Our innovation covariance is symmetric positive definite. Wrapping it in `Symmetric` lets the factorization use its upper triangle.
 
 | Function | Mutable path | Immutable path |
 |----------|-------------|----------------|
-| `cholesky!!(A, :U)` | `cholesky!(Symmetric(A,:U), NoPivot())` | `cholesky(Symmetric(A,:U))` |
-| `ldiv!!(y, F, x)` | `ldiv!(y,F,x); return y` | `return F \ x` |
-| `ldiv!!(F, x)` | `ldiv!(F,x); return x` | `return F \ x` |
-| `transpose!!(Y, X)` | `transpose!(Y,X); return Y` | `return transpose(X)` |
-| `symmetrize_upper!!(L, A, epsilon)` | element-wise loop, zero lower | `(A+A')/2 + epsilon*I` |
-| `logdet_chol(F)` | `2*sum(log(diag(F.U)))` | same |
+| `cholesky!!(S)` | `cholesky!(Symmetric(S))` | `cholesky(Symmetric(S))` |
+| `ldiv!!(y, F, x)` | `ldiv!(y, F, x)` | `F \ x` |
+| `ldiv!!(F, x)` | `ldiv!(F, x)` | `F \ x` |
+| `transpose!!(Y, X)` | `transpose!(Y, X)` | `transpose(X)` |
 
 ```{code-cell} julia
-@inline function cholesky!!(A, uplo::Symbol = :U)
-    if ismutable(A)
-        return cholesky!(Symmetric(A, uplo), NoPivot(); check = false)
+@inline function cholesky!!(S)
+    if ismutable(S)
+        return cholesky!(Symmetric(S))
     else
-        return cholesky(Symmetric(A, uplo))
+        return cholesky(Symmetric(S))
     end
 end
 
@@ -495,37 +453,6 @@ end
         return transpose(X)
     end
 end
-
-@inline function logdet_chol(F)
-    U = F.U
-    result = zero(eltype(U))
-    @inbounds for i in axes(U, 1)
-        result += log(U[i, i])
-    end
-    return 2 * result
-end
-
-@noinline function symmetrize_upper!!(L, A, epsilon = 0.0)
-    if ismutable(L)
-        @inbounds for j in axes(A, 2)
-            for i in 1:j
-                v = (A[i, j] + A[j, i]) * 0.5
-                L[i, j] = (i == j) ? v + epsilon : v
-            end
-            for i in (j + 1):size(A, 1)
-                L[i, j] = 0
-            end
-        end
-        return L
-    else
-        sym = (A + A') / 2
-        if epsilon != 0
-            return sym + epsilon * one(A)
-        else
-            return sym
-        end
-    end
-end
 ```
 
 ### State-Space Model
@@ -533,217 +460,121 @@ end
 The linear state-space model (see {doc}`linear models <../introduction_dynamics/linear_models>`) is
 
 $$
-x_{t+1} = A x_t + C w_{t+1}, \quad w_t \sim N(0, I)
-$$
-$$
-y_t = G x_t + H v_t, \quad v_t \sim N(0, I)
+\begin{aligned}
+x_{t+1} &= A x_t + C w_{t+1}, & w_{t+1} &\sim N(0, I), \\
+y_t &= G x_t + H v_t, & v_t &\sim N(0, I).
+\end{aligned}
 $$
 
 ### Kalman Filter Recursion
 
-The Kalman filter (see the {doc}`Kalman filter <../introduction_dynamics/kalman>` lecture) estimates the hidden state $x_t$ from noisy observations $\{y_1, \ldots, y_T\}$. Written in predict-update form matching our code:
+Let $\mu_t$ and $\Sigma_t$ denote the mean and covariance of $x_t$ given observations through date $t$.
+Starting with the prior $x_0 \sim N(\mu_0,\Sigma_0)$, we observe $y_1,\ldots,y_T$.
+As in the {doc}`Kalman filter <../introduction_dynamics/kalman>` lecture, the shocks are independent of one another and of $x_0$.
 
-**Predict:**
-
-$$
-\hat\mu_t = A \mu_t, \qquad \hat\Sigma_t = A \Sigma_t A^{\top} + CC^{\top}
-$$
-
-**Innovation:**
+First predict the state at date $t$ using observations through $t-1$.
 
 $$
-\nu_t = y_t - G\hat\mu_t, \qquad S_t = G\hat\Sigma_t G^{\top} + HH^{\top}
+\hat\mu_t = A \mu_{t-1}, \qquad P_t = A \Sigma_{t-1} A^{\top} + CC^{\top}.
 $$
 
-**Update:**
+The innovation and its covariance are
 
 $$
-K_t = \hat\Sigma_t G^{\top} S_t^{-1}, \quad \mu_{t+1} = \hat\mu_t + K_t\nu_t, \quad \Sigma_{t+1} = \hat\Sigma_t - K_t G \hat\Sigma_t
+\nu_t = y_t - G\hat\mu_t, \qquad S_t = G P_t G^{\top} + HH^{\top}.
 $$
 
+Use the innovation to update the mean and covariance.
+
+$$
+K_t = P_t G^{\top} S_t^{-1}, \quad \mu_t = \hat\mu_t + K_t\nu_t, \quad \Sigma_t = P_t - K_t (P_t G^{\top})^{\top}.
+$$
+
+(kf_loglik)=
 ### Log-Likelihood
 
-Under the Gaussian assumption, the innovation $\nu_t = y_t - G\hat\mu_t$ is distributed as
+Conditional on the previous observations, $\nu_t \sim N(0,S_t)$.
+Summing the conditional log densities of the $M$-dimensional observations $y_t$ over dates gives
 
 $$
-\nu_t \sim N(0, S_t), \qquad S_t = G\hat\Sigma_t G^{\top} + HH^{\top}
+\ell = \log p(y_1,\ldots,y_T) = -\frac{1}{2}\sum_{t=1}^T
+\left[M\log(2\pi) + \log\det S_t + \nu_t^{\top} S_t^{-1}\nu_t\right].
 $$
 
-so the log-density of $\nu_t$ under the multivariate normal $N(0, S_t)$ is
-
-$$
-\log p(\nu_t) = -\frac{1}{2}\bigl(M \log 2\pi + \log|S_t| + \nu_t^{\top} S_t^{-1} \nu_t\bigr)
-$$
-
-Summing over observations gives the log-likelihood:
-
-$$
-\ell = \sum_{t=1}^T \log p(\nu_t) = -\frac{1}{2}\sum_{t=1}^T \bigl(M\log 2\pi + \log|S_t| + \nu_t^{\top} S_t^{-1}\nu_t\bigr)
-$$
-
-In the code, we compute $\log|S_t|$ from its Cholesky factor $S_t = U^{\top}U$ via `logdet_chol(F)`, which sums $2\sum_i \log U_{ii}$ without any allocation. The quadratic form $\nu_t^{\top} S_t^{-1} \nu_t$ is computed by first solving $S_t^{-1}\nu_t$ with `ldiv!!`, then taking the inner product with `dot`.
+We factor $S_t$ once per date.
+With the Cholesky factorization `F`, `logdet(F)` gives $\log\det S_t$.
+We solve $S_t z_t = \nu_t$ for the quadratic form and $S_t K_t^\top = (P_t G^\top)^\top$ for the gain.
 
 ### Workspace Cache
 
-Zero-allocation code requires preallocating **all** intermediate buffers. This is especially important for AD since mutations must be tracked. Using `alloc_like`, a single allocation function handles both mutable and static arrays -- it infers all types and dimensions from the prototypes `mu_0`, `Sigma_0`, and `model.G`.
+We store the entire path of filtered means and covariances.
+The intermediate arrays are only needed for one date, so we reuse the same workspace at each step.
+Each operation writes its result before the next one reads it.
 
 ```{code-cell} julia
-function alloc_kalman_cache(mu_0, Sigma_0, model, T)
-    N = size(Sigma_0, 1)
-    M = size(model.G, 1)
-    return (;
-            mu_pred = [alloc_like(mu_0) for _ in 1:T],
-            sigma_pred = [alloc_like(Sigma_0) for _ in 1:T],
-            A_sigma = [alloc_like(Sigma_0) for _ in 1:T],
-            sigma_Gt = [alloc_like(Sigma_0, N, M) for _ in 1:T],
-            innovation = [alloc_like(mu_0, M) for _ in 1:T],
-            innovation_cov = [alloc_like(Sigma_0, M, M) for _ in 1:T],
-            S_chol = [alloc_like(Sigma_0, M, M) for _ in 1:T],
-            innovation_solved = [alloc_like(mu_0, M) for _ in 1:T],
-            gain_rhs = [alloc_like(model.G) for _ in 1:T],
-            gain = [alloc_like(Sigma_0, N, M) for _ in 1:T],
-            gainG = [alloc_like(Sigma_0) for _ in 1:T],
-            KgSigma = [alloc_like(Sigma_0) for _ in 1:T],
-            mu_update = [alloc_like(mu_0) for _ in 1:T])
-end
-```
-
-Since the cache is reused across calls, it must be zeroed at the start of each filter run to prevent gradient accumulation during AD. Using `fill_zero!!`, the same loop handles both mutable and immutable arrays without branching.
-
-```{code-cell} julia
-function zero_kalman_cache!!(cache)
-    @inbounds for t in 1:length(cache.mu_pred)
-        cache.mu_pred[t] = fill_zero!!(cache.mu_pred[t])
-        cache.sigma_pred[t] = fill_zero!!(cache.sigma_pred[t])
-        cache.A_sigma[t] = fill_zero!!(cache.A_sigma[t])
-        cache.sigma_Gt[t] = fill_zero!!(cache.sigma_Gt[t])
-        cache.innovation[t] = fill_zero!!(cache.innovation[t])
-        cache.innovation_cov[t] = fill_zero!!(cache.innovation_cov[t])
-        cache.S_chol[t] = fill_zero!!(cache.S_chol[t])
-        cache.innovation_solved[t] = fill_zero!!(cache.innovation_solved[t])
-        cache.gain_rhs[t] = fill_zero!!(cache.gain_rhs[t])
-        cache.gain[t] = fill_zero!!(cache.gain[t])
-        cache.gainG[t] = fill_zero!!(cache.gainG[t])
-        cache.KgSigma[t] = fill_zero!!(cache.KgSigma[t])
-        cache.mu_update[t] = fill_zero!!(cache.mu_update[t])
-    end
-    return cache
+function alloc_kalman_cache(mu_0, Sigma_0, model)
+    N, M = length(mu_0), size(model.G, 1)
+    return (; mu_pred = alloc_like(mu_0),
+            sigma_pred = alloc_like(Sigma_0),
+            A_sigma = alloc_like(Sigma_0),
+            sigma_Gt = alloc_like(Sigma_0, N, M),
+            innovation = alloc_like(mu_0, M),
+            innovation_cov = alloc_like(Sigma_0, M, M),
+            innovation_solved = alloc_like(mu_0, M),
+            gain_rhs = alloc_like(model.G),
+            gain = alloc_like(Sigma_0, N, M))
 end
 ```
 
 ### The `kalman!` Function
 
-The full Kalman filter implementation. Inline comments reference the math equations above.
+At iteration `t`, `mu[t]` and `Sigma[t]` contain the estimates for date $t-1$.
+After observing `y[t]` we write the date-$t$ estimates to `mu[t + 1]` and `Sigma[t + 1]`.
 
 ```{code-cell} julia
-function kalman!(mu, Sigma, y, mu_0, Sigma_0, model, cache;
-                 perturb_diagonal = 1e-8)
+function kalman!(mu, Sigma, y, mu_0, Sigma_0, model, cache)
     (; A, C, G, H) = model
-    T = length(y)
+    mu[1] = copyto!!(mu[1], mu_0)
+    Sigma[1] = copyto!!(Sigma[1], Sigma_0)
+    loglik = zero(eltype(mu_0))
 
-    # Zero cache buffers for Enzyme AD compatibility
-    zero_kalman_cache!!(cache)
+    @inbounds for t in eachindex(y)
+        # predict the state mean and covariance
+        mu_pred = mul!!(cache.mu_pred, A, mu[t])
+        A_sigma = mul!!(cache.A_sigma, A, Sigma[t])
+        P = mul!!(cache.sigma_pred, A_sigma, A')
+        P = muladd!!(P, C, C')
 
-    # Initialize: μ₁ = μ₀, Σ₁ = Σ₀
-    # Use assign!! (not copyto!!) to avoid aliasing between Sigma[1] and Sigma_0,
-    # which would prevent Enzyme from differentiating through Sigma_0.
-    mu[1] = assign!!(mu[1], mu_0)
-    Sigma[1] = assign!!(Sigma[1], Sigma_0)
+        # innovation and its covariance
+        nu = copyto!!(cache.innovation, y[t])
+        nu = mul!!(nu, G, mu_pred, -1.0, 1.0)
+        PGt = mul!!(cache.sigma_Gt, P, G')
+        S = mul!!(cache.innovation_cov, G, PGt)
+        S = muladd!!(S, H, H')
 
-    loglik = zero(eltype(mu[1]))
-    is_mutable = ismutable(mu[1])
+        # contribution of y[t] to the log likelihood
+        F = cholesky!!(S)
+        z = ldiv!!(cache.innovation_solved, F, nu)
+        loglik -= (length(nu) * log(2 * pi) + logdet(F) + dot(nu, z)) / 2
 
-    @inbounds for t in 1:T
-        μt = mu[t]
-        Σt = Sigma[t]
-
-        # Unpack cache buffers for this timestep
-        μp = cache.mu_pred[t]
-        Σp = cache.sigma_pred[t]
-        AΣ = cache.A_sigma[t]
-        ΣGt = cache.sigma_Gt[t]
-        ν = cache.innovation[t]
-        S = cache.innovation_cov[t]
-        S_chol_buf = cache.S_chol[t]
-        ν_solved = cache.innovation_solved[t]
-        rhs = cache.gain_rhs[t]
-        K = cache.gain[t]
-        KG = cache.gainG[t]
-        KGS = cache.KgSigma[t]
-        μu = cache.mu_update[t]
-
-        # Predict mean: μ̂_t = A μ_t
-        μp = mul!!(μp, A, μt)
-
-        # Predict covariance: Σ̂_t = A Σ_t A' + CC'
-        AΣ = mul!!(AΣ, A, Σt)
-        Σp = mul!!(Σp, AΣ, transpose(A))
-        Σp = muladd!!(Σp, C, transpose(C))
-
-        # Innovation: ν_t = y_t - G μ̂_t
-        ν = copyto!!(ν, y[t])
-        ν = mul!!(ν, G, μp, -1.0, 1.0)
-
-        # Innovation covariance: S_t = G Σ̂_t G' + HH'
-        ΣGt = mul!!(ΣGt, Σp, transpose(G))
-        S = mul!!(S, G, ΣGt)
-        S = muladd!!(S, H, transpose(H))
-
-        # Symmetrize and Cholesky factorize S_t
-        S_chol_buf = symmetrize_upper!!(S_chol_buf, S, perturb_diagonal)
-        F = cholesky!!(S_chol_buf, :U)
-
-        # Kalman gain: K_t = Σ̂_t G' S_t⁻¹
-        # Solve S_t K_t' = (Σ̂_t G')' for K_t
-        rhs = transpose!!(rhs, ΣGt)
+        # solve for the transpose of the Kalman gain
+        rhs = transpose!!(cache.gain_rhs, PGt)
         rhs = ldiv!!(F, rhs)
-        K = transpose!!(K, rhs)
+        K = transpose!!(cache.gain, rhs)
 
-        # Update mean: μ_{t+1} = μ̂_t + K_t ν_t
-        # Mutable: mu[t+1] aliases a heap array -- write elements directly.
-        # Immutable: μp and μu are new SVector values on the stack returned by
-        # the !! functions. Write them back to the cache so Enzyme's reverse
-        # pass can track them (otherwise the cache still holds stale zeros).
-        μu = mul!!(μu, K, ν)
-        if is_mutable
-            for i in eachindex(μp)
-                mu[t + 1][i] = μp[i] + μu[i]
-            end
-        else
-            cache.mu_pred[t] = μp
-            cache.mu_update[t] = μu
-            mu[t + 1] = μp + μu
-        end
-
-        # Update covariance: Σ_{t+1} = Σ̂_t - K_t G Σ̂_t
-        # Same mutable/immutable cache-writeback logic as mean update above.
-        KG = mul!!(KG, K, G)
-        KGS = mul!!(KGS, KG, Σp)
-        if is_mutable
-            for i in eachindex(Σp)
-                Sigma[t + 1][i] = Σp[i] - KGS[i]
-            end
-        else
-            cache.sigma_pred[t] = Σp
-            cache.KgSigma[t] = KGS
-            Sigma[t + 1] = Σp - KGS
-        end
-
-        # Log-likelihood contribution
-        ν_solved = ldiv!!(ν_solved, F, ν)
-        logdetS = logdet_chol(F)
-        M_obs = length(ν)
-        quad = dot(ν_solved, ν)
-        loglik -= 0.5 * (M_obs * log(2π) + logdetS + quad)
+        # update the filtered mean and covariance
+        mu[t + 1] = copyto!!(mu[t + 1], mu_pred)
+        mu[t + 1] = muladd!!(mu[t + 1], K, nu)
+        Sigma[t + 1] = copyto!!(Sigma[t + 1], P)
+        Sigma[t + 1] = mul!!(Sigma[t + 1], K, PGt', -1.0, 1.0)
     end
-
     return loglik
 end
 ```
 
 ### Running the Filter
 
-We generate synthetic observations from the model and run `kalman!`.
+The simulator includes the observation at date zero. Since the filter predicts $x_1$ before its first update, we pass it only $y_1,\ldots,y_T$.
 
 ```{code-cell} julia
 # Generate synthetic observations using simulate_ssm!
@@ -759,12 +590,12 @@ v_kf = [randn(L) for _ in 1:(T_kf + 1)]
 x_true = [alloc_like(mu_0) for _ in 1:(T_kf + 1)]
 y_sim = [alloc_like(mu_0, M) for _ in 1:(T_kf + 1)]
 simulate_ssm!(x_true, y_sim, f_lss!!, g_lss!!, x_0_kf, w_kf, v_kf, H, model)
-y_obs = y_sim[1:T_kf]
+y_obs = y_sim[2:end]
 
 # Run our kalman! filter
 mu_kf = [alloc_like(mu_0) for _ in 1:(T_kf + 1)]
 Sigma_kf = [alloc_like(Sigma_0) for _ in 1:(T_kf + 1)]
-cache_kf = alloc_kalman_cache(mu_0, Sigma_0, model, T_kf)
+cache_kf = alloc_kalman_cache(mu_0, Sigma_0, model)
 
 loglik = kalman!(mu_kf, Sigma_kf, y_obs, mu_0, Sigma_0, model, cache_kf)
 println("Log-likelihood: ", loglik)
@@ -775,9 +606,9 @@ println("Log-likelihood: ", loglik)
 tags: [remove-cell]
 ---
 @testset "Kalman filter regression values" begin
-    @test loglik ≈ 26.518326073316906
-    @test mu_kf[end][1] ≈ -0.06300502070665298
-    @test mu_kf[end][2] ≈ 0.05513998852768426
+    @test loglik ≈ 27.730288943556513
+    @test mu_kf[end][1] ≈ 0.0762196388106457
+    @test mu_kf[end][2] ≈ 0.127537526021965
 end
 ```
 
@@ -831,7 +662,7 @@ Sigma_0_s = SMatrix{N, N}(Sigma_0)
 y_obs_s = [SVector{M}(y_obs[t]) for t in 1:T_kf]
 mu_kf_s = [alloc_like(mu_0_s) for _ in 1:(T_kf + 1)]
 Sigma_kf_s = [alloc_like(Sigma_0_s) for _ in 1:(T_kf + 1)]
-cache_kf_s = alloc_kalman_cache(mu_0_s, Sigma_0_s, model_s, T_kf)
+cache_kf_s = alloc_kalman_cache(mu_0_s, Sigma_0_s, model_s)
 
 @btime kalman!($mu_kf_s, $Sigma_kf_s, $y_obs_s, $mu_0_s, $Sigma_0_s, $model_s,
                $cache_kf_s)
@@ -870,26 +701,28 @@ Sigma_0_big = Matrix{Float64}(I, N_big, N_big)
 y_big = [randn(M_big) for _ in 1:T_big]
 mu_big = [alloc_like(mu_0_big) for _ in 1:(T_big + 1)]
 Sigma_big = [alloc_like(Sigma_0_big) for _ in 1:(T_big + 1)]
-cache_big = alloc_kalman_cache(mu_0_big, Sigma_0_big, model_big, T_big)
+cache_big = alloc_kalman_cache(mu_0_big, Sigma_0_big, model_big)
 
 @btime kalman!($mu_big, $Sigma_big, $y_big, $mu_0_big, $Sigma_0_big,
                $model_big, $cache_big)
 ```
 
+(diff_kalman_filter)=
 ## Differentiating the Kalman Filter
 
 ### Forward Mode: Sensitivity of Prior Mean
 
-We perturb the first element of $\mu_0$ by a unit tangent and observe how the filtered means respond over time. As with the simulation, every mutated buffer (`mu`, `Sigma`, `cache`, `y`) needs a shadow array for Enzyme to propagate tangents through the writes.
+We seed the first component of $\mu_0$ with one to compute $\partial \mu_t/\partial \mu_{1,0}$ at every date.
+We hold the observations fixed and supply shadows for both paths and the workspace.
+The covariance recursion is independent of the prior mean, so the tangent of `Sigma` is zero.
 
 ```{code-cell} julia
 mu_fwd = [alloc_like(mu_0) for _ in 1:(T_kf + 1)]
 Sigma_fwd = [alloc_like(Sigma_0) for _ in 1:(T_kf + 1)]
-cache_fwd = alloc_kalman_cache(mu_0, Sigma_0, model, T_kf)
+cache_fwd = alloc_kalman_cache(mu_0, Sigma_0, model)
 dmu_fwd = Enzyme.make_zero(mu_fwd)
 dSigma_fwd = Enzyme.make_zero(Sigma_fwd)
 dcache_fwd = Enzyme.make_zero(cache_fwd)
-dy_fwd = Enzyme.make_zero(y_obs)
 
 dmu_0_fwd = zeros(N)
 dmu_0_fwd[1] = 1.0  # seed: perturb first state element
@@ -897,17 +730,16 @@ dmu_0_fwd[1] = 1.0  # seed: perturb first state element
 autodiff(Forward, kalman!,
          Duplicated(mu_fwd, dmu_fwd),
          Duplicated(Sigma_fwd, dSigma_fwd),
-         Duplicated(y_obs, dy_fwd),
+         Const(y_obs),
          Duplicated(mu_0, dmu_0_fwd),
          Const(Sigma_0),
          Const(model),
          Duplicated(cache_fwd, dcache_fwd))
 
-plot(time_kf, [dmu_fwd[t][1] for t in 1:(T_kf + 1)], lw = 2, label = "dμ₁/dμ₀₁",
-     xlabel = "t", ylabel = "sensitivity",
-     title = "Sensitivity of Filtered Mean to Prior μ₀[1]")
-plot!(time_kf, [dmu_fwd[t][2] for t in 1:(T_kf + 1)], lw = 2,
-      label = "dμ₂/dμ₀₁")
+plot(time_kf, [m[1] for m in dmu_fwd], lw = 2, label = "State 1",
+     xlabel = "t", ylabel = "Derivative",
+     title = "Sensitivity of the filtered mean to mu_0[1]")
+plot!(time_kf, [m[2] for m in dmu_fwd], lw = 2, label = "State 2")
 ```
 
 ```{code-cell} julia
@@ -915,28 +747,28 @@ plot!(time_kf, [dmu_fwd[t][2] for t in 1:(T_kf + 1)], lw = 2,
 tags: [remove-cell]
 ---
 @testset "Forward AD Kalman" begin
-    @test dmu_fwd[2][1] ≈ 0.0026986699332962605
-    @test dmu_fwd[2][2] ≈ -0.00033662535441628116
+    @test dmu_fwd[2][1] ≈ 0.0026986591710206342
+    @test dmu_fwd[2][2] ≈ -0.00033662401251287333
 end
 ```
 
 ### Reverse Mode: Gradient of Log-Likelihood
 
-Reverse mode gives gradients of the log-likelihood with respect to **all** model parameters and initial conditions in a single sweep, regardless of parameter dimension. This is what makes gradient-based MLE practical.
-
-As with `terminal_observable`, we wrap `kalman!` in a self-contained function that allocates its own workspace and returns the scalar log-likelihood:
+We now compute $\nabla_{\mu_0}\ell$ and the derivatives of $\ell$ with respect to $A,C,G,H$ in one reverse pass, holding the data and $\Sigma_0$ fixed.
+As with `terminal_observable`, we allocate the paths and workspace inside the function. Enzyme handles their shadows internally.
+(To differentiate with respect to a covariance matrix such as $\Sigma_0$, parameterize it via a factor $\Sigma_0 = L_0 L_0^\top$ so routines that read only one triangle—such as `Symmetric` Cholesky and `BLAS.syrk!` inside `mul!(P, C, C', 1.0, 1.0)`—receive symmetric tangents; for immutable `StaticArrays` inputs like `mu_0_s` and `model_s`, use `Active` rather than `Duplicated` in reverse mode.)
 
 ```{code-cell} julia
 function kalman_loglik(y, mu_0, Sigma_0, model)
     T_k = length(y)
     mu = [alloc_like(mu_0) for _ in 1:(T_k + 1)]
     Sigma = [alloc_like(Sigma_0) for _ in 1:(T_k + 1)]
-    cache = alloc_kalman_cache(mu_0, Sigma_0, model, T_k)
+    cache = alloc_kalman_cache(mu_0, Sigma_0, model)
     return kalman!(mu, Sigma, y, mu_0, Sigma_0, model, cache)
 end
 ```
 
-Because `kalman_loglik` returns an `Active` scalar, Enzyme back-propagates through `kalman!` and accumulates gradients in the `Duplicated` shadow arrays. We use the larger $N=5$ model for this demonstration.
+We use the larger model with $N=5$. The derivatives accumulate in `dmu_0_rev` and `dmodel_rev`.
 
 ```{code-cell} julia
 Random.seed!(456)
@@ -949,8 +781,8 @@ autodiff(Reverse, kalman_loglik, Active,
          Const(y_big_obs), Duplicated(mu_0_big, dmu_0_rev),
          Const(Sigma_0_big), Duplicated(model_big, dmodel_rev))
 
-println("∂ℓ/∂μ₀:             ", round.(dmu_0_rev; digits = 4))
-println("∂ℓ/∂A (first row):   ", round.(dmodel_rev.A[1, :]; digits = 4))
+@show round.(dmu_0_rev; digits = 4)
+@show round.(dmodel_rev.A[1, :]; digits = 4);
 ```
 
 ```{code-cell} julia
@@ -958,17 +790,17 @@ println("∂ℓ/∂A (first row):   ", round.(dmodel_rev.A[1, :]; digits = 4))
 tags: [remove-cell]
 ---
 @testset "Reverse AD Kalman" begin
-    @test dmu_0_rev[1] ≈ 1.6721832674300914
-    @test dmu_0_rev[2] ≈ 0.2633814453617159
-    @test dmodel_rev.A[1, 1] ≈ 682.6310040254984
+    @test dmu_0_rev[1] ≈ 1.6721830873364025
+    @test dmu_0_rev[2] ≈ 0.2633813155252313
+    @test dmodel_rev.A[1, 1] ≈ 682.6313556982908
 end
 ```
 
 ### AD Correctness: EnzymeTestUtils
 
-We validate forward and reverse modes against finite differences using `test_forward` and `test_reverse` on a small ($N=2$, $T=2$) model.
-
-Enzyme is in active development and bugs in AD can occur.
+We compare both modes with finite differences on a small model. We run `kalman!` once to initialize the arrays.
+As in {ref}`simm_lss_checks`, we return every argument that `kalman!` mutates.
+This lets `test_forward` check the derivatives of the log likelihood, both filtered paths and the workspace.
 
 ```{code-cell} julia
 N_test, M_test, T_test = 2, 2, 2
@@ -985,25 +817,36 @@ y_test = [[0.5, 0.3], [0.2, 0.1]]
 
 mu_et = [alloc_like(mu_0_test) for _ in 1:(T_test + 1)]
 Sigma_et = [alloc_like(Sigma_0_test) for _ in 1:(T_test + 1)]
-cache_et = alloc_kalman_cache(mu_0_test, Sigma_0_test, model_test, T_test)
+cache_et = alloc_kalman_cache(mu_0_test, Sigma_0_test, model_test)
+kalman!(mu_et, Sigma_et, y_test, mu_0_test, Sigma_0_test, model_test, cache_et)
 
-test_forward(kalman!, Const,
+function test_forward_kalman!(mu, Sigma, y, mu_0, Sigma_0, model, cache)
+    loglik = kalman!(mu, Sigma, y, mu_0, Sigma_0, model, cache)
+    return loglik, mu, Sigma, cache
+end
+
+test_forward(test_forward_kalman!, Duplicated,
              (mu_et, Duplicated),
              (Sigma_et, Duplicated),
              (y_test, Duplicated),
              (mu_0_test, Duplicated),
-             (copy(Sigma_0_test), Const),
+             (Sigma_0_test, Const),
              (model_test, Duplicated),
-             (cache_et, Duplicated))
+             (cache_et, Duplicated);
+             testset_name = "Kalman filter in forward mode");
 ```
 
+In reverse mode, `test_reverse` seeds the mutated arrays directly.
+We call `kalman!` with return activity `Active` to include the log likelihood.
+
 ```{code-cell} julia
-test_reverse(kalman!, Const,
+test_reverse(kalman!, Active,
              (mu_et, Duplicated),
              (Sigma_et, Duplicated),
              (y_test, Duplicated),
              (mu_0_test, Duplicated),
-             (copy(Sigma_0_test), Const),
+             (Sigma_0_test, Const),
              (model_test, Duplicated),
-             (cache_et, Duplicated))
+             (cache_et, Duplicated);
+             testset_name = "Kalman filter in reverse mode");
 ```

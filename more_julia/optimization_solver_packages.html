@@ -282,7 +282,7 @@ const thebe_selector_output = ".output, .cell_output"
 <p>See <a class="reference internal" href="auto_differentiation.html"><span class="doc">auto-differentiation</span></a> for more on calculating gradients and Jacobians for these types of algorithms.</p>
 <div class="cell tag_hide-output docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Pkg</span><span class="p">;</span><span class="w"> </span><span class="n">pkgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;BenchmarkTools&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Enzyme&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;FixedPointAcceleration&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ForwardDiff&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;NLsolve&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;NonlinearSolve&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Optim&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Optimization&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;OptimizationOptimJL&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Roots&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;StaticArrays&quot;</span><span class="p">];</span><span class="w"> </span><span class="n">all</span><span class="p">(</span><span class="n">haskey</span><span class="o">.</span><span class="p">(</span><span class="kt">Ref</span><span class="p">(</span><span class="n">Pkg</span><span class="o">.</span><span class="n">project</span><span class="p">()</span><span class="o">.</span><span class="n">dependencies</span><span class="p">),</span><span class="w"> </span><span class="n">pkgs</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">Pkg</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkgs</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Pkg</span><span class="p">;</span><span class="w"> </span><span class="n">pkgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">"BenchmarkTools"</span><span class="p">,</span><span class="w"> </span><span class="s">"Enzyme"</span><span class="p">,</span><span class="w"> </span><span class="s">"FixedPointAcceleration"</span><span class="p">,</span><span class="w"> </span><span class="s">"ForwardDiff"</span><span class="p">,</span><span class="w"> </span><span class="s">"NLsolve"</span><span class="p">,</span><span class="w"> </span><span class="s">"NonlinearSolve"</span><span class="p">,</span><span class="w"> </span><span class="s">"Optim"</span><span class="p">,</span><span class="w"> </span><span class="s">"Optimization"</span><span class="p">,</span><span class="w"> </span><span class="s">"OptimizationOptimJL"</span><span class="p">,</span><span class="w"> </span><span class="s">"Roots"</span><span class="p">,</span><span class="w"> </span><span class="s">"StaticArrays"</span><span class="p">];</span><span class="w"> </span><span class="n">all</span><span class="p">(</span><span class="n">haskey</span><span class="o">.</span><span class="p">(</span><span class="kt">Ref</span><span class="p">(</span><span class="n">Pkg</span><span class="o">.</span><span class="n">project</span><span class="p">()</span><span class="o">.</span><span class="n">dependencies</span><span class="p">),</span><span class="w"> </span><span class="n">pkgs</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">Pkg</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkgs</span><span class="p">)</span>
 <span class="k">using</span><span class="w"> </span><span class="n">LinearAlgebra</span><span class="p">,</span><span class="w"> </span><span class="n">Statistics</span><span class="p">,</span><span class="w"> </span><span class="n">BenchmarkTools</span>
 <span class="k">using</span><span class="w"> </span><span class="n">ForwardDiff</span><span class="p">,</span><span class="w"> </span><span class="n">Optim</span><span class="p">,</span><span class="w"> </span><span class="n">Roots</span><span class="p">,</span><span class="w"> </span><span class="n">NLsolve</span>
 <span class="k">using</span><span class="w"> </span><span class="n">FixedPointAcceleration</span><span class="p">,</span><span class="w"> </span><span class="n">NonlinearSolve</span>
@@ -320,7 +320,7 @@ defaults to a robust hybrid optimization routine called <a class="reference exte
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Results of Optimization Algorithm
  * Status: success
- * Algorithm: Brent&#39;s Method
+ * Algorithm: Brent's Method
  * Search Interval: [-2.000000, 1.000000]
  * Minimizer: 0.000000e+00
  * Minimum: 0.000000e+00
@@ -335,7 +335,7 @@ defaults to a robust hybrid optimization routine called <a class="reference exte
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">converged</span><span class="p">(</span><span class="n">result</span><span class="p">)</span><span class="w"> </span><span class="o">||</span>
-<span class="w">    </span><span class="n">error</span><span class="p">(</span><span class="s">&quot;Failed to converge in </span><span class="si">$</span><span class="p">(</span><span class="n">iterations</span><span class="p">(</span><span class="n">result</span><span class="p">))</span><span class="s"> iterations&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="n">error</span><span class="p">(</span><span class="s">"Failed to converge in </span><span class="si">$</span><span class="p">(</span><span class="n">iterations</span><span class="p">(</span><span class="n">result</span><span class="p">))</span><span class="s"> iterations"</span><span class="p">)</span>
 <span class="n">xmin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">result</span><span class="o">.</span><span class="n">minimizer</span>
 <span class="n">result</span><span class="o">.</span><span class="n">minimum</span>
 </pre></div>
@@ -387,13 +387,13 @@ defaults to a robust hybrid optimization routine called <a class="reference exte
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">results</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">x_iv</span><span class="p">,</span><span class="w"> </span><span class="n">LBFGS</span><span class="p">())</span>
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;minimum = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimum</span><span class="p">)</span><span class="s"> with argmin = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimizer</span><span class="p">)</span><span class="s"> in &quot;</span><span class="w"> </span><span class="o">*</span>
-<span class="w">        </span><span class="s">&quot;</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations&quot;</span><span class="p">)</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"minimum = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimum</span><span class="p">)</span><span class="s"> with argmin = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimizer</span><span class="p">)</span><span class="s"> in "</span><span class="w"> </span><span class="o">*</span>
+<span class="w">        </span><span class="s">"</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>minimum = 5.3784046148998115e-17 with argmin = [0.9999999926662393, 0.9999999853324786] in 24 iterations
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>minimum = 5.223409606578048e-17 with argmin = [0.9999999927729932, 0.9999999855393013] in 27 iterations
 </pre></div>
 </div>
 </div>
@@ -405,14 +405,14 @@ defaults to a robust hybrid optimization routine called <a class="reference exte
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">1.0</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="o">^</span><span class="mi">2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">^</span><span class="mi">2</span><span class="p">)</span><span class="o">^</span><span class="mi">2</span>
 <span class="n">x_iv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">]</span>
-<span class="n">results</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">x_iv</span><span class="p">,</span><span class="w"> </span><span class="n">LBFGS</span><span class="p">(),</span><span class="w"> </span><span class="n">autodiff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ss">:forward</span><span class="p">)</span><span class="w"> </span><span class="c"># i.e. use ForwardDiff.jl</span>
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;minimum = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimum</span><span class="p">)</span><span class="s"> with argmin = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimizer</span><span class="p">)</span><span class="s"> in &quot;</span><span class="w"> </span><span class="o">*</span>
-<span class="w">        </span><span class="s">&quot;</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations&quot;</span><span class="p">)</span>
+<span class="n">results</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">x_iv</span><span class="p">,</span><span class="w"> </span><span class="n">LBFGS</span><span class="p">(),</span><span class="w"> </span><span class="n">autodiff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Optimization</span><span class="o">.</span><span class="n">AutoForwardDiff</span><span class="p">())</span><span class="w"> </span><span class="c"># i.e. use ForwardDiff.jl</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"minimum = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimum</span><span class="p">)</span><span class="s"> with argmin = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimizer</span><span class="p">)</span><span class="s"> in "</span><span class="w"> </span><span class="o">*</span>
+<span class="w">        </span><span class="s">"</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>minimum = 5.191703158437428e-27 with argmin = [0.999999999999928, 0.9999999999998559] in 24 iterations
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>minimum = 1.690067355578325e-20 with argmin = [1.0000000001101883, 1.000000000213478] in 27 iterations
 </pre></div>
 </div>
 </div>
@@ -429,13 +429,13 @@ defaults to a robust hybrid optimization routine called <a class="reference exte
 <span class="k">end</span>
 
 <span class="n">results</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">g!</span><span class="p">,</span><span class="w"> </span><span class="n">x_iv</span><span class="p">,</span><span class="w"> </span><span class="n">LBFGS</span><span class="p">())</span><span class="w"> </span><span class="c"># or ConjugateGradient()</span>
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;minimum = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimum</span><span class="p">)</span><span class="s"> with argmin = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimizer</span><span class="p">)</span><span class="s"> in &quot;</span><span class="w"> </span><span class="o">*</span>
-<span class="w">        </span><span class="s">&quot;</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations&quot;</span><span class="p">)</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"minimum = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimum</span><span class="p">)</span><span class="s"> with argmin = </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">minimizer</span><span class="p">)</span><span class="s"> in "</span><span class="w"> </span><span class="o">*</span>
+<span class="w">        </span><span class="s">"</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>minimum = 5.191703158437428e-27 with argmin = [0.999999999999928, 0.9999999999998559] in 24 iterations
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>minimum = 1.690067355578325e-20 with argmin = [1.0000000001101883, 1.000000000213478] in 27 iterations
 </pre></div>
 </div>
 </div>
@@ -453,22 +453,22 @@ defaults to a robust hybrid optimization routine called <a class="reference exte
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> * Status: failure (reached maximum number of iterations)
 
  * Candidate solution
-    Final objective value:     1.595707e-03
+    Final objective value:     7.416263e-03
 
  * Found with
     Algorithm:     Simulated Annealing
 
  * Convergence measures
-    |x - x&#39;|               = NaN ≰ 0.0e+00
-    |x - x&#39;|/|x&#39;|          = NaN ≰ 0.0e+00
-    |f(x) - f(x&#39;)|         = NaN ≰ 0.0e+00
-    |f(x) - f(x&#39;)|/|f(x&#39;)| = NaN ≰ 0.0e+00
+    |x - x'|               = NaN ≰ 0.0e+00
+    |x - x'|/|x'|          = NaN ≰ 0.0e+00
+    |f(x) - f(x')|         = NaN ≰ 0.0e+00
+    |f(x) - f(x')|/|f(x')| = NaN ≰ 0.0e+00
     |g(x)|                 = NaN ≰ 1.0e-08
 
  * Work counters
     Seconds run:   0  (vs limit Inf)
     Iterations:    1000
-    f(x) calls:    1001
+    f(x) calls:    1999
 </pre></div>
 </div>
 </div>
@@ -493,7 +493,7 @@ language with macros, and able to use a variety of different commercial and open
 <span class="c"># max( x[1] + x[2] )</span>
 <span class="c"># st sqrt(x[1]^2 + x[2]^2) &lt;= 1</span>
 
-<span class="k">function</span><span class="w"> </span><span class="n">squareroot</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># pretending we don&#39;t know sqrt()</span>
+<span class="k">function</span><span class="w"> </span><span class="n">squareroot</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># pretending we don't know sqrt()</span>
 <span class="w">    </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="c"># Initial starting point for Newton’s method</span>
 <span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="n">abs</span><span class="p">(</span><span class="n">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1e-13</span>
 <span class="w">        </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="n">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="mi">2</span><span class="n">z</span><span class="p">)</span>
@@ -523,12 +523,12 @@ language with macros, and able to use a variety of different commercial and open
 <span class="nd">@NLobjective</span><span class="p">(</span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="n">Min</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="o">^</span><span class="mi">2</span><span class="o">+</span><span class="mi">100</span><span class="p">(</span><span class="n">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="o">^</span><span class="mi">2</span><span class="p">)</span><span class="o">^</span><span class="mi">2</span><span class="p">)</span>
 
 <span class="n">JuMP</span><span class="o">.</span><span class="n">optimize!</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;x = &quot;</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">x</span><span class="p">),</span><span class="w"> </span><span class="s">&quot; y = &quot;</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">y</span><span class="p">))</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"x = "</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">x</span><span class="p">),</span><span class="w"> </span><span class="s">" y = "</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">y</span><span class="p">))</span>
 
 <span class="c"># adding a (linear) constraint</span>
 <span class="nd">@constraint</span><span class="p">(</span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="o">==</span><span class="mi">10</span><span class="p">)</span>
 <span class="n">JuMP</span><span class="o">.</span><span class="n">optimize!</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;x = &quot;</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">x</span><span class="p">),</span><span class="w"> </span><span class="s">&quot; y = &quot;</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">y</span><span class="p">))</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"x = "</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">x</span><span class="p">),</span><span class="w"> </span><span class="s">" y = "</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">y</span><span class="p">))</span>
 </pre></div>
 </div>
 </section>
@@ -576,8 +576,8 @@ u: 2-element Vector{Float64}:
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>retcode: Success
 u: 2-element Vector{Float64}:
- 0.9999999999373603
- 0.99999999986862
+ 1.0000000000681024
+ 1.0000000001353884
 </pre></div>
 </div>
 </div>
@@ -594,8 +594,8 @@ u: 2-element Vector{Float64}:
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>retcode: Success
 u: 2-element Vector{Float64}:
- 0.9999999999373603
- 0.9999999998686199
+ 1.0000000000681024
+ 1.0000000001353884
 </pre></div>
 </div>
 </div>
@@ -641,16 +641,13 @@ u: 2-element Vector{Float64}:
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>sol.u = [1.4142135623730951, 1.4142135623730951]
-sol.retcode = 
-</pre></div>
-</div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>SciMLBase.ReturnCode.Success
+sol.retcode = SciMLBase.ReturnCode.Success
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>SciMLBase.NLStats
-Number of function evaluations:                    7
+Number of function evaluations:                    5
 Number of Jacobians created:                       6
-Number of factorizations:                          0
+Number of factorizations:                          5
 Number of linear solves:                           5
 Number of nonlinear solver iterations:             5
 </pre></div>
@@ -667,6 +664,10 @@ Number of nonlinear solver iterations:             5
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>NewtonRaphson(
     descent = NewtonDescent(),
+    jacobian_reuse = JacobianReuse(
+        max_age = -1,
+        max_residual_ratio = 0.1
+    ),
     autodiff = AutoForwardDiff(),
     vjp_autodiff = AutoEnzyme(
         mode = ReverseMode()
@@ -687,15 +688,15 @@ Number of nonlinear solver iterations:             5
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>BenchmarkTools.Trial: 10000 samples with 1 evaluation per sample.
- Range (<span class=" -Color -Color-Bold -Color-Bold-Cyan">min</span> … <span class=" -Color -Color-Magenta">max</span>):  <span class=" -Color -Color-Bold -Color-Bold-Cyan">16.200 μs</span> … <span class=" -Color -Color-Magenta">92.086 μs</span>  ┊ GC (min … max): 0.00% … 0.00%
- Time  (<span class=" -Color -Color-Bold -Color-Bold-Blue">median</span>):     <span class=" -Color -Color-Bold -Color-Bold-Blue">16.701 μs              </span>┊ GC (median):    0.00%
- Time  (<span class=" -Color -Color-Bold -Color-Bold-Green">mean</span> ± <span class=" -Color -Color-Green">σ</span>):   <span class=" -Color -Color-Bold -Color-Bold-Green">16.912 μs</span> ± <span class=" -Color -Color-Green"> 1.407 μs</span>  ┊ GC (mean ± σ):  0.00% ± 0.00%
+ Range (<span class=" -Color -Color-Bold -Color-Bold-Cyan">min</span> … <span class=" -Color -Color-Magenta">max</span>):  <span class=" -Color -Color-Bold -Color-Bold-Cyan">17.854 μs</span> … <span class=" -Color -Color-Magenta"> 7.857 ms</span>  ┊ GC (min … max): 0.00% … 98.53%
+ Time  (<span class=" -Color -Color-Bold -Color-Bold-Blue">median</span>):     <span class=" -Color -Color-Bold -Color-Bold-Blue">18.644 μs              </span>┊ GC (median):    0.00%
+ Time  (<span class=" -Color -Color-Bold -Color-Bold-Green">mean</span> ± <span class=" -Color -Color-Green">σ</span>):   <span class=" -Color -Color-Bold -Color-Bold-Green">19.794 μs</span> ± <span class=" -Color -Color-Green">78.410 μs</span>  ┊ GC (mean ± σ):  3.91% ±  0.99%
 
-    ▅█▆<span class=" -Color -Color-Blue">▄</span>▂<span class=" -Color -Color-Green"> </span>                                                     
-  ▂▅███<span class=" -Color -Color-Blue">█</span>█<span class=" -Color -Color-Green">▇</span>▆▅▄▃▃▃▃▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▁▂▂▁▁▁▁▁▂▁▁▁▁▁▁▂▂▂▂▂▂▂▂▂▂▂ ▃
-  16.2 μs         Histogram: frequency by time        22.1 μs <span class=" -Color -Color-Bold">&lt;</span>
+    ▆█<span class=" -Color -Color-Blue">▆</span>▁    <span class=" -Color -Color-Green"> </span>                                                  
+  ▃███<span class=" -Color -Color-Blue">█</span>█▇▅▃▃<span class=" -Color -Color-Green">▃</span>▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▁▂▂▁▂▂▂▂▁▁▂▁▂▁▁▂▁▁▁▂▁▂▂▂▂▂▂▂▂▂ ▃
+  17.9 μs         Histogram: frequency by time        29.6 μs <span class=" -Color -Color-Bold">&lt;</span>
 
- Memory estimate: <span class=" -Color -Color-Yellow">7.06 KiB</span>, allocs estimate: <span class=" -Color -Color-Yellow">132</span>.
+ Memory estimate: <span class=" -Color -Color-Yellow">7.55 KiB</span>, allocs estimate: <span class=" -Color -Color-Yellow">136</span>.
 </pre></div>
 </div>
 </div>
@@ -732,10 +733,10 @@ u0: 2-element Vector{Float64}:
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  9.689 μs
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  10.148 μs
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (99 allocations: 6.06 KiB)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (106 allocations: 6.59 KiB)
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>retcode: Success
@@ -760,10 +761,10 @@ u: 2-element Vector{Float64}:
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  8.703 μs
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  11.531 μs
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (65 allocations: 4.44 KiB)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (95 allocations: 5.70 KiB)
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>retcode: Success
@@ -794,10 +795,10 @@ u: 2-element Vector{Float64}:
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  9.682 μs
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  10.389 μs
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (99 allocations: 6.06 KiB)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (106 allocations: 6.59 KiB)
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>retcode: Success
@@ -839,7 +840,7 @@ u0: 2-element SVector{2, Float64} with indices SOneTo(2):
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  49.624 ns
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  48.785 ns
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
@@ -873,14 +874,14 @@ u: 2-element SVector{2, Float64} with indices SOneTo(2):
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  48.319 μs
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  47.860 μs
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (862 allocations: 323.65 KiB)
-  2.101 ms
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (853 allocations: 323.35 KiB)
+  2.305 ms
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (21324 allocations: 16.03 MiB)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (21321 allocations: 16.03 MiB)
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>retcode: Failure
@@ -914,8 +915,8 @@ u: 2-element Vector{Float64}:
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>retcode: Success
-u: 1.414213562373095
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>retcode: FloatingPointLimit
+u: 1.4142135623730951
 </pre></div>
 </div>
 </div>
@@ -976,7 +977,7 @@ u: 1.414213562373095
  * Inf-norm of residuals: 0.000000
  * Iterations: 4
  * Convergence: true
-   * |x - x&#39;| &lt; 0.0e+00: false
+   * |x - x'| &lt; 0.0e+00: false
    * |f(x)| &lt; 1.0e-08: true
  * Function Calls (f): 5
  * Jacobian Calls (df/dx): 5
@@ -988,15 +989,15 @@ u: 1.414213562373095
 <p>Alternatively, if <code class="docutils literal notranslate"><span class="pre">f(x)</span></code> is written generically, you can use auto-differentiation with a single setting.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">results</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nlsolve</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mf">0.1</span><span class="p">;</span><span class="w"> </span><span class="mf">1.2</span><span class="p">],</span><span class="w"> </span><span class="n">autodiff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ss">:forward</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">results</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nlsolve</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mf">0.1</span><span class="p">;</span><span class="w"> </span><span class="mf">1.2</span><span class="p">],</span><span class="w"> </span><span class="n">autodiff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Optimization</span><span class="o">.</span><span class="n">AutoForwardDiff</span><span class="p">())</span>
 
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;converged=</span><span class="si">$</span><span class="p">(</span><span class="n">NLsolve</span><span class="o">.</span><span class="n">converged</span><span class="p">(</span><span class="n">results</span><span class="p">))</span><span class="s"> at root=</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">zero</span><span class="p">)</span><span class="s"> in &quot;</span><span class="w"> </span><span class="o">*</span>
-<span class="w">        </span><span class="s">&quot;</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations and </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">f_calls</span><span class="p">)</span><span class="s"> function calls&quot;</span><span class="p">)</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"converged=</span><span class="si">$</span><span class="p">(</span><span class="n">NLsolve</span><span class="o">.</span><span class="n">converged</span><span class="p">(</span><span class="n">results</span><span class="p">))</span><span class="s"> at root=</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">zero</span><span class="p">)</span><span class="s"> in "</span><span class="w"> </span><span class="o">*</span>
+<span class="w">        </span><span class="s">"</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations and </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">f_calls</span><span class="p">)</span><span class="s"> function calls"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>converged=true at root=[-3.487552479724522e-16, 1.0000000000000002] in 4 iterations and 5 function calls
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>converged=true at root=[-3.7818049096324184e-16, 1.0000000000000002] in 4 iterations and 5 function calls
 </pre></div>
 </div>
 </div>
@@ -1009,15 +1010,15 @@ u: 1.414213562373095
 <span class="w">    </span><span class="n">F</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sin</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">exp</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
 <span class="k">end</span>
 
-<span class="n">results</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nlsolve</span><span class="p">(</span><span class="n">f!</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mf">0.1</span><span class="p">;</span><span class="w"> </span><span class="mf">1.2</span><span class="p">],</span><span class="w"> </span><span class="n">autodiff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ss">:forward</span><span class="p">)</span>
+<span class="n">results</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nlsolve</span><span class="p">(</span><span class="n">f!</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mf">0.1</span><span class="p">;</span><span class="w"> </span><span class="mf">1.2</span><span class="p">],</span><span class="w"> </span><span class="n">autodiff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Optimization</span><span class="o">.</span><span class="n">AutoForwardDiff</span><span class="p">())</span>
 
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;converged=</span><span class="si">$</span><span class="p">(</span><span class="n">NLsolve</span><span class="o">.</span><span class="n">converged</span><span class="p">(</span><span class="n">results</span><span class="p">))</span><span class="s"> at root=</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">zero</span><span class="p">)</span><span class="s"> in &quot;</span><span class="w"> </span><span class="o">*</span>
-<span class="w">        </span><span class="s">&quot;</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations and </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">f_calls</span><span class="p">)</span><span class="s"> function calls&quot;</span><span class="p">)</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"converged=</span><span class="si">$</span><span class="p">(</span><span class="n">NLsolve</span><span class="o">.</span><span class="n">converged</span><span class="p">(</span><span class="n">results</span><span class="p">))</span><span class="s"> at root=</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">zero</span><span class="p">)</span><span class="s"> in "</span><span class="w"> </span><span class="o">*</span>
+<span class="w">        </span><span class="s">"</span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">iterations</span><span class="p">)</span><span class="s"> iterations and </span><span class="si">$</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">f_calls</span><span class="p">)</span><span class="s"> function calls"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>converged=true at root=[-3.487552479724522e-16, 1.0000000000000002] in 4 iterations and 5 function calls
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>converged=true at root=[-3.7818049096324184e-16, 1.0000000000000002] in 4 iterations and 5 function calls
 </pre></div>
 </div>
 </div>
@@ -1353,6 +1354,11 @@ u: 1.414213562373095
    46. Differentiable Filters
   </a>
  </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../differentiable_economics/differentiable_perturbations.html">
+   47. Differentiable Perturbations
+  </a>
+ </li>
 </ul>
 <p aria-level="2" class="caption" role="heading">
  <span class="caption-text">
@@ -1362,12 +1368,12 @@ u: 1.414213562373095
 <ul class="nav bd-sidenav nav sidenav_l1">
  <li class="toctree-l1">
   <a class="reference internal" href="../continuous_time/seir_model.html">
-   47. Modeling COVID 19 with Differential Equations
+   48. Modeling COVID 19 with Differential Equations
   </a>
  </li>
  <li class="toctree-l1">
   <a class="reference internal" href="../continuous_time/covid_sde.html">
-   48. Modeling Shocks in COVID 19 with Stochastic Differential Equations
+   49. Modeling Shocks in COVID 19 with Stochastic Differential Equations
   </a>
  </li>
 </ul>
@@ -1492,7 +1498,6 @@ u: 1.414213562373095
                     <li data-tippy-content="Increase font size" class="btn__plus"><i data-feather="plus-circle"></i></li>
                     <li data-tippy-content="Decrease font size" class="btn__minus"><i data-feather="minus-circle"></i></li>
                     <li data-tippy-content="Change contrast" class="btn__contrast"><i data-feather="sunset"></i></li>
-                    <li data-tippy-content="Download Notebook"><a href="/_notebooks/more_julia/optimization_solver_packages.ipynb" download><i data-feather="download-cloud"></i></a></li>
                     <li class="settings-button" id="settingsButton"><div data-tippy-content="Launch Notebook"><i data-feather="play-circle"></i></div></li>
                         <li data-tippy-content="Download PDF" onClick="window.print()"><i data-feather="file"></i></li>
                     <li data-tippy-content="View Source"><a target="_blank" href="https://github.com/quantecon/lecture-julia.myst/blob/main/lectures/more_julia/optimization_solver_packages.md" download><i data-feather="github"></i></a></li>

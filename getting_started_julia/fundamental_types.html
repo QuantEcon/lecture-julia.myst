@@ -325,7 +325,7 @@ consensus is irrelevant. What is relevant is reproducible results.” – Michae
 </ul>
 <div class="cell tag_hide-output docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Pkg</span><span class="p">;</span><span class="w"> </span><span class="n">pkgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;MatrixEquations&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;StaticArrays&quot;</span><span class="p">];</span><span class="w"> </span><span class="n">all</span><span class="p">(</span><span class="n">haskey</span><span class="o">.</span><span class="p">(</span><span class="kt">Ref</span><span class="p">(</span><span class="n">Pkg</span><span class="o">.</span><span class="n">project</span><span class="p">()</span><span class="o">.</span><span class="n">dependencies</span><span class="p">),</span><span class="w"> </span><span class="n">pkgs</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">Pkg</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkgs</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Pkg</span><span class="p">;</span><span class="w"> </span><span class="n">pkgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">"MatrixEquations"</span><span class="p">,</span><span class="w"> </span><span class="s">"StaticArrays"</span><span class="p">];</span><span class="w"> </span><span class="n">all</span><span class="p">(</span><span class="n">haskey</span><span class="o">.</span><span class="p">(</span><span class="kt">Ref</span><span class="p">(</span><span class="n">Pkg</span><span class="o">.</span><span class="n">project</span><span class="p">()</span><span class="o">.</span><span class="n">dependencies</span><span class="p">),</span><span class="w"> </span><span class="n">pkgs</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">Pkg</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkgs</span><span class="p">)</span>
 <span class="k">using</span><span class="w"> </span><span class="n">LinearAlgebra</span><span class="p">,</span><span class="w"> </span><span class="n">Statistics</span>
 <span class="k">using</span><span class="w"> </span><span class="n">MatrixEquations</span><span class="p">,</span><span class="w"> </span><span class="n">StaticArrays</span>
 </pre></div>
@@ -535,8 +535,8 @@ respectively</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>2×2 Matrix{Float64}:
- 2.42756e-311  6.92553e-310
- 2.42756e-311  6.92553e-310
+ 8.0e-323      6.83922e-310
+ 6.83922e-310  6.83922e-310
 </pre></div>
 </div>
 </div>
@@ -629,9 +629,9 @@ respectively</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>3-element Vector{Int64}:
-      4311810048
- 140174503696385
- 140175264972808
+ 0
+ 0
+ 0
 </pre></div>
 </div>
 </div>
@@ -646,10 +646,10 @@ respectively</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>4-element Vector{Int64}:
-              32
- 140174387451393
- 140175402826976
- 140174387445760
+ 0
+ 0
+ 0
+ 0
 </pre></div>
 </div>
 </div>
@@ -664,8 +664,8 @@ respectively</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>2×2 Matrix{Int64}:
-              32  140175437933776
- 140175437933776  140175437943200
+ 0  0
+ 0  0
 </pre></div>
 </div>
 </div>
@@ -762,7 +762,7 @@ respectively</p>
 <p>Instead transpose the matrix (or adjoint if complex)</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">10</span><span class="w"> </span><span class="mi">20</span><span class="w"> </span><span class="mi">30</span><span class="w"> </span><span class="mi">40</span><span class="p">]</span><span class="o">&#39;</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">10</span><span class="w"> </span><span class="mi">20</span><span class="w"> </span><span class="mi">30</span><span class="w"> </span><span class="mi">40</span><span class="p">]</span><span class="o">'</span>
 </pre></div>
 </div>
 </div>
@@ -909,7 +909,7 @@ respectively</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>0.14218556412873193
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>-0.40003106578767594
 </pre></div>
 </div>
 </div>
@@ -922,8 +922,8 @@ respectively</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>2-element Vector{Float64}:
-  0.14218556412873193
- -0.12387014584007082
+ -0.40003106578767594
+ -0.9937452613009148
 </pre></div>
 </div>
 </div>
@@ -936,8 +936,8 @@ respectively</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>2-element Vector{Float64}:
-  0.14218556412873193
- -0.679388690800014
+ -0.40003106578767594
+ -0.5724477370455932
 </pre></div>
 </div>
 </div>
@@ -951,8 +951,8 @@ respectively</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>2×2 Matrix{Float64}:
- 0.363333  -0.0927884
- 1.06611   -0.14245
+ -0.345311   0.682446
+ -1.16918   -1.1562
 </pre></div>
 </div>
 </div>
@@ -979,8 +979,8 @@ respectively</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>2-element Vector{Float64}:
-  0.363333288424223
- -0.14245038359917833
+ -0.3453105918474303
+ -1.15619993214647
 </pre></div>
 </div>
 </div>
@@ -1123,7 +1123,7 @@ typeof(b) = SubArray{Int64, 1, Matrix{Int64}, Tuple{Base.Slice{Base.OneTo{Int64}
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="mi">4</span><span class="p">]</span>
-<span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="o">&#39;</span><span class="w">   </span><span class="c"># transpose</span>
+<span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="o">'</span><span class="w">   </span><span class="c"># transpose</span>
 <span class="n">typeof</span><span class="p">(</span><span class="n">b</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -1138,7 +1138,7 @@ typeof(b) = SubArray{Int64, 1, Matrix{Int64}, Tuple{Base.Slice{Base.OneTo{Int64}
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="mi">4</span><span class="p">]</span>
-<span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="o">&#39;</span><span class="w"> </span><span class="c"># transpose</span>
+<span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="o">'</span><span class="w"> </span><span class="c"># transpose</span>
 <span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">Matrix</span><span class="p">(</span><span class="n">b</span><span class="p">)</span><span class="w">  </span><span class="c"># convert to matrix</span>
 <span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">collect</span><span class="p">(</span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="c"># also `collect` works on any iterable</span>
 <span class="n">c</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">d</span>
@@ -1189,7 +1189,7 @@ typeof(b) = SubArray{Int64, 1, Matrix{Int64}, Tuple{Base.Slice{Base.OneTo{Int64}
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>b * a = 
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[0.7838601730153658 0.8001539497143564; 0.31516029600248807 1.6630208769575177]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[0.45623908516523093 0.5534150825014723; 0.6156114031517285 1.7940206727038792]
 </pre></div>
 </div>
 </div>
@@ -1366,8 +1366,8 @@ typeof(b) = SubArray{Int64, 1, Matrix{Int64}, Tuple{Base.Slice{Base.OneTo{Int64}
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>2-element Vector{Int64}:
-               1
- 140174358649344
+ 0
+ 0
 </pre></div>
 </div>
 </div>
@@ -1412,9 +1412,6 @@ typeof(b) = SubArray{Int64, 1, Matrix{Int64}, Tuple{Base.Slice{Base.OneTo{Int64}
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>x = 2
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>
-</pre></div>
-</div>
 </div>
 </div>
 <p>This is also true for other immutable types such as tuples, as well as some vector types</p>
@@ -1431,7 +1428,7 @@ typeof(b) = SubArray{Int64, 1, Matrix{Int64}, Tuple{Base.Slice{Base.OneTo{Int64}
 <span class="c"># inplace version</span>
 <span class="k">function</span><span class="w"> </span><span class="n">g</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 <span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">.=</span><span class="w"> </span><span class="mi">2</span><span class="n">x</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="s">&quot;Success!&quot;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="s">"Success!"</span>
 <span class="k">end</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">xdynamic</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">g</span><span class="p">(</span><span class="n">xdynamic</span><span class="p">)</span>
@@ -1448,7 +1445,7 @@ f(xstatic) =
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[2, 4]
 xdynamic = [1, 2]
-g(xdynamic) = &quot;Success!&quot;
+g(xdynamic) = "Success!"
 xdynamic = [2, 4]
 </pre></div>
 </div>
@@ -1597,7 +1594,7 @@ extrema(a) = (-1, 1)
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">b</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="o">&#39;</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">b</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="o">'</span>
 </pre></div>
 </div>
 </div>
@@ -1682,11 +1679,11 @@ The function `*` exists, but no method is defined for this combination of argume
 
 Closest candidates are:
   *(::Any, ::Any, ::Any, ::Any...)
-   @ Base operators.jl:642
+   @ Base operators.jl:653
+  *(::LinearMaps.FunctionMap, ::AbstractVector)
+   @ LinearMaps ~/.julia/packages/LinearMaps/jvT4t/src/functionmap.jl:89
   *(::LinearMaps.AdjointMap{&lt;:Any, &lt;:LinearMaps.FunctionMap}, ::AbstractVector)
-   @ LinearMaps ~/.julia/packages/LinearMaps/KV78T/src/functionmap.jl:94
-  *(::Number, ::AbstractArray)
-   @ Base arraymath.jl:21
+   @ LinearMaps ~/.julia/packages/LinearMaps/jvT4t/src/functionmap.jl:94
   ...
 
 
@@ -1702,7 +1699,7 @@ Stacktrace:
 <p>Instead, you could take the transpose to form a row vector</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">&#39;</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">'</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -1746,7 +1743,7 @@ column vectors.  Post-multiplication requires a transpose</p>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">&#39;</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">b</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">'</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">b</span>
 </pre></div>
 </div>
 </div>
@@ -1993,10 +1990,10 @@ further in the <a class="reference internal" href="introduction_to_types.html"><
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>4-element Vector{Float64}:
- -0.9564463465731291
-  0.33426410662374684
- -0.6598205976770969
- -0.9254127886098615
+ -0.5230021577186643
+ -0.012144073203193897
+ -0.39480196323083794
+ -1.9113668721854369
 </pre></div>
 </div>
 </div>
@@ -2010,7 +2007,7 @@ further in the <a class="reference internal" href="introduction_to_types.html"><
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>4-element BitVector:
  1
- 0
+ 1
  1
  1
 </pre></div>
@@ -2024,10 +2021,11 @@ further in the <a class="reference internal" href="introduction_to_types.html"><
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>3-element Vector{Float64}:
- -0.9564463465731291
- -0.6598205976770969
- -0.9254127886098615
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>4-element Vector{Float64}:
+ -0.5230021577186643
+ -0.012144073203193897
+ -0.39480196323083794
+ -1.9113668721854369
 </pre></div>
 </div>
 </div>
@@ -2285,7 +2283,7 @@ old one.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="o">:</span><span class="mi">12</span><span class="w">        </span><span class="c"># a range, equivalent to 10:1:12</span>
-<span class="nd">@show</span><span class="w"> </span><span class="kt">Vector</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="w">  </span><span class="c"># can convert, but shouldn&#39;t</span>
+<span class="nd">@show</span><span class="w"> </span><span class="kt">Vector</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="w">  </span><span class="c"># can convert, but shouldn't</span>
 
 <span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Diagonal</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0</span><span class="p">])</span>
 <span class="n">b</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">.-</span><span class="w"> </span><span class="p">[</span><span class="mf">1.0</span><span class="p">;</span><span class="w"> </span><span class="mf">2.0</span><span class="p">;</span><span class="w"> </span><span class="mf">3.0</span><span class="p">]</span>
@@ -2360,11 +2358,11 @@ old one.</p>
 <p>We were introduced to tuples earlier, which provide high-performance immutable sets of distinct types.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;test&quot;</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="s">"test"</span><span class="p">)</span>
 <span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w">            </span><span class="c"># access by index</span>
 <span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="w">        </span><span class="c"># unpack</span>
 <span class="c"># t[1] = 3.0    # would fail as tuples are immutable</span>
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;a = </span><span class="si">$a</span><span class="s"> and b = </span><span class="si">$b</span><span class="s">&quot;</span><span class="p">)</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"a = </span><span class="si">$a</span><span class="s"> and b = </span><span class="si">$b</span><span class="s">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -2377,11 +2375,11 @@ old one.</p>
 <p>As well as <strong>named tuples</strong>, which extend tuples with names for each argument.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">val1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="n">val2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;test&quot;</span><span class="p">)</span><span class="w"> </span><span class="c"># ; is optional but good form</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">val1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="n">val2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"test"</span><span class="p">)</span><span class="w"> </span><span class="c"># ; is optional but good form</span>
 <span class="n">t</span><span class="o">.</span><span class="n">val1</span><span class="w">      </span><span class="c"># access by index</span>
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;val1 = </span><span class="si">$</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">val1</span><span class="p">)</span><span class="s"> and val2 = </span><span class="si">$</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">val2</span><span class="p">)</span><span class="s">&quot;</span><span class="p">)</span><span class="w"> </span><span class="c"># access by name</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"val1 = </span><span class="si">$</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">val1</span><span class="p">)</span><span class="s"> and val2 = </span><span class="si">$</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">val2</span><span class="p">)</span><span class="s">"</span><span class="p">)</span><span class="w"> </span><span class="c"># access by name</span>
 <span class="p">(;</span><span class="w"> </span><span class="n">val1</span><span class="p">,</span><span class="w"> </span><span class="n">val2</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="w">  </span><span class="c"># unpacking notation (note the ;)</span>
-<span class="n">println</span><span class="p">(</span><span class="s">&quot;val1 = </span><span class="si">$val1</span><span class="s"> and val2 = </span><span class="si">$val2</span><span class="s">&quot;</span><span class="p">)</span>
+<span class="n">println</span><span class="p">(</span><span class="s">"val1 = </span><span class="si">$val1</span><span class="s"> and val2 = </span><span class="si">$val2</span><span class="s">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -2395,13 +2393,13 @@ val1 = 1.0 and val2 = test
 <p>While immutable, it is possible to manipulate tuples and generate new ones</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">t2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">val3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">val4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;test!!&quot;</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">t2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">val3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">val4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"test!!"</span><span class="p">)</span>
 <span class="n">t3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">merge</span><span class="p">(</span><span class="n">t</span><span class="p">,</span><span class="w"> </span><span class="n">t2</span><span class="p">)</span><span class="w">  </span><span class="c"># new tuple</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(val1 = 1.0, val2 = &quot;test&quot;, val3 = 4, val4 = &quot;test!!&quot;)
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(val1 = 1.0, val2 = "test", val3 = 4, val4 = "test!!")
 </pre></div>
 </div>
 </div>
@@ -2506,9 +2504,9 @@ param_gen(; alpha = 0.2) = (alpha = 0.2, beta = 0.2)
 
 <span class="w">    </span><span class="c"># later, can check `x`</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">isnothing</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-<span class="w">        </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;x was not set&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="n">println</span><span class="p">(</span><span class="s">"x was not set"</span><span class="p">)</span>
 <span class="w">    </span><span class="k">else</span>
-<span class="w">        </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;x = </span><span class="si">$x</span><span class="s">&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="n">println</span><span class="p">(</span><span class="s">"x = </span><span class="si">$x</span><span class="s">"</span><span class="p">)</span>
 <span class="w">    </span><span class="k">end</span>
 <span class="w">    </span><span class="n">x</span>
 <span class="k">end</span>
@@ -2520,9 +2518,7 @@ param_gen(; alpha = 0.2) = (alpha = 0.2, beta = 0.2)
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>x = 1.0
-</pre></div>
-</div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>f(1.0) = 1.0
+f(1.0) = 1.0
 x was not set
 f(-1.0) = nothing
 </pre></div>
@@ -2547,9 +2543,9 @@ f(-1.0) = nothing
 
 <span class="c"># check results with isnothing</span>
 <span class="k">if</span><span class="w"> </span><span class="n">isnothing</span><span class="p">(</span><span class="n">y1</span><span class="p">)</span>
-<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;f(</span><span class="si">$x2</span><span class="s">) successful&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">"f(</span><span class="si">$x2</span><span class="s">) successful"</span><span class="p">)</span>
 <span class="k">else</span>
-<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;f(</span><span class="si">$x2</span><span class="s">) failed&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">"f(</span><span class="si">$x2</span><span class="s">) failed"</span><span class="p">)</span>
 <span class="k">end</span>
 </pre></div>
 </div>
@@ -2566,7 +2562,7 @@ which gives a compact if/then/else structure</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">function</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">sqrt</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nothing</span><span class="w">  </span><span class="c"># the &quot;a ? b : c&quot; pattern is the ternary</span>
+<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">sqrt</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nothing</span><span class="w">  </span><span class="c"># the "a ? b : c" pattern is the ternary</span>
 <span class="k">end</span>
 
 <span class="n">f</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
@@ -2641,9 +2637,9 @@ which gives a compact if/then/else structure</p>
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">function</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nothing</span><span class="p">)</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">isnothing</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
-<span class="w">        </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;No z given with </span><span class="si">$x</span><span class="s">&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="n">println</span><span class="p">(</span><span class="s">"No z given with </span><span class="si">$x</span><span class="s">"</span><span class="p">)</span>
 <span class="w">    </span><span class="k">else</span>
-<span class="w">        </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;z = </span><span class="si">$z</span><span class="s"> given with </span><span class="si">$x</span><span class="s">&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="n">println</span><span class="p">(</span><span class="s">"z = </span><span class="si">$z</span><span class="s"> given with </span><span class="si">$x</span><span class="s">"</span><span class="p">)</span>
 <span class="w">    </span><span class="k">end</span>
 <span class="k">end</span>
 
@@ -2716,7 +2712,7 @@ isnan(f(-1.0)) = true
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>DomainError(-1.0, &quot;sqrt was called with a negative real argument but will only return a complex result if called with a complex argument. Try sqrt(Complex(x)).&quot;)
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>DomainError(-1.0, "sqrt was called with a negative real argument but will only return a complex result if called with a complex argument. Try sqrt(Complex(x)).")
 </pre></div>
 </div>
 </div>
@@ -2795,7 +2791,7 @@ isnan(f(-1.0)) = true
 
 <span class="nd">@show</span><span class="w"> </span><span class="nb">missing</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1.0</span>
 <span class="nd">@show</span><span class="w"> </span><span class="nb">missing</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span>
-<span class="nd">@show</span><span class="w"> </span><span class="nb">missing</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="s">&quot;test&quot;</span>
+<span class="nd">@show</span><span class="w"> </span><span class="nb">missing</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="s">"test"</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="nb">missing</span><span class="p">);</span><span class="w">      </span><span class="c"># even user-defined functions</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">mean</span><span class="p">(</span><span class="n">x</span><span class="p">);</span>
 </pre></div>
@@ -2804,7 +2800,7 @@ isnan(f(-1.0)) = true
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>missing + 1.0 = missing
 missing * 2 = missing
-missing * &quot;test&quot; = missing
+missing * "test" = missing
 f(missing) = missing
 mean(x) = missing
 </pre></div>
@@ -2987,15 +2983,15 @@ into matrices and vectors, and directly use the equations for
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">function</span><span class="w"> </span><span class="n">compute_asymptotic_var</span><span class="p">(</span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">Sigma</span><span class="p">;</span>
-<span class="w">                                </span><span class="n">S0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Sigma</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Sigma</span><span class="o">&#39;</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">S0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Sigma</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Sigma</span><span class="o">'</span><span class="p">,</span>
 <span class="w">                                </span><span class="n">tolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span>
 <span class="w">                                </span><span class="n">maxiter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">500</span><span class="p">)</span>
-<span class="w">    </span><span class="n">V</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Sigma</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Sigma</span><span class="o">&#39;</span>
+<span class="w">    </span><span class="n">V</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Sigma</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Sigma</span><span class="o">'</span>
 <span class="w">    </span><span class="n">S</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">S0</span>
 <span class="w">    </span><span class="n">err</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tolerance</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
 <span class="w">    </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 <span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">tolerance</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">maxiter</span>
-<span class="w">        </span><span class="n">next_S</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">A</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">A</span><span class="o">&#39;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">V</span>
+<span class="w">        </span><span class="n">next_S</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">A</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">A</span><span class="o">'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">V</span>
 <span class="w">        </span><span class="n">err</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">norm</span><span class="p">(</span><span class="n">S</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">next_S</span><span class="p">)</span>
 <span class="w">        </span><span class="n">S</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">next_S</span>
 <span class="w">        </span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span>
@@ -3067,12 +3063,12 @@ into matrices and vectors, and directly use the equations for
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">norm</span><span class="p">(</span><span class="n">our_solution</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lyapd</span><span class="p">(</span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">Sigma</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Sigma</span><span class="o">&#39;</span><span class="p">))</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">norm</span><span class="p">(</span><span class="n">our_solution</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lyapd</span><span class="p">(</span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">Sigma</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Sigma</span><span class="o">'</span><span class="p">))</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>3.883245447622308e-6
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>3.883245447333649e-6
 </pre></div>
 </div>
 </div>
@@ -3408,6 +3404,11 @@ into matrices and vectors, and directly use the equations for
    46. Differentiable Filters
   </a>
  </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../differentiable_economics/differentiable_perturbations.html">
+   47. Differentiable Perturbations
+  </a>
+ </li>
 </ul>
 <p aria-level="2" class="caption" role="heading">
  <span class="caption-text">
@@ -3417,12 +3418,12 @@ into matrices and vectors, and directly use the equations for
 <ul class="nav bd-sidenav nav sidenav_l1">
  <li class="toctree-l1">
   <a class="reference internal" href="../continuous_time/seir_model.html">
-   47. Modeling COVID 19 with Differential Equations
+   48. Modeling COVID 19 with Differential Equations
   </a>
  </li>
  <li class="toctree-l1">
   <a class="reference internal" href="../continuous_time/covid_sde.html">
-   48. Modeling Shocks in COVID 19 with Stochastic Differential Equations
+   49. Modeling Shocks in COVID 19 with Stochastic Differential Equations
   </a>
  </li>
 </ul>
@@ -3547,7 +3548,6 @@ into matrices and vectors, and directly use the equations for
                     <li data-tippy-content="Increase font size" class="btn__plus"><i data-feather="plus-circle"></i></li>
                     <li data-tippy-content="Decrease font size" class="btn__minus"><i data-feather="minus-circle"></i></li>
                     <li data-tippy-content="Change contrast" class="btn__contrast"><i data-feather="sunset"></i></li>
-                    <li data-tippy-content="Download Notebook"><a href="/_notebooks/getting_started_julia/fundamental_types.ipynb" download><i data-feather="download-cloud"></i></a></li>
                     <li class="settings-button" id="settingsButton"><div data-tippy-content="Launch Notebook"><i data-feather="play-circle"></i></div></li>
                         <li data-tippy-content="Download PDF" onClick="window.print()"><i data-feather="file"></i></li>
                     <li data-tippy-content="View Source"><a target="_blank" href="https://github.com/quantecon/lecture-julia.myst/blob/main/lectures/getting_started_julia/fundamental_types.md" download><i data-feather="github"></i></a></li>

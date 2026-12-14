@@ -328,7 +328,7 @@ both high productivity and high performance with relatively little fuss.</p>
 <p>You should read our <a class="reference internal" href="../more_julia/generic_programming.html"><span class="doc">earlier lecture</span></a> on types, methods and multiple dispatch before this one.</p>
 <div class="cell tag_hide-output docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Pkg</span><span class="p">;</span><span class="w"> </span><span class="n">pkgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;BenchmarkTools&quot;</span><span class="p">];</span><span class="w"> </span><span class="n">all</span><span class="p">(</span><span class="n">haskey</span><span class="o">.</span><span class="p">(</span><span class="kt">Ref</span><span class="p">(</span><span class="n">Pkg</span><span class="o">.</span><span class="n">project</span><span class="p">()</span><span class="o">.</span><span class="n">dependencies</span><span class="p">),</span><span class="w"> </span><span class="n">pkgs</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">Pkg</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkgs</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Pkg</span><span class="p">;</span><span class="w"> </span><span class="n">pkgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">"BenchmarkTools"</span><span class="p">];</span><span class="w"> </span><span class="n">all</span><span class="p">(</span><span class="n">haskey</span><span class="o">.</span><span class="p">(</span><span class="kt">Ref</span><span class="p">(</span><span class="n">Pkg</span><span class="o">.</span><span class="n">project</span><span class="p">()</span><span class="o">.</span><span class="n">dependencies</span><span class="p">),</span><span class="w"> </span><span class="n">pkgs</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">Pkg</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkgs</span><span class="p">)</span>
 <span class="k">using</span><span class="w"> </span><span class="n">LinearAlgebra</span><span class="p">,</span><span class="w"> </span><span class="n">Statistics</span>
 <span class="k">using</span><span class="w"> </span><span class="n">BenchmarkTools</span>
 </pre></div>
@@ -372,7 +372,7 @@ both high productivity and high performance with relatively little fuss.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_html">+(x::<b>T</b>, y::<b>T</b>)<i> where T<:Union{Float16, Float32, Float64}</i> in Base at <a href="https://github.com/JuliaLang/julia/tree/966d0af0fdffc727eb240e2e4c908fdd46697e57/base/float.jl#L495" target="_blank">float.jl:495</a></div></div>
+<div class="output text_html">+(x::<b>T</b>, y::<b>T</b>)<i> where T<:Union{Float16, Float32, Float64}</i> in Base at <a href="https://github.com/JuliaLang/julia/tree/f7631d187504626452bee31f4609bbd0ffbcad16/base/float.jl#L492" target="_blank">float.jl:492</a></div></div>
 </div>
 <p>We see that the operation is sent to the <code class="docutils literal notranslate"><span class="pre">+</span></code> method that specializes in adding
 floating point numbers.</p>
@@ -385,7 +385,7 @@ floating point numbers.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_html">+(x::<b>T</b>, y::<b>T</b>)<i> where T<:Union{Int128, Int16, Int32, Int64, Int8, UInt128, UInt16, UInt32, UInt64, UInt8}</i> in Base at <a href="https://github.com/JuliaLang/julia/tree/966d0af0fdffc727eb240e2e4c908fdd46697e57/base/int.jl#L87" target="_blank">int.jl:87</a></div></div>
+<div class="output text_html">+(x::<b>T</b>, y::<b>T</b>)<i> where T<:Union{Int128, Int16, Int32, Int64, Int8, UInt128, UInt16, UInt32, UInt64, UInt8}</i> in Base at <a href="https://github.com/JuliaLang/julia/tree/f7631d187504626452bee31f4609bbd0ffbcad16/base/int.jl#L87" target="_blank">int.jl:87</a></div></div>
 </div>
 <p>This output says that the call has been dispatched to the + method
 responsible for handling integer values.</p>
@@ -399,7 +399,7 @@ responsible for handling integer values.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_html">+(z::<b>Complex</b>, w::<b>Complex</b>) in Base at <a href="https://github.com/JuliaLang/julia/tree/966d0af0fdffc727eb240e2e4c908fdd46697e57/base/complex.jl#L297" target="_blank">complex.jl:297</a></div></div>
+<div class="output text_html">+(z::<b>Complex</b>, w::<b>Complex</b>) in Base at <a href="https://github.com/JuliaLang/julia/tree/f7631d187504626452bee31f4609bbd0ffbcad16/base/complex.jl#L288" target="_blank">complex.jl:288</a></div></div>
 </div>
 <p>Again, the call has been dispatched to a + method specifically designed for handling the given data type.</p>
 <section id="adding-methods">
@@ -411,14 +411,14 @@ responsible for handling integer values.</p>
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="n">Base</span><span class="o">:</span><span class="w"> </span><span class="o">+</span><span class="w">  </span><span class="c"># enables adding methods to the + function</span>
 <span class="o">+</span><span class="p">(</span><span class="n">x</span><span class="o">::</span><span class="kt">Integer</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="o">::</span><span class="kt">String</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">)</span>
-<span class="nd">@show</span><span class="w"> </span><span class="o">+</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;100&quot;</span><span class="p">)</span>
-<span class="nd">@show</span><span class="w"> </span><span class="mi">100</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&quot;100&quot;</span><span class="p">;</span><span class="w">  </span><span class="c"># equivalent</span>
+<span class="nd">@show</span><span class="w"> </span><span class="o">+</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="s">"100"</span><span class="p">)</span>
+<span class="nd">@show</span><span class="w"> </span><span class="mi">100</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"100"</span><span class="p">;</span><span class="w">  </span><span class="c"># equivalent</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>100 + &quot;100&quot; = 200
-100 + &quot;100&quot; = 200
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>100 + "100" = 200
+100 + "100" = 200
 </pre></div>
 </div>
 </div>
@@ -471,7 +471,7 @@ immediate parents are <code class="docutils literal notranslate"><span class="pr
 <div class="cell tag_raises-exception docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="nd">@show</span><span class="w"> </span><span class="p">(</span><span class="n">typeof</span><span class="p">(</span><span class="mf">100.0</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;:</span><span class="w"> </span><span class="kt">Integer</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">false</span>
-<span class="mf">100.0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&quot;100&quot;</span>
+<span class="mf">100.0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"100"</span>
 </pre></div>
 </div>
 </div>
@@ -484,11 +484,11 @@ The function `+` exists, but no method is defined for this combination of argume
 
 Closest candidates are:
   +(::Any, ::Any, ::Any, ::Any...)
-   @ Base operators.jl:642
+   @ Base operators.jl:653
+  +(::Integer, ::String)
+   @ Main In[6]:2
   +(::Number, ::UniformScaling)
-   @ LinearAlgebra /opt/hostedtoolcache/julia/1.12.3/x64/share/julia/stdlib/v1.12/LinearAlgebra/src/uniformscaling.jl:148
-  +(::Number, ::Missing)
-   @ Base missing.jl:124
+   @ LinearAlgebra /opt/hostedtoolcache/julia/1.13.5/x64/share/julia/stdlib/v1.13/LinearAlgebra/src/uniformscaling.jl:148
   ...
 
 
@@ -516,15 +516,15 @@ data in a less optimal way.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">function</span><span class="w"> </span><span class="n">q</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">  </span><span class="c"># or q(x::Any)</span>
-<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;Default (Any) method invoked&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">"Default (Any) method invoked"</span><span class="p">)</span>
 <span class="k">end</span>
 
 <span class="k">function</span><span class="w"> </span><span class="n">q</span><span class="p">(</span><span class="n">x</span><span class="o">::</span><span class="kt">Number</span><span class="p">)</span>
-<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;Number method invoked&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">"Number method invoked"</span><span class="p">)</span>
 <span class="k">end</span>
 
 <span class="k">function</span><span class="w"> </span><span class="n">q</span><span class="p">(</span><span class="n">x</span><span class="o">::</span><span class="kt">Integer</span><span class="p">)</span>
-<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;Integer method invoked&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">"Integer method invoked"</span><span class="p">)</span>
 <span class="k">end</span>
 </pre></div>
 </div>
@@ -563,7 +563,7 @@ above</p>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">q</span><span class="p">(</span><span class="s">&quot;foo&quot;</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">q</span><span class="p">(</span><span class="s">"foo"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -596,17 +596,15 @@ above</p>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  from f(x) @ Main In[14]:2
 Arguments
-</pre></div>
-</div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  #self#<span class=" -Color -Color-Cyan">::Core.Const(Main.f)</span>
+  #self#<span class=" -Color -Color-Cyan">::Core.Const(Main.f)</span>
   x<span class=" -Color -Color-Cyan">::Vector{Int64}</span>
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Body<span class=" -Color -Color-Cyan">::Vector{Int64}</span>
-1 ─
+1 ─ %
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> %1 = Main.:*<span class=" -Color -Color-Cyan">::Core.Const(*)</span>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>1 = Main.:*<span class=" -Color -Color-Cyan">::Core.Const(*)</span>
 │   %2 = (
 </pre></div>
 </div>
@@ -635,11 +633,11 @@ Arguments
   x<span class=" -Color -Color-Cyan">::Int64</span>
 Body<span class=" -Color -Color-Bold -Color-Bold-Yellow">::Union{Nothing, Int64}</span>
 1 ─ %1 = Main.:&gt;<span class=" -Color -Color-Cyan">::Core.Const(&gt;)</span>
-│   %2 = (%1)(x, 0.0)<span class=" -Color -Color-Cyan">::Bool</span>
-└──      goto #
+│   %2 = (%1)(x, 0.0)
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>3 if not %2
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><span class=" -Color -Color-Cyan">::Bool</span>
+└──      goto #3 if not %2
 2 ─ %4 = x<span class=" -Color -Color-Cyan">::Int64</span>
 └──      return %4
 3 ─ %6 = Main.nothing<span class=" -Color -Color-Cyan">::Core.Const(nothing)</span>
@@ -716,7 +714,10 @@ Body<span class=" -Color -Color-Bold -Color-Bold-Yellow">::Union{Float64, Int64}
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>zero(2.3) = 0.0
 zero(4) = 0
 zero(2.0 + 3im) = 0.0 + 0.0im
-MethodInstance for f(::Float64)
+MethodInstance for 
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>f(::Float64)
   from f(x) @ Main In[18]:5
 Arguments
   #self#<span class=" -Color -Color-Cyan">::Core.Const(Main.f)</span>
@@ -891,13 +892,12 @@ stores it in memory.</p>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>.text
-	.file	&quot;f&quot;
-	.section	.ltext,&quot;axl&quot;,@progbits
-	.globl	julia_f_5890                    # -- Begin function julia_f_5890
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
-	.type	julia_f_5890,@function
-julia_f_5890:                           # @julia_f_5890
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>.file	"f"
+	.section	.ltext,"axl",@progbits
+	.globl	julia_f_3538                    # -- Begin function julia_f_3538
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
+	.type	julia_f_3538,@function
+julia_f_3538:                           # @julia_f_3538
 ; Function Signature: f(Int64, Int64)
 ; ┌ @ In[20]:1 within `f`
 # %bb.0:                                # %top
@@ -909,7 +909,7 @@ julia_f_5890:                           # @julia_f_5890
 ; │┌ @ int.jl:87 within `+`
 	<span class=" -Color -Color-Bold">lea</span>	rcx, <span class=" -Color -Color-Yellow">[</span>rdi + <span class=" -Color -Color-Yellow">8</span>*rsi<span class=" -Color -Color-Yellow">]</span>
 ; │└
-; │┌ @ intfuncs.jl:437 within `literal_pow`
+; │┌ @ intfuncs.jl:467 within `literal_pow`
 ; ││┌ @ int.jl:88 within `*`
 	<span class=" -Color -Color-Bold">imul</span>	rcx, rcx
 ; │└└
@@ -921,10 +921,10 @@ julia_f_5890:                           # @julia_f_5890
 	<span class=" -Color -Color-Bold">pop</span>	rbp
 	<span class=" -Color -Color-Bold">ret</span>
 .Lfunc_end0:
-	.size	julia_f_5890, .Lfunc_end0-julia_f_5890
+	.size	julia_f_3538, .Lfunc_end0-julia_f_3538
 ; └
                                         # -- End function
-	.section	&quot;.note.GNU-stack&quot;,&quot;&quot;,@progbits
+	.section	".note.GNU-stack","",@progbits
 </pre></div>
 </div>
 </div>
@@ -941,19 +941,18 @@ julia_f_5890:                           # @julia_f_5890
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.text
-	.file	&quot;f&quot;
-	.section	.rodata.cst8,&quot;aM&quot;,@progbits,<span class=" -Color -Color-Yellow">8</span>
-	.p2align	<span class=" -Color -Color-Yellow">3</span>, <span class=" -Color -Color-Yellow">0x0</span>                          # -- Begin function julia_f_5978
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.file	"f"
+	.section	.rodata.cst8,"aM",@progbits,<span class=" -Color -Color-Yellow">8</span>
+	.p2align	<span class=" -Color -Color-Yellow">3</span>, <span class=" -Color -Color-Yellow">0x0</span>                          # -- Begin function julia_f_3625
 .LCPI0_0:
 	.quad	<span class=" -Color -Color-Yellow">0x4020000000000000</span>              # double 8
 .LCPI0_1:
 	.quad	<span class=" -Color -Color-Yellow">0x401c000000000000</span>              # double 7
-	.section	.ltext,&quot;axl&quot;,@progbits
-	.globl	julia_f_5978
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
-	.type	julia_f_5978,@function
-julia_f_5978:                           # @julia_f_5978
+	.section	.ltext,"axl",@progbits
+	.globl	julia_f_3625
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
+	.type	julia_f_3625,@function
+julia_f_3625:                           # @julia_f_3625
 ; Function Signature: f(Float64, Float64)
 ; ┌ @ In[20]:1 within `f`
 # %bb.0:                                # %top
@@ -963,37 +962,37 @@ julia_f_5978:                           # @julia_f_5978
 	<span class=" -Color -Color-Bold">mov</span>	rbp, rsp
 	<span class=" -Color -Color-Bold">movabs</span>	rax, offset .LCPI0_0
 ; │ @ In[20]:2 within `f`
-; │┌ @ promotion.jl:434 within `*` @ float.jl:497
+; │┌ @ promotion.jl:434 within `*` @ float.jl:494
 	<span class=" -Color -Color-Bold">vmulsd</span>	xmm1, xmm1, qword ptr <span class=" -Color -Color-Yellow">[</span>rax<span class=" -Color -Color-Yellow">]</span>
-; │└
-; │┌ @ float.jl:495 within `+`
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm0, xmm1, xmm0
-; │└
-; │┌ @ intfuncs.jl:437 within `literal_pow`
-; ││┌ @ float.jl:497 within `*`
-	<span class=" -Color -Color-Bold">vmulsd</span>	xmm0, xmm0, xmm0
 	<span class=" -Color -Color-Bold">movabs</span>	rax, offset .LCPI0_1
+; │└
+; │┌ @ float.jl:492 within `+`
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm0, xmm0, xmm1
+; │└
+; │┌ @ intfuncs.jl:467 within `literal_pow`
+; ││┌ @ float.jl:494 within `*`
+	<span class=" -Color -Color-Bold">vmulsd</span>	xmm0, xmm0, xmm0
 ; │└└
 ; │ @ In[20]:3 within `f`
-; │┌ @ promotion.jl:434 within `*` @ float.jl:497
+; │┌ @ promotion.jl:434 within `*` @ float.jl:494
 	<span class=" -Color -Color-Bold">vmulsd</span>	xmm0, xmm0, qword ptr <span class=" -Color -Color-Yellow">[</span>rax<span class=" -Color -Color-Yellow">]</span>
 ; │└
 	<span class=" -Color -Color-Bold">pop</span>	rbp
 	<span class=" -Color -Color-Bold">ret</span>
 .Lfunc_end0:
-	.size	julia_f_5978, .Lfunc_end0-julia_f_5978
+	.size	julia_f_3625, .Lfunc_end0-julia_f_3625
 ; └
                                         # -- End function
-	.type	&quot;.L+Core.Float64#5980&quot;,@object  # @&quot;+Core.Float64#5980&quot;
-	.section	.lrodata,&quot;al&quot;,@progbits
+	.type	".L+Core.Float64#3627",@object  # @"+Core.Float64#3627"
+	.section	.lrodata,"al",@progbits
 	.p2align	<span class=" -Color -Color-Yellow">3</span>, <span class=" -Color -Color-Yellow">0x0</span>
-&quot;.L+Core.Float64#5980&quot;:
-	.quad	&quot;.L+Core.Float64#5980.jit&quot;
-	.size	&quot;.L+Core.Float64#5980&quot;, <span class=" -Color -Color-Yellow">8</span>
+".L+Core.Float64#3627":
+	.quad	".L+Core.Float64#3627.jit"
+	.size	".L+Core.Float64#3627", <span class=" -Color -Color-Yellow">8</span>
 
-.set &quot;.L+Core.Float64#5980.jit&quot;, <span class=" -Color -Color-Yellow">139810153900528</span>
-	.size	&quot;.L+Core.Float64#5980.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-	.section	&quot;.note.GNU-stack&quot;,&quot;&quot;,@progbits
+.set ".L+Core.Float64#3627.jit", <span class=" -Color -Color-Yellow">135662515046256</span>
+	.size	".L+Core.Float64#3627.jit", <span class=" -Color -Color-Yellow">8</span>
+	.section	".note.GNU-stack","",@progbits
 </pre></div>
 </div>
 </div>
@@ -1071,7 +1070,7 @@ variable, or even that the type will stay constant while a given function runs.<
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  44.535 ms
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  45.219 ms
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (3000001 allocations: 45.78 MiB)
@@ -1090,13 +1089,12 @@ variable, or even that the type will stay constant while a given function runs.<
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.text
-	.file	&quot;g&quot;
-	.section	.ltext,&quot;axl&quot;,@progbits
-	.globl	julia_g_6853                    # -- Begin function julia_g_6853
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
-	.type	julia_g_6853,@function
-julia_g_6853:                           # @julia_g_6853
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.file	"g"
+	.section	.ltext,"axl",@progbits
+	.globl	julia_g_3929                    # -- Begin function julia_g_3929
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
+	.type	julia_g_3929,@function
+julia_g_3929:                           # @julia_g_3929
 ; Function Signature: g(Float64)
 ; ┌ @ In[23]:2 within `g`
 # %bb.0:                                # %top
@@ -1110,85 +1108,89 @@ julia_g_6853:                           # @julia_g_6853
 	<span class=" -Color -Color-Bold">push</span>	rbx
 	<span class=" -Color -Color-Bold">sub</span>	rsp, <span class=" -Color -Color-Yellow">72</span>
 	<span class=" -Color -Color-Bold">vmovsd</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">56]</span>, xmm0      # 8-byte Spill
-	<span class=" -Color -Color-Bold">movabs</span>	rbx, <span class=" -Color -Color-Yellow">139810153900528</span>
 	<span class=" -Color -Color-Bold">vxorps</span>	xmm0, xmm0, xmm0
 	<span class=" -Color -Color-Bold">vmovups</span>	ymmword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">112]</span>, ymm0
 	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">80]</span>, <span class=" -Color -Color-Yellow">0</span>
 	#APP
 	<span class=" -Color -Color-Bold">mov</span>	rax, qword ptr fs:<span class=" -Color -Color-Yellow">[0]</span>
 	#NO_APP
+	<span class=" -Color -Color-Bold">lea</span>	rdi, <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">112]</span>
+	<span class=" -Color -Color-Bold">movabs</span>	rbx, <span class=" -Color -Color-Yellow">135662515046256</span>
+	<span class=" -Color -Color-Bold">mov</span>	esi, <span class=" -Color -Color-Yellow">360</span>
+	<span class=" -Color -Color-Bold">mov</span>	edx, <span class=" -Color -Color-Yellow">16</span>
 	<span class=" -Color -Color-Bold">mov</span>	rcx, qword ptr <span class=" -Color -Color-Yellow">[</span>rax - <span class=" -Color -Color-Yellow">8]</span>
 	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">112]</span>, <span class=" -Color -Color-Yellow">12</span>
 	<span class=" -Color -Color-Bold">mov</span>	rax, qword ptr <span class=" -Color -Color-Yellow">[</span>rcx<span class=" -Color -Color-Yellow">]</span>
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">104]</span>, rax
-	<span class=" -Color -Color-Bold">lea</span>	rax, <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">112]</span>
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rcx<span class=" -Color -Color-Yellow">]</span>, rax
 	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">48]</span>, rcx       # 8-byte Spill
-	<span class=" -Color -Color-Bold">mov</span>	rdi, qword ptr <span class=" -Color -Color-Yellow">[</span>rcx + <span class=" -Color -Color-Yellow">16]</span>
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">104]</span>, rax
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rcx<span class=" -Color -Color-Yellow">]</span>, rdi
 	<span class=" -Color -Color-Bold">movabs</span>	rax, offset ijl_gc_small_alloc
-	<span class=" -Color -Color-Bold">mov</span>	esi, <span class=" -Color -Color-Yellow">360</span>
-	<span class=" -Color -Color-Bold">mov</span>	edx, <span class=" -Color -Color-Yellow">16</span>
+	<span class=" -Color -Color-Bold">mov</span>	rdi, qword ptr <span class=" -Color -Color-Yellow">[</span>rcx + <span class=" -Color -Color-Yellow">16]</span>
 	<span class=" -Color -Color-Bold">mov</span>	rcx, rbx
 	<span class=" -Color -Color-Bold">vzeroupper</span>
 	<span class=" -Color -Color-Bold">call</span>	rax
-	<span class=" -Color -Color-Bold">mov</span>	r13, rax
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rax - <span class=" -Color -Color-Yellow">8]</span>, rbx
 	<span class=" -Color -Color-Bold">vmovsd</span>	xmm0, qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">56]</span>      # 8-byte Reload
                                         # xmm0 = mem[0],zero
-	<span class=" -Color -Color-Bold">vmovsd</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rax<span class=" -Color -Color-Yellow">]</span>, xmm0
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rax - <span class=" -Color -Color-Yellow">8]</span>, rbx
 	<span class=" -Color -Color-Bold">mov</span>	ebx, <span class=" -Color -Color-Yellow">1000000</span>
 	<span class=" -Color -Color-Bold">lea</span>	r12, <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">72]</span>
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
+	<span class=" -Color -Color-Bold">mov</span>	r13, rax
+	<span class=" -Color -Color-Bold">vmovsd</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rax<span class=" -Color -Color-Yellow">]</span>, xmm0
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
 .LBB0_1:                                # %L2
                                         # =&gt;This Inner Loop Header: Depth=1
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">88]</span>, r13
 ; │ @ In[23]:6 within `g`
-	<span class=" -Color -Color-Bold">movabs</span>	rdi, offset &quot;.L*Main.b#6855.jit&quot;
+	<span class=" -Color -Color-Bold">movabs</span>	rdi, offset ".L*Main.b#3931.jit"
 	<span class=" -Color -Color-Bold">movabs</span>	rax, offset jl_get_binding_value_seqcst
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">88]</span>, r13
 	<span class=" -Color -Color-Bold">call</span>	rax
 	<span class=" -Color -Color-Bold">test</span>	rax, rax
 	<span class=" -Color -Color-Bold">je</span>	.LBB0_4
 # %bb.2:                                # %ok
                                         #   in Loop: Header=BB0_1 Depth=1
-	<span class=" -Color -Color-Bold">mov</span>	r14, rax
+	<span class=" -Color -Color-Bold">mov</span>	rcx, qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">48]</span>       # 8-byte Reload
 	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">80]</span>, rax
-	<span class=" -Color -Color-Bold">mov</span>	rax, qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">48]</span>       # 8-byte Reload
-; │┌ @ operators.jl:642 within `+`
-	<span class=" -Color -Color-Bold">mov</span>	rdi, qword ptr <span class=" -Color -Color-Yellow">[</span>rax + <span class=" -Color -Color-Yellow">16]</span>
+	<span class=" -Color -Color-Bold">mov</span>	r14, rax
+; │┌ @ operators.jl:653 within `+`
 	<span class=" -Color -Color-Bold">mov</span>	esi, <span class=" -Color -Color-Yellow">360</span>
 	<span class=" -Color -Color-Bold">mov</span>	edx, <span class=" -Color -Color-Yellow">16</span>
-	<span class=" -Color -Color-Bold">movabs</span>	r15, <span class=" -Color -Color-Yellow">139810153900528</span>
-	<span class=" -Color -Color-Bold">mov</span>	rcx, r15
+	<span class=" -Color -Color-Bold">movabs</span>	r15, <span class=" -Color -Color-Yellow">135662515046256</span>
 	<span class=" -Color -Color-Bold">movabs</span>	rax, offset ijl_gc_small_alloc
+	<span class=" -Color -Color-Bold">mov</span>	rdi, qword ptr <span class=" -Color -Color-Yellow">[</span>rcx + <span class=" -Color -Color-Yellow">16]</span>
+	<span class=" -Color -Color-Bold">mov</span>	rcx, r15
 	<span class=" -Color -Color-Bold">call</span>	rax
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rax - <span class=" -Color -Color-Yellow">8]</span>, r15
 	<span class=" -Color -Color-Bold">vmovsd</span>	xmm0, qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">56]</span>      # 8-byte Reload
                                         # xmm0 = mem[0],zero
-	<span class=" -Color -Color-Bold">vmovsd</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rax<span class=" -Color -Color-Yellow">]</span>, xmm0
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">96]</span>, rax
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rax - <span class=" -Color -Color-Yellow">8]</span>, r15
 	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">72]</span>, r13
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">64]</span>, rax
-	<span class=" -Color -Color-Bold">movabs</span>	r15, offset &quot;.Ljl_global#6858.jit&quot;
-	<span class=" -Color -Color-Bold">mov</span>	rdi, r15
-	<span class=" -Color -Color-Bold">mov</span>	rsi, r12
+	<span class=" -Color -Color-Bold">movabs</span>	r15, offset ".Ljl_global#3934.jit"
 	<span class=" -Color -Color-Bold">mov</span>	edx, <span class=" -Color -Color-Yellow">2</span>
 	<span class=" -Color -Color-Bold">movabs</span>	r13, offset ijl_apply_generic
-	<span class=" -Color -Color-Bold">call</span>	r13
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">88]</span>, <span class=" -Color -Color-Yellow">0</span>
 	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">96]</span>, rax
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">64]</span>, rax
+	<span class=" -Color -Color-Bold">mov</span>	rsi, r12
+	<span class=" -Color -Color-Bold">mov</span>	rdi, r15
+	<span class=" -Color -Color-Bold">vmovsd</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rax<span class=" -Color -Color-Yellow">]</span>, xmm0
+	<span class=" -Color -Color-Bold">call</span>	r13
+	<span class=" -Color -Color-Bold">mov</span>	edx, <span class=" -Color -Color-Yellow">2</span>
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">88]</span>, <span class=" -Color -Color-Yellow">0</span>
 	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">72]</span>, rax
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">96]</span>, rax
 	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">64]</span>, r14
 	<span class=" -Color -Color-Bold">mov</span>	rdi, r15
 	<span class=" -Color -Color-Bold">mov</span>	rsi, r12
-	<span class=" -Color -Color-Bold">mov</span>	edx, <span class=" -Color -Color-Yellow">2</span>
 	<span class=" -Color -Color-Bold">call</span>	r13
+; │└
+; │ @ In[23]:7 within `g`
+; │┌ @ range.jl:928 within `iterate`
+; ││┌ @ promotion.jl:641 within `==`
+	<span class=" -Color -Color-Bold">dec</span>	rbx
+; │└└
+; │ @ In[23]:6 within `g`
+; │┌ @ operators.jl:653 within `+`
 	<span class=" -Color -Color-Bold">mov</span>	r13, rax
 ; │└
 ; │ @ In[23]:7 within `g`
-; │┌ @ range.jl:921 within `iterate`
-; ││┌ @ promotion.jl:637 within `==`
-	<span class=" -Color -Color-Bold">dec</span>	rbx
-; │└└
 	<span class=" -Color -Color-Bold">jne</span>	.LBB0_1
 # %bb.3:                                # %L17
 	<span class=" -Color -Color-Bold">mov</span>	rax, qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">104]</span>
@@ -1205,27 +1207,27 @@ julia_g_6853:                           # @julia_g_6853
 	<span class=" -Color -Color-Bold">pop</span>	rbp
 	<span class=" -Color -Color-Bold">ret</span>
 .LBB0_4:                                # %err
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">88]</span>, <span class=" -Color -Color-Yellow">0</span>
 ; │ @ In[23]:6 within `g`
-	<span class=" -Color -Color-Bold">movabs</span>	rdi, offset &quot;.Ljl_sym#b#6856.jit&quot;
-	<span class=" -Color -Color-Bold">movabs</span>	rsi, offset &quot;.Ljl_global#6857.jit&quot;
+	<span class=" -Color -Color-Bold">movabs</span>	rdi, offset ".Ljl_sym#b#3932.jit"
+	<span class=" -Color -Color-Bold">movabs</span>	rsi, offset ".Ljl_global#3933.jit"
 	<span class=" -Color -Color-Bold">movabs</span>	rax, offset ijl_undefined_var_error
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">88]</span>, <span class=" -Color -Color-Yellow">0</span>
 	<span class=" -Color -Color-Bold">call</span>	rax
 .Lfunc_end0:
-	.size	julia_g_6853, .Lfunc_end0-julia_g_6853
+	.size	julia_g_3929, .Lfunc_end0-julia_g_3929
 ; └
                                         # -- End function
-.set &quot;.L*Main.b#6855.jit&quot;, <span class=" -Color -Color-Yellow">139809068087520</span>
-	.size	&quot;.L*Main.b#6855.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-.set &quot;.Ljl_sym#b#6856.jit&quot;, <span class=" -Color -Color-Yellow">139809981485664</span>
-	.size	&quot;.Ljl_sym#b#6856.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-.set &quot;.Ljl_global#6858.jit&quot;, <span class=" -Color -Color-Yellow">139810079832784</span>
-	.size	&quot;.Ljl_global#6858.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-.set &quot;.Ljl_global#6857.jit&quot;, <span class=" -Color -Color-Yellow">139810150057968</span>
-	.size	&quot;.Ljl_global#6857.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-.set &quot;.L+Core.Float64#6859.jit&quot;, <span class=" -Color -Color-Yellow">139810153900528</span>
-	.size	&quot;.L+Core.Float64#6859.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-	.section	&quot;.note.GNU-stack&quot;,&quot;&quot;,@progbits
+.set ".L*Main.b#3931.jit", <span class=" -Color -Color-Yellow">135662336022496</span>
+	.size	".L*Main.b#3931.jit", <span class=" -Color -Color-Yellow">8</span>
+.set ".Ljl_sym#b#3932.jit", <span class=" -Color -Color-Yellow">135662362151896</span>
+	.size	".Ljl_sym#b#3932.jit", <span class=" -Color -Color-Yellow">8</span>
+.set ".Ljl_global#3933.jit", <span class=" -Color -Color-Yellow">135662446931424</span>
+	.size	".Ljl_global#3933.jit", <span class=" -Color -Color-Yellow">8</span>
+.set ".Ljl_global#3934.jit", <span class=" -Color -Color-Yellow">135662491323136</span>
+	.size	".Ljl_global#3934.jit", <span class=" -Color -Color-Yellow">8</span>
+.set ".L+Core.Float64#3935.jit", <span class=" -Color -Color-Yellow">135662515046256</span>
+	.size	".L+Core.Float64#3935.jit", <span class=" -Color -Color-Yellow">8</span>
+	.section	".note.GNU-stack","",@progbits
 </pre></div>
 </div>
 </div>
@@ -1257,7 +1259,7 @@ julia_g_6853:                           # @julia_g_6853
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  2.299 ms
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  1.857 ms
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
@@ -1277,14 +1279,14 @@ julia_g_6853:                           # @julia_g_6853
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>BenchmarkTools.Trial: 2171 samples with 1 evaluation per sample.
- Range (<span class=" -Color -Color-Bold -Color-Bold-Cyan">min</span> … <span class=" -Color -Color-Magenta">max</span>):  <span class=" -Color -Color-Bold -Color-Bold-Cyan">2.299 ms</span> … <span class=" -Color -Color-Magenta">2.342 ms</span>  ┊ GC (min … max): 0.00% … 0.00%
- Time  (<span class=" -Color -Color-Bold -Color-Bold-Blue">median</span>):     <span class=" -Color -Color-Bold -Color-Bold-Blue">2.301 ms             </span>┊ GC (median):    0.00%
- Time  (<span class=" -Color -Color-Bold -Color-Bold-Green">mean</span> ± <span class=" -Color -Color-Green">σ</span>):   <span class=" -Color -Color-Bold -Color-Bold-Green">2.302 ms</span> ± <span class=" -Color -Color-Green">3.367 μs</span>  ┊ GC (mean ± σ):  0.00% ± 0.00%
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>BenchmarkTools.Trial: 2678 samples with 1 evaluation per sample.
+ Range (<span class=" -Color -Color-Bold -Color-Bold-Cyan">min</span> … <span class=" -Color -Color-Magenta">max</span>):  <span class=" -Color -Color-Bold -Color-Bold-Cyan">1.857 ms</span> … <span class=" -Color -Color-Magenta">1.948 ms</span>  ┊ GC (min … max): 0.00% … 0.00%
+ Time  (<span class=" -Color -Color-Bold -Color-Bold-Blue">median</span>):     <span class=" -Color -Color-Bold -Color-Bold-Blue">1.866 ms             </span>┊ GC (median):    0.00%
+ Time  (<span class=" -Color -Color-Bold -Color-Bold-Green">mean</span> ± <span class=" -Color -Color-Green">σ</span>):   <span class=" -Color -Color-Bold -Color-Bold-Green">1.867 ms</span> ± <span class=" -Color -Color-Green">6.038 μs</span>  ┊ GC (mean ± σ):  0.00% ± 0.00%
 
-  ▄█▆▄▃▅<span class=" -Color -Color-Blue">▅</span>▄▃▂▁<span class=" -Color -Color-Green"> </span>▁   ▁▄▆▄▃▂▄▂▁▁▁▁                              ▁
-  ██████<span class=" -Color -Color-Blue">█</span>████<span class=" -Color -Color-Green">█</span>██▇▇████████████▇█▇▇▇█▆▅▄▇▅▄▆▆▆▁▁▄▄▅▄▄▅▄▅▁▄▁▄ █
-  2.3 ms      Histogram: <span class=" -Color -Color-Bold">log(</span>frequency<span class=" -Color -Color-Bold">)</span> by time     2.31 ms <span class=" -Color -Color-Bold">&lt;</span>
+  ▂▄▃▄▁▁▁    ▃▅██<span class=" -Color -Color-Blue">▇</span>▆<span class=" -Color -Color-Green">▅</span>▅▄▄▃▂▂▃▂▂▂▁▁▁  ▁                        ▂
+  █████████▆▆████<span class=" -Color -Color-Blue">█</span>█<span class=" -Color -Color-Green">█</span>████████████████▇████▇▇▇▇▇▇▅▆▆▅▅▆▆▁▆▅▆▅ █
+  1.86 ms     Histogram: <span class=" -Color -Color-Bold">log(</span>frequency<span class=" -Color -Color-Bold">)</span> by time     1.89 ms <span class=" -Color -Color-Bold">&lt;</span>
 
  Memory estimate: <span class=" -Color -Color-Yellow">0 bytes</span>, allocs estimate: <span class=" -Color -Color-Yellow">0</span>.
 </pre></div>
@@ -1299,13 +1301,15 @@ julia_g_6853:                           # @julia_g_6853
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.text
-	.file	&quot;g&quot;
-	.section	.ltext,&quot;axl&quot;,@progbits
-	.globl	julia_g_7710                    # -- Begin function julia_g_7710
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
-	.type	julia_g_7710,@function
-julia_g_7710:                           # @julia_g_7710
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>.file	"g"
+	.section	.ltext,"axl",@progbits
+	.globl	julia_g_4051                    # -- Begin function julia_g_4051
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
+	.type	julia_g_4051,@function
+julia_g_4051:                           # @julia_g_4051
 ; Function Signature: g(Float64, Float64)
 ; ┌ @ In[26]:1 within `g`
 # %bb.0:                                # %top
@@ -1315,49 +1319,71 @@ julia_g_7710:                           # @julia_g_7710
 	<span class=" -Color -Color-Bold">mov</span>	rbp, rsp
 	<span class=" -Color -Color-Bold">mov</span>	eax, <span class=" -Color -Color-Yellow">1000000</span>
 	<span class=" -Color -Color-Bold">vmovapd</span>	xmm2, xmm0
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
 .LBB0_1:                                # %L2
                                         # =&gt;This Inner Loop Header: Depth=1
 ; │ @ In[26]:4 within `g`
-; │┌ @ operators.jl:642 within `+` @ float.jl:495
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm0
-	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm2, xmm1
+; │┌ @ operators.jl:653 within `+` @ float.jl:492
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
 ; │└
 ; │ @ In[26]:5 within `g`
-; │┌ @ range.jl:921 within `iterate`
-; ││┌ @ promotion.jl:637 within `==`
-	<span class=" -Color -Color-Bold">add</span>	rax, <span class=" -Color -Color-Yellow">-16</span>
+; │┌ @ range.jl:928 within `iterate`
+; ││┌ @ promotion.jl:641 within `==`
+	<span class=" -Color -Color-Bold">add</span>	rax, <span class=" -Color -Color-Yellow">-25</span>
 ; │└└
+; │ @ In[26]:4 within `g`
+; │┌ @ operators.jl:653 within `+` @ float.jl:492
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm0, xmm2
+	<span class=" -Color -Color-Bold">vaddsd</span>	xmm2, xmm1, xmm2
+; │└
+; │ @ In[26]:5 within `g`
 	<span class=" -Color -Color-Bold">jne</span>	.LBB0_1
 # %bb.2:                                # %L16
 ; │ @ In[26]:6 within `g`
@@ -1365,19 +1391,19 @@ julia_g_7710:                           # @julia_g_7710
 	<span class=" -Color -Color-Bold">pop</span>	rbp
 	<span class=" -Color -Color-Bold">ret</span>
 .Lfunc_end0:
-	.size	julia_g_7710, .Lfunc_end0-julia_g_7710
+	.size	julia_g_4051, .Lfunc_end0-julia_g_4051
 ; └
                                         # -- End function
-	.type	&quot;.L+Core.Float64#7712&quot;,@object  # @&quot;+Core.Float64#7712&quot;
-	.section	.lrodata,&quot;al&quot;,@progbits
+	.type	".L+Core.Float64#4053",@object  # @"+Core.Float64#4053"
+	.section	.lrodata,"al",@progbits
 	.p2align	<span class=" -Color -Color-Yellow">3</span>, <span class=" -Color -Color-Yellow">0x0</span>
-&quot;.L+Core.Float64#7712&quot;:
-	.quad	&quot;.L+Core.Float64#7712.jit&quot;
-	.size	&quot;.L+Core.Float64#7712&quot;, <span class=" -Color -Color-Yellow">8</span>
+".L+Core.Float64#4053":
+	.quad	".L+Core.Float64#4053.jit"
+	.size	".L+Core.Float64#4053", <span class=" -Color -Color-Yellow">8</span>
 
-.set &quot;.L+Core.Float64#7712.jit&quot;, <span class=" -Color -Color-Yellow">139810153900528</span>
-	.size	&quot;.L+Core.Float64#7712.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-	.section	&quot;.note.GNU-stack&quot;,&quot;&quot;,@progbits
+.set ".L+Core.Float64#4053.jit", <span class=" -Color -Color-Yellow">135662515046256</span>
+	.size	".L+Core.Float64#4053.jit", <span class=" -Color -Color-Yellow">8</span>
+	.section	".note.GNU-stack","",@progbits
 </pre></div>
 </div>
 </div>
@@ -1401,7 +1427,7 @@ hence can optimize accordingly.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  2.299 ms
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  1.857 ms
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
@@ -1515,7 +1541,7 @@ fields with abstract types.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  24.510 ms
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  24.779 ms
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (1999489 allocations: 30.51 MiB)
@@ -1535,13 +1561,12 @@ fields with abstract types.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.text
-	.file	&quot;f&quot;
-	.section	.ltext,&quot;axl&quot;,@progbits
-	.globl	julia_f_7797                    # -- Begin function julia_f_7797
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
-	.type	julia_f_7797,@function
-julia_f_7797:                           # @julia_f_7797
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.file	"f"
+	.section	.ltext,"axl",@progbits
+	.globl	julia_f_4113                    # -- Begin function julia_f_4113
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
+	.type	julia_f_4113,@function
+julia_f_4113:                           # @julia_f_4113
 ; Function Signature: f(Main.Foo_any)
 ; ┌ @ In[36]:1 within `f`
 # %bb.0:                                # %top
@@ -1553,35 +1578,52 @@ julia_f_7797:                           # @julia_f_7797
 	<span class=" -Color -Color-Bold">push</span>	r13
 	<span class=" -Color -Color-Bold">push</span>	r12
 	<span class=" -Color -Color-Bold">push</span>	rbx
-	<span class=" -Color -Color-Bold">sub</span>	rsp, <span class=" -Color -Color-Yellow">24</span>
-	<span class=" -Color -Color-Bold">mov</span>	r12, qword ptr <span class=" -Color -Color-Yellow">[</span>rdi<span class=" -Color -Color-Yellow">]</span>
+	<span class=" -Color -Color-Bold">sub</span>	rsp, <span class=" -Color -Color-Yellow">56</span>
+	<span class=" -Color -Color-Bold">vxorps</span>	xmm0, xmm0, xmm0
+	<span class=" -Color -Color-Bold">vmovaps</span>	xmmword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">64]</span>, xmm0
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">48]</span>, <span class=" -Color -Color-Yellow">0</span>
+	#APP
+	<span class=" -Color -Color-Bold">mov</span>	rax, qword ptr fs:<span class=" -Color -Color-Yellow">[0]</span>
+	#NO_APP
+	<span class=" -Color -Color-Bold">lea</span>	rdx, <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">64]</span>
 	<span class=" -Color -Color-Bold">mov</span>	ebx, <span class=" -Color -Color-Yellow">1</span>
-	<span class=" -Color -Color-Bold">movabs</span>	r14, offset &quot;.Ljl_global#7799.jit&quot;
-	<span class=" -Color -Color-Bold">movabs</span>	r13, offset ijl_apply_generic
-	<span class=" -Color -Color-Bold">lea</span>	r15, <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">56]</span>
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
+	<span class=" -Color -Color-Bold">movabs</span>	r14, offset ".Ljl_global#4115.jit"
+	<span class=" -Color -Color-Bold">movabs</span>	r12, offset ijl_apply_generic
+	<span class=" -Color -Color-Bold">lea</span>	r15, <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">88]</span>
+	<span class=" -Color -Color-Bold">mov</span>	rcx, qword ptr <span class=" -Color -Color-Yellow">[</span>rax - <span class=" -Color -Color-Yellow">8]</span>
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">64]</span>, <span class=" -Color -Color-Yellow">4</span>
+	<span class=" -Color -Color-Bold">mov</span>	rax, qword ptr <span class=" -Color -Color-Yellow">[</span>rcx<span class=" -Color -Color-Yellow">]</span>
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">72]</span>, rcx       # 8-byte Spill
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">56]</span>, rax
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rcx<span class=" -Color -Color-Yellow">]</span>, rdx
+	<span class=" -Color -Color-Bold">mov</span>	r13, qword ptr <span class=" -Color -Color-Yellow">[</span>rdi<span class=" -Color -Color-Yellow">]</span>
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
 .LBB0_1:                                # %L2
                                         # =&gt;This Inner Loop Header: Depth=1
 ; │ @ In[36]:4 within `f`
-	<span class=" -Color -Color-Bold">mov</span>	rdi, rbx
 	<span class=" -Color -Color-Bold">movabs</span>	rax, offset ijl_box_int64
+	<span class=" -Color -Color-Bold">mov</span>	rdi, rbx
 	<span class=" -Color -Color-Bold">call</span>	rax
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">56]</span>, rax
-	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">48]</span>, r12
+	<span class=" -Color -Color-Bold">mov</span>	edx, <span class=" -Color -Color-Yellow">2</span>
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">88]</span>, rax
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">48]</span>, rax
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">80]</span>, r13
 	<span class=" -Color -Color-Bold">mov</span>	rdi, r14
 	<span class=" -Color -Color-Bold">mov</span>	rsi, r15
-	<span class=" -Color -Color-Bold">mov</span>	edx, <span class=" -Color -Color-Yellow">2</span>
-	<span class=" -Color -Color-Bold">call</span>	r13
+	<span class=" -Color -Color-Bold">call</span>	r12
 ; │ @ In[36]:5 within `f`
-; │┌ @ range.jl:921 within `iterate`
+; │┌ @ range.jl:928 within `iterate`
 	<span class=" -Color -Color-Bold">inc</span>	rbx
-; ││┌ @ promotion.jl:637 within `==`
+; ││┌ @ promotion.jl:641 within `==`
 	<span class=" -Color -Color-Bold">cmp</span>	rbx, <span class=" -Color -Color-Yellow">1000001</span>
 ; │└└
 	<span class=" -Color -Color-Bold">jne</span>	.LBB0_1
 # %bb.2:                                # %L17
+	<span class=" -Color -Color-Bold">mov</span>	rcx, qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">56]</span>
+	<span class=" -Color -Color-Bold">mov</span>	rdx, qword ptr <span class=" -Color -Color-Yellow">[</span>rbp - <span class=" -Color -Color-Yellow">72]</span>       # 8-byte Reload
+	<span class=" -Color -Color-Bold">mov</span>	qword ptr <span class=" -Color -Color-Yellow">[</span>rdx<span class=" -Color -Color-Yellow">]</span>, rcx
 ; │ @ In[36]:6 within `f`
-	<span class=" -Color -Color-Bold">add</span>	rsp, <span class=" -Color -Color-Yellow">24</span>
+	<span class=" -Color -Color-Bold">add</span>	rsp, <span class=" -Color -Color-Yellow">56</span>
 	<span class=" -Color -Color-Bold">pop</span>	rbx
 	<span class=" -Color -Color-Bold">pop</span>	r12
 	<span class=" -Color -Color-Bold">pop</span>	r13
@@ -1590,12 +1632,12 @@ julia_f_7797:                           # @julia_f_7797
 	<span class=" -Color -Color-Bold">pop</span>	rbp
 	<span class=" -Color -Color-Bold">ret</span>
 .Lfunc_end0:
-	.size	julia_f_7797, .Lfunc_end0-julia_f_7797
+	.size	julia_f_4113, .Lfunc_end0-julia_f_4113
 ; └
                                         # -- End function
-.set &quot;.Ljl_global#7799.jit&quot;, <span class=" -Color -Color-Yellow">139810079832784</span>
-	.size	&quot;.Ljl_global#7799.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-	.section	&quot;.note.GNU-stack&quot;,&quot;&quot;,@progbits
+.set ".Ljl_global#4115.jit", <span class=" -Color -Color-Yellow">135662491323136</span>
+	.size	".Ljl_global#4115.jit", <span class=" -Color -Color-Yellow">8</span>
+	.section	".note.GNU-stack","",@progbits
 </pre></div>
 </div>
 </div>
@@ -1608,7 +1650,7 @@ julia_f_7797:                           # @julia_f_7797
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  24.493 ms
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  24.488 ms
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (1999489 allocations: 30.51 MiB)
@@ -1629,10 +1671,7 @@ julia_f_7797:                           # @julia_f_7797
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  2.872 ns
-</pre></div>
-</div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  3.085 ns (0 allocations: 0 bytes)
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>1.000001e6
@@ -1649,17 +1688,16 @@ julia_f_7797:                           # @julia_f_7797
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.text
-	.file	&quot;f&quot;
-	.section	.rodata.cst8,&quot;aM&quot;,@progbits,<span class=" -Color -Color-Yellow">8</span>
-	.p2align	<span class=" -Color -Color-Yellow">3</span>, <span class=" -Color -Color-Yellow">0x0</span>                          # -- Begin function julia_f_7833
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.file	"f"
+	.section	.rodata.cst8,"aM",@progbits,<span class=" -Color -Color-Yellow">8</span>
+	.p2align	<span class=" -Color -Color-Yellow">3</span>, <span class=" -Color -Color-Yellow">0x0</span>                          # -- Begin function julia_f_4152
 .LCPI0_0:
 	.quad	<span class=" -Color -Color-Yellow">0x412e848000000000</span>              # double 1.0E+6
-	.section	.ltext,&quot;axl&quot;,@progbits
-	.globl	julia_f_7833
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
-	.type	julia_f_7833,@function
-julia_f_7833:                           # @julia_f_7833
+	.section	.ltext,"axl",@progbits
+	.globl	julia_f_4152
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
+	.type	julia_f_4152,@function
+julia_f_4152:                           # @julia_f_4152
 ; Function Signature: f(Main.Foo_concrete{Float64})
 ; ┌ @ In[36]:1 within `f`
 # %bb.0:                                # %top
@@ -1667,7 +1705,7 @@ julia_f_7833:                           # @julia_f_7833
 	<span class=" -Color -Color-Bold">push</span>	rbp
 	<span class=" -Color -Color-Bold">mov</span>	rbp, rsp
 ; │ @ In[36]:4 within `f`
-; │┌ @ promotion.jl:433 within `+` @ float.jl:495
+; │┌ @ promotion.jl:433 within `+` @ float.jl:492
 	<span class=" -Color -Color-Bold">vmovsd</span>	xmm0, qword ptr <span class=" -Color -Color-Yellow">[</span>rdi<span class=" -Color -Color-Yellow">]</span>           # xmm0 = mem[0],zero
 	<span class=" -Color -Color-Bold">movabs</span>	rax, offset .LCPI0_0
 	<span class=" -Color -Color-Bold">vaddsd</span>	xmm0, xmm0, qword ptr <span class=" -Color -Color-Yellow">[</span>rax<span class=" -Color -Color-Yellow">]</span>
@@ -1676,19 +1714,19 @@ julia_f_7833:                           # @julia_f_7833
 	<span class=" -Color -Color-Bold">pop</span>	rbp
 	<span class=" -Color -Color-Bold">ret</span>
 .Lfunc_end0:
-	.size	julia_f_7833, .Lfunc_end0-julia_f_7833
+	.size	julia_f_4152, .Lfunc_end0-julia_f_4152
 ; └
                                         # -- End function
-	.type	&quot;.L+Core.Float64#7835&quot;,@object  # @&quot;+Core.Float64#7835&quot;
-	.section	.lrodata,&quot;al&quot;,@progbits
+	.type	".L+Core.Float64#4154",@object  # @"+Core.Float64#4154"
+	.section	.lrodata,"al",@progbits
 	.p2align	<span class=" -Color -Color-Yellow">3</span>, <span class=" -Color -Color-Yellow">0x0</span>
-&quot;.L+Core.Float64#7835&quot;:
-	.quad	&quot;.L+Core.Float64#7835.jit&quot;
-	.size	&quot;.L+Core.Float64#7835&quot;, <span class=" -Color -Color-Yellow">8</span>
+".L+Core.Float64#4154":
+	.quad	".L+Core.Float64#4154.jit"
+	.size	".L+Core.Float64#4154", <span class=" -Color -Color-Yellow">8</span>
 
-.set &quot;.L+Core.Float64#7835.jit&quot;, <span class=" -Color -Color-Yellow">139810153900528</span>
-	.size	&quot;.L+Core.Float64#7835.jit&quot;, <span class=" -Color -Color-Yellow">8</span>
-	.section	&quot;.note.GNU-stack&quot;,&quot;&quot;,@progbits
+.set ".L+Core.Float64#4154.jit", <span class=" -Color -Color-Yellow">135662515046256</span>
+	.size	".L+Core.Float64#4154.jit", <span class=" -Color -Color-Yellow">8</span>
+	.section	".note.GNU-stack","",@progbits
 </pre></div>
 </div>
 </div>
@@ -1708,13 +1746,12 @@ julia_f_7833:                           # @julia_f_7833
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.text
-	.file	&quot;f_no_return&quot;
-	.section	.ltext,&quot;axl&quot;,@progbits
-	.globl	julia_f_no_return_7836          # -- Begin function julia_f_no_return_7836
-	.p2align	<span class=" -Color -Color-Yellow">4</span>, <span class=" -Color -Color-Yellow">0x90</span>
-	.type	julia_f_no_return_7836,@function
-julia_f_no_return_7836:                 # @julia_f_no_return_7836
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>	.file	"f_no_return"
+	.section	.ltext,"axl",@progbits
+	.globl	julia_f_no_return_4155          # -- Begin function julia_f_no_return_4155
+	.p2align	<span class=" -Color -Color-Yellow">4</span>
+	.type	julia_f_no_return_4155,@function
+julia_f_no_return_4155:                 # @julia_f_no_return_4155
 ; Function Signature: f_no_return(Main.Foo_concrete{Float64})
 ; ┌ @ In[42]:1 within `f_no_return`
 # %bb.0:                                # %top
@@ -1725,10 +1762,10 @@ julia_f_no_return_7836:                 # @julia_f_no_return_7836
 	<span class=" -Color -Color-Bold">pop</span>	rbp
 	<span class=" -Color -Color-Bold">ret</span>
 .Lfunc_end0:
-	.size	julia_f_no_return_7836, .Lfunc_end0-julia_f_no_return_7836
+	.size	julia_f_no_return_4155, .Lfunc_end0-julia_f_no_return_4155
 ; └
                                         # -- End function
-	.section	&quot;.note.GNU-stack&quot;,&quot;&quot;,@progbits
+	.section	".note.GNU-stack","",@progbits
 </pre></div>
 </div>
 </div>
@@ -1779,7 +1816,7 @@ julia_f_no_return_7836:                 # @julia_f_no_return_7836
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  114.576 μs
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  92.543 μs
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
@@ -1806,7 +1843,7 @@ julia_f_no_return_7836:                 # @julia_f_no_return_7836
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  114.576 μs
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  92.552 μs
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
@@ -1826,13 +1863,13 @@ julia_f_no_return_7836:                 # @julia_f_no_return_7836
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  9.926 μs
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  11.010 μs
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
 </pre></div>
 </div>
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>50000.00000000001
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>50000.0
 </pre></div>
 </div>
 </div>
@@ -1845,7 +1882,7 @@ julia_f_no_return_7836:                 # @julia_f_no_return_7836
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  15.198 ns
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  10.400 ns
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
@@ -1887,7 +1924,7 @@ similar speed as the function with type information.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  114.576 μs
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  92.533 μs
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
@@ -1934,7 +1971,7 @@ type.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  16.778 ms
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  17.087 ms
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (1000000 allocations: 15.26 MiB)
@@ -2292,6 +2329,11 @@ type.</p>
    46. Differentiable Filters
   </a>
  </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../differentiable_economics/differentiable_perturbations.html">
+   47. Differentiable Perturbations
+  </a>
+ </li>
 </ul>
 <p aria-level="2" class="caption" role="heading">
  <span class="caption-text">
@@ -2301,12 +2343,12 @@ type.</p>
 <ul class="nav bd-sidenav nav sidenav_l1">
  <li class="toctree-l1">
   <a class="reference internal" href="../continuous_time/seir_model.html">
-   47. Modeling COVID 19 with Differential Equations
+   48. Modeling COVID 19 with Differential Equations
   </a>
  </li>
  <li class="toctree-l1">
   <a class="reference internal" href="../continuous_time/covid_sde.html">
-   48. Modeling Shocks in COVID 19 with Stochastic Differential Equations
+   49. Modeling Shocks in COVID 19 with Stochastic Differential Equations
   </a>
  </li>
 </ul>
@@ -2431,7 +2473,6 @@ type.</p>
                     <li data-tippy-content="Increase font size" class="btn__plus"><i data-feather="plus-circle"></i></li>
                     <li data-tippy-content="Decrease font size" class="btn__minus"><i data-feather="minus-circle"></i></li>
                     <li data-tippy-content="Change contrast" class="btn__contrast"><i data-feather="sunset"></i></li>
-                    <li data-tippy-content="Download Notebook"><a href="/_notebooks/software_engineering/need_for_speed.ipynb" download><i data-feather="download-cloud"></i></a></li>
                     <li class="settings-button" id="settingsButton"><div data-tippy-content="Launch Notebook"><i data-feather="play-circle"></i></div></li>
                         <li data-tippy-content="Download PDF" onClick="window.print()"><i data-feather="file"></i></li>
                     <li data-tippy-content="View Source"><a target="_blank" href="https://github.com/quantecon/lecture-julia.myst/blob/main/lectures/software_engineering/need_for_speed.md" download><i data-feather="github"></i></a></li>

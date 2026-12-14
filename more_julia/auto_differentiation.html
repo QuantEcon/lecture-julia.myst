@@ -288,11 +288,9 @@ const thebe_selector_output = ".output, .cell_output"
 <p>In this lecture, we discuss auto-differentiation in Julia and introduce some key packages.</p>
 <div class="cell tag_hide-output docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Pkg</span><span class="p">;</span><span class="w"> </span><span class="n">pkgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;BenchmarkTools&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Enzyme&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ForwardDiff&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Plots&quot;</span><span class="p">];</span><span class="w"> </span><span class="n">all</span><span class="p">(</span><span class="n">haskey</span><span class="o">.</span><span class="p">(</span><span class="kt">Ref</span><span class="p">(</span><span class="n">Pkg</span><span class="o">.</span><span class="n">project</span><span class="p">()</span><span class="o">.</span><span class="n">dependencies</span><span class="p">),</span><span class="w"> </span><span class="n">pkgs</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">Pkg</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkgs</span><span class="p">)</span>
-<span class="k">using</span><span class="w"> </span><span class="n">LinearAlgebra</span><span class="p">,</span><span class="w"> </span><span class="n">Statistics</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Pkg</span><span class="p">;</span><span class="w"> </span><span class="n">pkgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">"BenchmarkTools"</span><span class="p">,</span><span class="w"> </span><span class="s">"Enzyme"</span><span class="p">,</span><span class="w"> </span><span class="s">"ForwardDiff"</span><span class="p">];</span><span class="w"> </span><span class="n">all</span><span class="p">(</span><span class="n">haskey</span><span class="o">.</span><span class="p">(</span><span class="kt">Ref</span><span class="p">(</span><span class="n">Pkg</span><span class="o">.</span><span class="n">project</span><span class="p">()</span><span class="o">.</span><span class="n">dependencies</span><span class="p">),</span><span class="w"> </span><span class="n">pkgs</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">Pkg</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkgs</span><span class="p">)</span>
+<span class="k">using</span><span class="w"> </span><span class="n">LinearAlgebra</span><span class="p">,</span><span class="w"> </span><span class="n">Random</span>
 <span class="k">using</span><span class="w"> </span><span class="n">ForwardDiff</span><span class="p">,</span><span class="w"> </span><span class="n">Enzyme</span><span class="p">,</span><span class="w"> </span><span class="n">Test</span>
-<span class="k">using</span><span class="w"> </span><span class="n">BenchmarkTools</span>
-<span class="k">using</span><span class="w"> </span><span class="n">Plots</span>
 </pre></div>
 </div>
 </div>
@@ -300,9 +298,8 @@ const thebe_selector_output = ".output, .cell_output"
 </section>
 <section id="introduction-to-differentiable-programming">
 <h2><a class="toc-backref" href="#id3"><span class="section-number">7.2. </span>Introduction to Differentiable Programming</a><a class="headerlink" href="#introduction-to-differentiable-programming" title="Permalink to this heading">#</a></h2>
-<p>The promise of differentiable programming is that we can move towards taking the derivatives of almost arbitrarily
-complicated computer programs, rather than simply thinking about the derivatives of mathematical functions.  Differentiable
-programming is the natural evolution of automatic differentiation (AD, sometimes called algorithmic differentiation).</p>
+<p>Differentiable programming extends automatic differentiation (AD, sometimes called algorithmic differentiation) to complicated computer programs.
+For example, we can differentiate a simulation of an economic model with respect to its parameters.</p>
 <p>Stepping back, there are three ways to calculate the gradient or Jacobian</p>
 <ul class="simple">
 <li><p>Analytic derivatives / Symbolic differentiation</p>
@@ -315,10 +312,10 @@ programming is the natural evolution of automatic differentiation (AD, sometimes
 </li>
 <li><p>Finite differences</p>
 <ul>
-<li><p>Evaluate the function at least <span class="math notranslate nohighlight">\(N+1\)</span> times to get the gradient – Jacobians are even worse.</p></li>
-<li><p>Large <span class="math notranslate nohighlight">\(\Delta\)</span> is numerically stable but inaccurate; too small is numerically unstable but more accurate.</p></li>
-<li><p>Choosing the <span class="math notranslate nohighlight">\(\Delta\)</span> is hard, so use packages such as <a class="reference external" href="https://github.com/JuliaDiffEq/DiffEqDiffTools.jl">DiffEqDiffTools.jl</a>.</p></li>
-<li><p>If a function is <span class="math notranslate nohighlight">\(R^N \to R\)</span> for a large <span class="math notranslate nohighlight">\(N\)</span>, this requires <span class="math notranslate nohighlight">\(O(N)\)</span> function evaluations.</p></li>
+<li><p>For <span class="math notranslate nohighlight">\(f : \mathbb R^N \to \mathbb R^M\)</span>, forward differences use one evaluation at <span class="math notranslate nohighlight">\(x\)</span> and one more per input to approximate the Jacobian.</p></li>
+<li><p>A large step <span class="math notranslate nohighlight">\(\Delta\)</span> increases truncation error. A very small step can amplify roundoff error.</p></li>
+<li><p>Packages such as <a class="reference external" href="https://docs.sciml.ai/FiniteDiff/stable/">FiniteDiff.jl</a> help choose the step size.</p></li>
+<li><p>If a function is <span class="math notranslate nohighlight">\(\mathbb R^N \to \mathbb R\)</span> for a large <span class="math notranslate nohighlight">\(N\)</span>, this requires <span class="math notranslate nohighlight">\(O(N)\)</span> function evaluations.</p></li>
 </ul>
 </li>
 </ul>
@@ -329,23 +326,24 @@ programming is the natural evolution of automatic differentiation (AD, sometimes
 <ul class="simple">
 <li><p>Automatic Differentiation</p>
 <ul>
-<li><p>The same as analytic/symbolic differentiation, but where the <strong>chain rule</strong> is calculated <strong>numerically</strong> rather than symbolically.</p></li>
-<li><p>Just as with analytic derivatives, can establish rules for the derivatives of individual functions (e.g. <span class="math notranslate nohighlight">\(d\left(sin(x)\right)\)</span> to <span class="math notranslate nohighlight">\(cos(x) dx\)</span>) for intrinsic derivatives.</p></li>
+<li><p>Apply the <strong>chain rule</strong> numerically as we evaluate the program.</p></li>
+<li><p>Just as with analytic derivatives, we can establish rules for individual functions, such as <span class="math notranslate nohighlight">\(d\sin(x) = \cos(x)\,dx\)</span>.</p></li>
 </ul>
 </li>
 </ul>
-<p>AD has two basic approaches, which are variations on the order of evaluating the chain rule: reverse and forward mode (although mixed mode is possible).</p>
-<ol class="arabic simple">
-<li><p>If a function is <span class="math notranslate nohighlight">\(R^N \to R\)</span>, then <strong>reverse-mode</strong> AD can find the gradient in <span class="math notranslate nohighlight">\(O(1)\)</span> sweep (where a “sweep” is <span class="math notranslate nohighlight">\(O(1)\)</span> function evaluations).</p></li>
-<li><p>If a function is <span class="math notranslate nohighlight">\(R \to R^N\)</span>, then <strong>forward-mode</strong> AD can find the jacobian in <span class="math notranslate nohighlight">\(O(1)\)</span> sweeps.</p></li>
-</ol>
+<p>AD has two basic approaches, forward and reverse mode, which differ in the order of evaluating the chain rule. Mixed mode is also possible.</p>
+<ul class="simple">
+<li><p>For <span class="math notranslate nohighlight">\(f : \mathbb R \to \mathbb R^M\)</span>, one forward pass gives all <span class="math notranslate nohighlight">\(M\)</span> derivatives.</p></li>
+<li><p>For <span class="math notranslate nohighlight">\(f : \mathbb R^N \to \mathbb R\)</span>, one reverse pass after the function evaluation gives the entire gradient.</p></li>
+</ul>
 <p>We will explore two types of automatic differentiation in Julia (and discuss a few packages which implement them).  For both, remember the <a class="reference external" href="https://en.wikipedia.org/wiki/Chain_rule">chain rule</a></p>
 <div class="math notranslate nohighlight">
 \[
 \frac{dy}{dx} = \frac{dy}{dw} \cdot \frac{dw}{dx}
 \]</div>
-<p>Forward-mode starts the calculation from the left with <span class="math notranslate nohighlight">\(\frac{dy}{dw}\)</span> first, which then calculates the product with <span class="math notranslate nohighlight">\(\frac{dw}{dx}\)</span>.  On the other hand, reverse mode starts on the right hand side with <span class="math notranslate nohighlight">\(\frac{dw}{dx}\)</span> and works backwards.</p>
-<p>Take an example a function with fundamental operations and known analytical derivatives</p>
+<p><strong>Forward mode</strong> starts with a change in <span class="math notranslate nohighlight">\(x\)</span> and propagates it through <span class="math notranslate nohighlight">\(w\)</span> to <span class="math notranslate nohighlight">\(y\)</span>.
+<strong>Reverse mode</strong> first evaluates the function, then works back from <span class="math notranslate nohighlight">\(y\)</span> through <span class="math notranslate nohighlight">\(w\)</span> to <span class="math notranslate nohighlight">\(x\)</span>.</p>
+<p>Consider the function</p>
 <div class="math notranslate nohighlight">
 \[
 f(x_1, x_2) = x_1 x_2 + \sin(x_1)
@@ -375,7 +373,7 @@ intrinsic derivative.  While these are obvious, with Julia we could come up with
 complicated combinations and compositions of intrinsic operations.  In fact, there is even <a class="reference external" href="https://github.com/JuliaDiff/ChainRules.jl">a package</a> for registering more.</p>
 <section id="forward-mode-automatic-differentiation">
 <h3><span class="section-number">7.2.1. </span>Forward-Mode Automatic Differentiation<a class="headerlink" href="#forward-mode-automatic-differentiation" title="Permalink to this heading">#</a></h3>
-<p>In forward-mode AD, you first fix the variable you are interested in (called “seeding”), and then evaluate the chain rule in left-to-right order.</p>
+<p>In forward-mode AD, you first choose an input direction (called <em>seeding</em>), and then evaluate the chain rule from inputs to outputs.</p>
 <p>For example, with our <span class="math notranslate nohighlight">\(f(x_1, x_2)\)</span> example above, if we wanted to calculate the derivative with respect to <span class="math notranslate nohighlight">\(x_1\)</span> then
 we can seed the setup accordingly.  <span class="math notranslate nohighlight">\(\frac{\partial  w_1}{\partial  x_1} = 1\)</span> since we are taking the derivative of it, while <span class="math notranslate nohighlight">\(\frac{\partial  w_2}{\partial  x_1} = 0\)</span>.</p>
 <p>Following through with these, redo all of the calculations for the derivative in parallel with the function itself.</p>
@@ -402,7 +400,9 @@ w_5 = w_3 + w_4 &amp;
 \end{array}
 \end{split}\]</div>
 <p>Since these two could be done at the same time, we say there is “one pass” required for this calculation.</p>
-<p>Generalizing a little, if the function was vector-valued, then that single pass would get the entire row of the Jacobian in that single pass.  Hence for a <span class="math notranslate nohighlight">\(R^N \to R^M\)</span> function, requires <span class="math notranslate nohighlight">\(N\)</span> passes to get a dense Jacobian using forward-mode AD.</p>
+<p>For <span class="math notranslate nohighlight">\(f : \mathbb R^N \to \mathbb R^M\)</span> with Jacobian <span class="math notranslate nohighlight">\(J\)</span>, a seed <span class="math notranslate nohighlight">\(v\)</span> gives the directional derivative <span class="math notranslate nohighlight">\(Jv\)</span>.
+Setting <span class="math notranslate nohighlight">\(v\)</span> to the <span class="math notranslate nohighlight">\(i\)</span>-th unit vector gives column <span class="math notranslate nohighlight">\(i\)</span> of <span class="math notranslate nohighlight">\(J\)</span>.
+We need <span class="math notranslate nohighlight">\(N\)</span> such directions for the full Jacobian, and we can process several directions together.</p>
 <p>How can you implement forward-mode AD?  It turns out to be fairly easy with a generic programming language to make a simple example (while the devil is in the details for
 a high-performance implementation).</p>
 </section>
@@ -446,31 +446,32 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <p>Dual-numbers are at the heart of one of the AD packages we have already seen.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">h</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sin</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">sinh</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span><span class="w"> </span><span class="c"># multivariate</span>
-<span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">1.4</span><span class="w"> </span><span class="mf">2.2</span><span class="p">]</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">Random</span><span class="o">.</span><span class="n">seed!</span><span class="p">(</span><span class="mi">1234</span><span class="p">)</span>
+<span class="n">h</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sin</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">sinh</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span><span class="w"> </span><span class="c"># multivariate</span>
+<span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">1.4</span><span class="p">,</span><span class="w"> </span><span class="mf">2.2</span><span class="p">]</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">ForwardDiff</span><span class="o">.</span><span class="n">gradient</span><span class="p">(</span><span class="n">h</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># use AD, seeds from x</span>
 
-<span class="c">#Or, can use complicated functions of many variables</span>
+<span class="c"># A function of many variables</span>
 <span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">sin</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">prod</span><span class="p">(</span><span class="n">tan</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">sqrt</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
-<span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">ForwardDiff</span><span class="o">.</span><span class="n">gradient</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">);</span><span class="w"> </span><span class="c"># g() is now the gradient</span>
+<span class="n">g</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ForwardDiff</span><span class="o">.</span><span class="n">gradient</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># g returns the gradient of f</span>
 <span class="n">g</span><span class="p">(</span><span class="n">rand</span><span class="p">(</span><span class="mi">5</span><span class="p">))</span><span class="w"> </span><span class="c"># gradient at a random point</span>
-<span class="c"># ForwardDiff.hessian(f,x&#39;) # or the hessian</span>
+<span class="c"># ForwardDiff.hessian(f, x) gives the Hessian at x</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>ForwardDiff.gradient(h, x) = [26.35476496103098 16.663053156992287]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>ForwardDiff.gradient(h, x) = [26.35476496103098, 16.663053156992287]
 </pre></div>
 </div>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>5-element Vector{Float64}:
- 0.7345662791180049
- 0.6578548827784906
- 1.0533389530441575
- 1.1371559731240857
- 1.2835595873949055
+ 1.1965190481084476
+ 1.0244729547681746
+ 1.329389221238222
+ 0.7806240678295849
+ 1.1717467949971363
 </pre></div>
 </div>
 </div>
@@ -478,8 +479,8 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <p>We can even auto-differentiate complicated functions with embedded iterations.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">function</span><span class="w"> </span><span class="n">squareroot</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c">#pretending we don&#39;t know sqrt()</span>
-<span class="w">    </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">copy</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># Initial starting point for Newton’s method</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">function</span><span class="w"> </span><span class="n">squareroot</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c">#pretending we don't know sqrt()</span>
+<span class="w">    </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="c"># Initial starting point for Newton's method</span>
 <span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="n">abs</span><span class="p">(</span><span class="n">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1e-13</span>
 <span class="w">        </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="n">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="mi">2</span><span class="n">z</span><span class="p">)</span>
 <span class="w">    </span><span class="k">end</span>
@@ -511,76 +512,83 @@ all of the basic operations.  Each definition then has the chain-rule built into
 </section>
 <section id="reverse-mode-ad">
 <h3><span class="section-number">7.2.4. </span>Reverse-Mode AD<a class="headerlink" href="#reverse-mode-ad" title="Permalink to this heading">#</a></h3>
-<p>Unlike forward-mode auto-differentiation, reverse-mode is very difficult to implement efficiently, and many variations on the best approach exist.</p>
-<p>Many reverse-mode packages are connected to machine-learning packages, since the efficient gradients of <span class="math notranslate nohighlight">\(R^N \to R\)</span> loss functions are necessary for the gradient descent optimization algorithms used in machine learning.</p>
-<p>At this point, Julia lacks a single, consistently usable reverse-mode AD package without rough edges. However, a few key options to consider are:</p>
+<p>For a vector-valued function with Jacobian <span class="math notranslate nohighlight">\(J\)</span>, reverse mode starts from an output seed <span class="math notranslate nohighlight">\(u\)</span> and computes <span class="math notranslate nohighlight">\(J^\top u\)</span>.
+If <span class="math notranslate nohighlight">\(u\)</span> selects one output, this gives the corresponding row of <span class="math notranslate nohighlight">\(J\)</span> as a column vector.
+For a scalar loss we seed the output with <span class="math notranslate nohighlight">\(1\)</span> to obtain the gradient with respect to all inputs.</p>
+<p>Efficient implementations of reverse mode differ in how they store or recompute intermediate values for the backward pass.</p>
+<p>Many reverse-mode packages are connected to machine-learning packages, since the efficient gradients of <span class="math notranslate nohighlight">\(\mathbb R^N \to \mathbb R\)</span> loss functions are necessary for the gradient descent optimization algorithms used in machine learning.</p>
+<p>Some options in Julia are</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://github.com/JuliaDiff/ReverseDiff.jl">ReverseDiff.jl</a>, a relatively dependable but limited package.  Not really intended for standard ML-pipeline usage or scientific computing.</p></li>
-<li><p><a class="reference external" href="https://github.com/FluxML/Zygote.jl">Zygote.jl</a>, which is flexible but buggy and less reliable. It is undergoing deprecation but often remains a common alternative.</p></li>
-<li><p><a class="reference external" href="https://github.com/chalk-lab/Mooncake.jl">Mooncake.jl</a>, a promising Julia-native AD package, which might be a cleaner and better maintained alternative to Zygote.jl.</p></li>
-<li><p><a class="reference external" href="https://enzyme.mit.edu/julia/stable/">Enzyme.jl</a>, which is the most promising and supports both forward and reverse mode. However, as it operates at a lower compiler level, it cannot support all Julia code. In particular, it favors in-place functions over “pure” functions.</p></li>
+<li><p><a class="reference external" href="https://github.com/JuliaDiff/ReverseDiff.jl">ReverseDiff.jl</a>, which can record and reuse a sequence of operations.</p></li>
+<li><p><a class="reference external" href="https://github.com/FluxML/Zygote.jl">Zygote.jl</a>, widely used with Flux.jl, with <a class="reference external" href="https://fluxml.ai/Zygote.jl/stable/limitations/">limitations on array mutation</a>.</p></li>
+<li><p><a class="reference external" href="https://github.com/chalk-lab/Mooncake.jl">Mooncake.jl</a>, a Julia-native reverse-mode AD package.</p></li>
+<li><p><a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/">Enzyme.jl</a>, which supports both forward and reverse mode and can differentiate in-place functions.</p></li>
 </ul>
+<p>We use Enzyme for the simulations and filters in later lectures.</p>
 </section>
 </section>
 <section id="introduction-to-enzyme">
 <h2><a class="toc-backref" href="#id4"><span class="section-number">7.3. </span>Introduction to Enzyme</a><a class="headerlink" href="#introduction-to-enzyme" title="Permalink to this heading">#</a></h2>
-<p><a class="reference external" href="https://enzyme.mit.edu/julia/stable/">Enzyme.jl</a> is a high-performance automatic differentiation (AD) tool that operates at the LLVM level (compiler IR) rather than the source code level. This allows it to differentiate through low-level optimizations, mutation, and foreign function calls where other AD tools might fail.</p>
+<p><a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/">Enzyme.jl</a> differentiates the intermediate representation that Julia generates for the LLVM compiler.
+This lets us differentiate through loops and in-place array operations.
+For calls to external libraries, Enzyme needs access to the implementation or a derivative rule for the operation.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p><strong>Caution</strong> : Enzyme.jl is under active development.  Some of the patterns shown here may change in future releases.  In practice, you may find using an LLM to be very valuable for navigating the perplexing error messages of Enzyme.jl.  Compilation times can be very slow, and performance intuition is not always straightforward.</p>
+<p>Enzyme.jl is under active development. Some of the patterns shown here may change in future releases. Compilation times can be very slow, and performance intuition is not always straightforward. When diagnosing an error, try isolating the smallest calculation that reproduces it.</p>
 </div>
 <p>However, this power does make usage somewhat more challenging, as you need to ensure the compiler-generated code conforms to certain patterns.</p>
-<p>It supports both <strong>Forward Mode</strong> (best for <span class="math notranslate nohighlight">\(N \to \text{Many}\)</span> derivatives) and <strong>Reverse Mode</strong> (best for gradients of scalar loss functions, <span class="math notranslate nohighlight">\(N \to 1\)</span>), and nested differentiation (e.g., Hessians).</p>
+<p>Enzyme supports <strong>forward mode</strong> for problems with few inputs, <strong>reverse mode</strong> for gradients of scalar loss functions, and nested differentiation for computing Hessians.</p>
 <p>While <code class="docutils literal notranslate"><span class="pre">ForwardDiff.jl</span></code> is often easier for simple problems, Enzyme is capable of high-performance differentiation typically used in scientific computing and scientific machine learning (e.g., differentiable simulations and sensitivity analysis of differential equations).</p>
 <section id="comparison-to-the-python-ecosystem">
 <h3><span class="section-number">7.3.1. </span>Comparison to the Python Ecosystem<a class="headerlink" href="#comparison-to-the-python-ecosystem" title="Permalink to this heading">#</a></h3>
-<p>Relative to JAX and PyTorch, Enzyme is often faster and more flexible for specialized algorithms in scientific computing (e.g., ODE solvers, physical simulations) because it differentiates at the LLVM level rather than the operation level. However, Enzyme itself is a low-level tool; it lacks the high-level layers for managing neural network state and batching found in PyTorch.</p>
+<p>JAX and PyTorch also support automatic differentiation. A practical difference for our examples is how we update arrays in place.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>One current advantage of Enzyme is that it has traditionally been difficult to write mutating code in JAX, which is essential in many scientific computing applications. The JAX ecosystem has been making progress on this limitation through mechanisms like “hijax” support in <a class="reference external" href="https://flax.readthedocs.io/en/latest/nnx_basics.html">JAX NNX</a>. This mechanism allows users to write standard Python classes with <strong>in-place mutation</strong>, which the library then automatically transforms into JAX-compatible functional code during compilation. However, this remains experimental, whereas Enzyme handles mutation directly.</p>
+<p>In <a class="reference external" href="https://docs.jax.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html">JAX</a>, an array update such as <code class="docutils literal notranslate"><span class="pre">x.at[i].set(a)</span></code> returns a new array, and the compiler can often reuse the original storage.
+With Enzyme, we can differentiate Julia code that writes directly into an array using <code class="docutils literal notranslate"><span class="pre">x[i]</span> <span class="pre">=</span> <span class="pre">a</span></code>.
+<a class="reference external" href="https://flax.readthedocs.io/en/latest/nnx_basics.html">Flax NNX</a> also lets us work with mutable model state in JAX.</p>
 </div>
 </section>
 <section id="lux-jl-neural-networks-in-julia">
 <h3><span class="section-number">7.3.2. </span>Lux.jl: Neural Networks in Julia<a class="headerlink" href="#lux-jl-neural-networks-in-julia" title="Permalink to this heading">#</a></h3>
-<p>While not designed for standard deep learning pipelines out of the box, Enzyme can be paired with frameworks like <a class="reference external" href="https://github.com/LuxDL/Lux.jl">Lux.jl</a> to handle deep learning tasks and implement neural networks.</p>
-<p>Unlike Pytorch and the default behavior of JAX’s <a class="reference external" href="https://flax.readthedocs.io/en/latest/nnx_basics.html">Flax NNX</a>, the Lux.jl framework does not use implicit differentiable arguments within the neural network layers.</p>
-<p>Instead, the differentiable parameters are explicitly passed and separated from non-differentiable arguments. This is consistent with the split/merge pattern in <a class="reference external" href="https://flax.readthedocs.io/en/latest/guides/performance.html#functional-training-loop">JAX NNX</a>.</p>
+<p>Enzyme can be paired with frameworks like <a class="reference external" href="https://github.com/LuxDL/Lux.jl">Lux.jl</a> to implement neural networks.</p>
+<p><a class="reference external" href="https://lux.csail.mit.edu/stable/">Lux.jl</a> passes the parameters and state of a neural network explicitly.
+This lets us choose the parameters to differentiate while holding other inputs fixed, just as we do with model parameters and simulated shocks in <a class="reference internal" href="../differentiable_economics/differentiable_dynamics.html"><span class="doc">differentiable dynamics</span></a>.
+This is consistent with the split/merge pattern in <a class="reference external" href="https://flax.readthedocs.io/en/latest/guides/performance.html#functional-training-loop">Flax NNX</a>.</p>
 </section>
 <section id="reactant-jl-the-bridge-to-tpus-and-xla">
 <h3><span class="section-number">7.3.3. </span>Reactant.jl: The Bridge to TPUs and XLA<a class="headerlink" href="#reactant-jl-the-bridge-to-tpus-and-xla" title="Permalink to this heading">#</a></h3>
-<p>A recent addition to this ecosystem is <a class="reference external" href="https://github.com/EnzymeAD/Reactant.jl">Reactant.jl</a>.</p>
-<p>While Enzyme optimizes code for the CPU (and CUDA via LLVM), Reactant is designed to compile Julia code for high-performance accelerators like TPUs, as well as multi-node GPU clusters.</p>
-<p>In particular, Reactant is a compiler frontend that lowers Julia code (and Enzyme gradients) into MLIR (Multi-Level Intermediate Representation) and StableHLO. This targets the exact same compiler stack as JAX. In particular, JAX traces Python code to generate HLO/StableHLO, which is then compiled by XLA (Accelerated Linear Algebra). Reactant does the same for Julia and allows it to emit the same IR that JAX generates.</p>
-<p>This allows Julia users to leverage the XLA compiler’s massive optimizations for linear algebra and convolution, run natively on Google TPUs, and execute on large-scale distributed clusters, all while writing standard Julia code. However, this is in early stages of development and should not be considered as a general replacement for standard Python ML frameworks and use-cases.</p>
+<p><a class="reference external" href="https://github.com/EnzymeAD/Reactant.jl">Reactant.jl</a> compiles Julia code for CPUs, GPUs and TPUs.</p>
+<p>In particular, Reactant lowers Julia code and its Enzyme derivatives to MLIR (Multi-Level Intermediate Representation) and StableHLO.
+Like JAX, it can then use the XLA compiler to optimize operations such as matrix multiplication and convolution.</p>
 <p>See <a class="reference external" href="https://github.com/LuxDL/Lux.jl?tab=readme-ov-file#reactant--enzyme">the Lux.jl documentation</a> for an example combining Lux, Reactant, and Enzyme for a single Neural Network.</p>
 </section>
 <section id="writing-enzyme-differentiable-code">
 <h3><span class="section-number">7.3.4. </span>Writing Enzyme-Differentiable Code<a class="headerlink" href="#writing-enzyme-differentiable-code" title="Permalink to this heading">#</a></h3>
-<p>Enzyme-friendly code looks like ordinary Julia with a few discipline rules: mutate into preallocated buffers, avoid hidden allocations, and keep inputs type-stable.</p>
+<p>For efficient numerical code, we often mutate preallocated buffers, avoid hidden allocations, and keep inputs type-stable.
+Enzyme can differentiate functions that allocate temporary arrays, as in its <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/generated/box/#Define-forward-functions">box model example</a>.</p>
 <p>In general, these practices also lead to very high-performance Julia code, so making code Enzyme-differentiable and high-performance often go hand-in-hand. However, these tend to be more advanced patterns than an introductory Julia user might be used to.</p>
 <p>A common pattern is <code class="docutils literal notranslate"><span class="pre">f!(out,</span> <span class="pre">inputs...,</span> <span class="pre">params,</span> <span class="pre">cache)</span></code> where <code class="docutils literal notranslate"><span class="pre">params</span></code> holds model parameters (often as a named tuple) and <code class="docutils literal notranslate"><span class="pre">cache</span></code> holds temporary work arrays passed last.</p>
-<p>In many cases the biggest change is to use in-place linear algebra, many of which have corresponding highly optimized BLAS/LAPACK routines. For example:</p>
+<p>In many cases the biggest change is to use in-place linear algebra. Julia provides in-place versions of many optimized BLAS and LAPACK routines.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">mul!(y,</span> <span class="pre">A,</span> <span class="pre">x)</span></code> implements the out-of-place math <code class="docutils literal notranslate"><span class="pre">y</span> <span class="pre">=</span> <span class="pre">A</span> <span class="pre">*</span> <span class="pre">x</span></code> without allocating</p></li>
-<li><p>Use the 5-arg form <code class="docutils literal notranslate"><span class="pre">mul!(Y,</span> <span class="pre">A,</span> <span class="pre">B,</span> <span class="pre">α,</span> <span class="pre">β)</span></code> to compute <code class="docutils literal notranslate"><span class="pre">Y</span> <span class="pre">=</span> <span class="pre">α</span> <span class="pre">*</span> <span class="pre">A</span> <span class="pre">*</span> <span class="pre">B</span> <span class="pre">+</span> <span class="pre">β</span> <span class="pre">*</span> <span class="pre">Y</span></code> in-place (see <a class="reference external" href="https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/#LinearAlgebra.mul!">mul! docs</a>)</p></li>
-<li><p>Use <code class="docutils literal notranslate"><span class="pre">ldiv!(y,</span> <span class="pre">A,</span> <span class="pre">x)</span></code> for the in-place solve corresponding to <code class="docutils literal notranslate"><span class="pre">y</span> <span class="pre">=</span> <span class="pre">A</span> <span class="pre">\</span> <span class="pre">x</span></code> (see <a class="reference external" href="https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/#LinearAlgebra.ldiv!">ldiv! docs</a>)</p></li>
-<li><p>Use column-wise access or <code class="docutils literal notranslate"><span class="pre">&#64;views</span></code> when slicing to avoid copies</p></li>
-<li><p>Pass buffers explicitly to keep the function allocation-free; even a simple <code class="docutils literal notranslate"><span class="pre">cache</span> <span class="pre">=</span> <span class="pre">(;</span> <span class="pre">tmp</span> <span class="pre">=</span> <span class="pre">similar(x))</span></code> helps for temporary workspaces.</p></li>
+<li><p>Use the five-argument form <code class="docutils literal notranslate"><span class="pre">mul!(Y,</span> <span class="pre">A,</span> <span class="pre">B,</span> <span class="pre">alpha,</span> <span class="pre">beta)</span></code> to compute <span class="math notranslate nohighlight">\(Y = \alpha A B + \beta Y\)</span> in place (see <a class="reference external" href="https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/#LinearAlgebra.mul!">mul! docs</a>)</p></li>
+<li><p>Given a factorization <code class="docutils literal notranslate"><span class="pre">F</span></code> of <code class="docutils literal notranslate"><span class="pre">A</span></code>, use <code class="docutils literal notranslate"><span class="pre">ldiv!(y,</span> <span class="pre">F,</span> <span class="pre">x)</span></code> for the in-place solve corresponding to <code class="docutils literal notranslate"><span class="pre">y</span> <span class="pre">=</span> <span class="pre">A</span> <span class="pre">\</span> <span class="pre">x</span></code> (see <a class="reference external" href="https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/#LinearAlgebra.ldiv!">ldiv! docs</a>)</p></li>
+<li><p>Access matrices column by column and use <code class="docutils literal notranslate"><span class="pre">&#64;views</span></code> when slicing to avoid copies</p></li>
+<li><p>Pass buffers explicitly. Even a simple <code class="docutils literal notranslate"><span class="pre">cache</span> <span class="pre">=</span> <span class="pre">(;</span> <span class="pre">tmp</span> <span class="pre">=</span> <span class="pre">similar(x))</span></code> lets us reuse a temporary array across calls.</p></li>
 <li><p>When in doubt, use a loop.  Since it operates on compiled Julia code, Enzyme can differentiate through loops efficiently.</p></li>
 </ul>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="c"># in-place linear step with an explicit workspace</span>
 <span class="k">function</span><span class="w"> </span><span class="n">step!</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="p">)</span>
-<span class="w">    </span><span class="nd">@views</span><span class="w"> </span><span class="n">mul!</span><span class="p">(</span><span class="n">cache</span><span class="o">.</span><span class="n">tmp</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># cache.tmp = A * x</span>
+<span class="w">    </span><span class="n">mul!</span><span class="p">(</span><span class="n">cache</span><span class="o">.</span><span class="n">tmp</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># cache.tmp = A * x</span>
 <span class="w">    </span><span class="nd">@inbounds</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">eachindex</span><span class="p">(</span><span class="n">cache</span><span class="o">.</span><span class="n">tmp</span><span class="p">)</span>
 <span class="w">        </span><span class="c"># loops are encouraged, but be careful to avoid temp allocations</span>
 <span class="w">        </span><span class="n">cache</span><span class="o">.</span><span class="n">tmp</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">0.1</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">i</span>
 <span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="c"># Enzyme can have activity analysis issues with copy!/copyto!</span>
-<span class="w">    </span><span class="nd">@inbounds</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">eachindex</span><span class="p">(</span><span class="n">cache</span><span class="o">.</span><span class="n">tmp</span><span class="p">)</span>
-<span class="w">        </span><span class="n">x_next</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cache</span><span class="o">.</span><span class="n">tmp</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="c"># Copy the workspace into the output without allocating a new vector.</span>
+<span class="w">    </span><span class="n">copyto!</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="o">.</span><span class="n">tmp</span><span class="p">)</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">nothing</span>
 <span class="k">end</span>
 
@@ -589,8 +597,8 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <span class="w">     </span><span class="mf">0.0</span><span class="w"> </span><span class="mf">0.0</span><span class="w"> </span><span class="mf">0.7</span><span class="p">]</span>
 <span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">randn</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 <span class="n">x_next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">similar</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-<span class="c"># Pass preallocated cache/buffers as individual arguments</span>
-<span class="c"># as named tuples, or as typesafe structs.</span>
+<span class="c"># Pass preallocated buffers as individual arguments, in a named tuple,</span>
+<span class="c"># or in a struct. Here we use a named tuple.</span>
 <span class="n">cache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">tmp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
 
 <span class="n">step!</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="p">)</span>
@@ -600,9 +608,9 @@ all of the basic operations.  Each definition then has the chain-rule built into
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>3-element Vector{Float64}:
-  0.0807024655582135
- -0.2617376776065831
- -0.9737011125514226
+ -0.3116275064421036
+  1.8762997177959206
+  0.527424910612841
 </pre></div>
 </div>
 </div>
@@ -614,14 +622,17 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <span class="c"># warm-up</span>
 <span class="n">step!</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="p">)</span>
 
-<span class="c"># Should have no type instability warnings</span>
+<span class="c"># Check that Julia infers the return type correctly</span>
 <span class="nd">@show</span><span class="w"> </span><span class="nd">@inferred</span><span class="w"> </span><span class="n">step!</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="p">)</span>
 
 <span class="c"># Should allocate zero bytes</span>
-<span class="k">function</span><span class="w"> </span><span class="n">count_allocs</span><span class="p">()</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">step!</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="p">)</span>
+<span class="k">function</span><span class="w"> </span><span class="n">count_allocs</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nd">@allocated</span><span class="w"> </span><span class="n">step!</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="p">)</span>
 <span class="k">end</span>
-<span class="nd">@btime</span><span class="w"> </span><span class="n">count_allocs</span><span class="p">()</span>
+<span class="nd">@show</span><span class="w"> </span><span class="n">count_allocs</span><span class="p">(</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">cache</span><span class="p">)</span>
+
+<span class="c"># Interpolate inputs so the benchmark measures the step itself</span>
+<span class="nd">@btime</span><span class="w"> </span><span class="n">step!</span><span class="p">(</span><span class="o">$</span><span class="n">x_next</span><span class="p">,</span><span class="w"> </span><span class="o">$</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="o">$</span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="o">$</span><span class="n">cache</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -629,10 +640,11 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>#= In[7]:6 =# @inferred(step!(x_next, x, A, cache)) = nothing
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>count_allocs(x_next, x, A, cache) = 0
+  53.805 ns
 </pre></div>
 </div>
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>65.232 ns (0 allocations: 0 bytes)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span> (0 allocations: 0 bytes)
 </pre></div>
 </div>
 </div>
@@ -640,40 +652,69 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <p>This should show that 0 bytes are allocated.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Outside of a notebook environment, such as in the REPL, you can use <code class="docutils literal notranslate"><span class="pre">&#64;allocated</span> <span class="pre">step!(x_next,</span> <span class="pre">x,</span> <span class="pre">A,</span> <span class="pre">cache)</span></code> directly.  However, notebook environments it can give misleading results since it may include notebook cell overhead.</p>
+<p>In a notebook or at the REPL you can also use <code class="docutils literal notranslate"><span class="pre">&#64;allocated</span> <span class="pre">step!(x_next,</span> <span class="pre">x,</span> <span class="pre">A,</span> <span class="pre">cache)</span></code> directly. The first call can include compilation, and accessing nonconstant globals can add allocations. Passing arguments to <code class="docutils literal notranslate"><span class="pre">count_allocs</span></code> keeps the measurement inside a function.</p>
 </div>
-<p>The same patterns apply to more complex routines: keep buffers explicit, avoid temporary slices, and rely on in-place linear algebra to minimize allocations that can break reverse-mode AD.</p>
+<p>The same patterns apply to more complex routines. Keep buffers explicit, avoid temporary copies of slices, and rely on in-place linear algebra to minimize allocations.</p>
 </section>
 <section id="activity-analysis-pitfalls">
 <h3><span class="section-number">7.3.5. </span>Activity Analysis Pitfalls<a class="headerlink" href="#activity-analysis-pitfalls" title="Permalink to this heading">#</a></h3>
-<p>Enzyme performs static activity analysis to determine which values affect derivatives. Some operations confuse this analysis.</p>
+<p>Enzyme performs static activity analysis to determine which values affect derivatives.</p>
+<p>A workspace can carry derivatives even if its initial contents have no effect on the answer.
+For example, in <code class="docutils literal notranslate"><span class="pre">step!</span></code> the product <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">*</span> <span class="pre">x</span></code> passes through <code class="docutils literal notranslate"><span class="pre">cache.tmp</span></code> on its way to <code class="docutils literal notranslate"><span class="pre">x_next</span></code>.
+When we differentiate with respect to <code class="docutils literal notranslate"><span class="pre">x</span></code>, Enzyme needs <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/faq/#Activity-of-temporary-storage">storage for the derivative of this intermediate result</a>.</p>
 <section id="the-runtime-activity-error">
 <h4><span class="section-number">7.3.5.1. </span>The “Runtime Activity” Error<a class="headerlink" href="#the-runtime-activity-error" title="Permalink to this heading">#</a></h4>
-<p>You may encounter: “Detected potential need for runtime activity.”</p>
-<p>This occurs when Enzyme cannot statically determine if memory is constant or active (differentiable). Common triggers:</p>
+<p>You may encounter the error “Detected potential need for runtime activity.”
+This occurs when Enzyme cannot statically determine whether a piece of memory will carry derivatives.</p>
+<p>Suppose <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code> are vectors of the same size and type. Only <code class="docutils literal notranslate"><span class="pre">x</span></code> carries derivatives.
+With <code class="docutils literal notranslate"><span class="pre">z</span> <span class="pre">=</span> <span class="pre">flag</span> <span class="pre">?</span> <span class="pre">x</span> <span class="pre">:</span> <span class="pre">y</span></code>, the activity of <code class="docutils literal notranslate"><span class="pre">z</span></code> depends on <code class="docutils literal notranslate"><span class="pre">flag</span></code>.</p>
+<p>If we only need the values, we can allocate <code class="docutils literal notranslate"><span class="pre">z</span> <span class="pre">=</span> <span class="pre">similar(x)</span></code> before the branch and call <code class="docutils literal notranslate"><span class="pre">copyto!(z,</span> <span class="pre">x)</span></code> in one branch and <code class="docutils literal notranslate"><span class="pre">copyto!(z,</span> <span class="pre">y)</span></code> in the other.
+Now <code class="docutils literal notranslate"><span class="pre">z</span></code> has its own storage, so changing <code class="docutils literal notranslate"><span class="pre">z</span></code> leaves <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code> unchanged.</p>
+<p>When tracking down the error, check for</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">copyto!</span></code> or <code class="docutils literal notranslate"><span class="pre">copy!</span></code> between arrays with mixed activity (e.g., <code class="docutils literal notranslate"><span class="pre">Const</span></code> source to <code class="docutils literal notranslate"><span class="pre">Duplicated</span></code> destination)</p></li>
-<li><p>Broadcasting assignments like <code class="docutils literal notranslate"><span class="pre">x[:,</span> <span class="pre">1]</span> <span class="pre">.=</span> <span class="pre">x_0</span></code></p></li>
-<li><p>Closures capturing mutable state</p></li>
+<li><p>Branches that return either a <code class="docutils literal notranslate"><span class="pre">Const</span></code> array or a <code class="docutils literal notranslate"><span class="pre">Duplicated</span></code> array</p></li>
+<li><p>Broadcast assignments into views, such as <code class="docutils literal notranslate"><span class="pre">x[:,</span> <span class="pre">1]</span> <span class="pre">.=</span> <span class="pre">x_0</span></code>, especially when arrays of different activities might alias</p></li>
+<li><p>Closures capturing mutable state whose activity is unclear</p></li>
 </ul>
-<p><strong>Never</strong> fix this by enabling runtime activity flags (e.g., <code class="docutils literal notranslate"><span class="pre">set_runtime_activity(Reverse)</span></code>). This masks the issue and can produce incorrect gradients. Always restructure your code.</p>
+<p>In these lectures we restructure the code to make the activity clear and leave runtime activity disabled.
+The <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/faq/#faq-runtime-activity">Enzyme FAQ</a> explains the runtime option and the extra care needed when a mutable result and its shadow share storage.</p>
 </section>
 <section id="the-manual-loop-workaround">
 <h4><span class="section-number">7.3.5.2. </span>The Manual Loop Workaround<a class="headerlink" href="#the-manual-loop-workaround" title="Permalink to this heading">#</a></h4>
-<p>Replace problematic assignments with explicit loops:</p>
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="c"># Instead of: copyto!(x[:, 1], x_0) or x[:, 1] .= x_0</span>
-<span class="c"># Use:</span>
+<p>For a plain array-to-array copy, <code class="docutils literal notranslate"><span class="pre">copyto!(dest,</span> <span class="pre">src)</span></code> can compile to a memory copy that Enzyme handles directly.
+A broadcast into a view can also involve checks for overlapping storage.</p>
+<p>If Enzyme has trouble differentiating an assignment to a column, try writing the same operation as an explicit loop.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">x_0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0</span><span class="p">]</span>
+<span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">zeros</span><span class="p">(</span><span class="n">length</span><span class="p">(</span><span class="n">x_0</span><span class="p">),</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span>
+
+<span class="c"># Copy x_0 into the first column of x</span>
+<span class="c"># Equivalent to x[:, 1] .= x_0 for these separate arrays</span>
 <span class="nd">@inbounds</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">eachindex</span><span class="p">(</span><span class="n">x_0</span><span class="p">)</span>
 <span class="w">    </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x_0</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
 <span class="k">end</span>
+<span class="n">x</span>
 </pre></div>
 </div>
-<p>Enzyme handles explicit loops reliably because each scalar assignment has clear activity.</p>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>3×2 Matrix{Float64}:
+ 1.0  0.0
+ 2.0  0.0
+ 3.0  0.0
+</pre></div>
+</div>
+</div>
+</div>
+<p>Each scalar assignment now has a clear source and destination.
+The broadcast itself works in our <a class="reference internal" href="../differentiable_economics/differentiable_dynamics.html"><span class="doc">differentiable dynamics</span></a> example.</p>
 </section>
 <section id="general-tips">
 <h4><span class="section-number">7.3.5.3. </span>General Tips<a class="headerlink" href="#general-tips" title="Permalink to this heading">#</a></h4>
 <ul class="simple">
 <li><p>Keep array operations explicit when mixing <code class="docutils literal notranslate"><span class="pre">Const</span></code> and <code class="docutils literal notranslate"><span class="pre">Duplicated</span></code> arguments</p></li>
+<li><p>Pass parameters and workspaces as arguments so their activity is explicit</p></li>
 <li><p>Test with <code class="docutils literal notranslate"><span class="pre">EnzymeTestUtils.test_reverse</span></code> / <code class="docutils literal notranslate"><span class="pre">test_forward</span></code> to verify correctness</p></li>
 <li><p>When in doubt, use a loop—Enzyme differentiates through loops efficiently</p></li>
 </ul>
@@ -681,13 +722,13 @@ all of the basic operations.  Each definition then has the chain-rule built into
 </section>
 <section id="core-concepts-terminology">
 <h3><span class="section-number">7.3.6. </span>Core Concepts &amp; Terminology<a class="headerlink" href="#core-concepts-terminology" title="Permalink to this heading">#</a></h3>
-<p>To use Enzyme effectively, you must manually annotate your function arguments to tell the compiler how to handle them for a particular derivative.</p>
+<p>The low-level <code class="docutils literal notranslate"><span class="pre">autodiff</span></code> interface lets us specify which inputs to differentiate and where to store their derivatives.</p>
 </section>
 <section id="the-primal-vs-the-shadow">
 <h3><span class="section-number">7.3.7. </span>The Primal vs. The Shadow<a class="headerlink" href="#the-primal-vs-the-shadow" title="Permalink to this heading">#</a></h3>
 <ul class="simple">
-<li><p><strong>Primal:</strong> The values or variables used in the main computation (e.g., your input vector <code class="docutils literal notranslate"><span class="pre">x</span></code> or buffer <code class="docutils literal notranslate"><span class="pre">b</span></code>).</p></li>
-<li><p><strong>Shadow:</strong> The separate memory location where derivatives are accumulated (e.g., <code class="docutils literal notranslate"><span class="pre">dx</span></code> or <code class="docutils literal notranslate"><span class="pre">db</span></code>).</p></li>
+<li><p>The <strong>primal</strong> is a value used in the original calculation, such as <code class="docutils literal notranslate"><span class="pre">x</span></code>.</p></li>
+<li><p>The <strong>shadow</strong> holds the corresponding tangent in forward mode or adjoint in reverse mode, such as <code class="docutils literal notranslate"><span class="pre">dx</span></code>.</p></li>
 </ul>
 </section>
 <section id="fundamental-rules-of-activity">
@@ -696,61 +737,56 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <ol class="arabic simple">
 <li><p><strong>Are you differentiating with respect to this argument?</strong></p>
 <ul class="simple">
-<li><p><strong>No:</strong> Use <code class="docutils literal notranslate"><span class="pre">Const(x)</span></code>. This tells Enzyme the value is constant and its derivative is zero.</p></li>
-<li><p><strong>Yes (Scalar):</strong> Use <code class="docutils literal notranslate"><span class="pre">Active(x)</span></code>. Enzyme will return the derivative directly.</p></li>
-<li><p><strong>Yes (Array/Struct):</strong> Use <code class="docutils literal notranslate"><span class="pre">Duplicated(x,</span> <span class="pre">dx)</span></code>. You must provide the shadow memory <code class="docutils literal notranslate"><span class="pre">dx</span></code>.</p></li>
+<li><p>For data held fixed throughout the calculation, use <code class="docutils literal notranslate"><span class="pre">Const(x)</span></code>.</p></li>
+<li><p>For an immutable value—such as a scalar, a named tuple of floating-point parameters, or a <code class="docutils literal notranslate"><span class="pre">StaticArray</span></code> (<code class="docutils literal notranslate"><span class="pre">SVector</span></code>, <code class="docutils literal notranslate"><span class="pre">SMatrix</span></code>)—use <code class="docutils literal notranslate"><span class="pre">Active(x)</span></code> in reverse mode to return the derivative. In forward mode, use <code class="docutils literal notranslate"><span class="pre">Duplicated(x,</span> <span class="pre">dx)</span></code> with the input direction <code class="docutils literal notranslate"><span class="pre">dx</span></code>.</p></li>
+<li><p>For a mutable <code class="docutils literal notranslate"><span class="pre">Array</span></code> (or a container of mutable <code class="docutils literal notranslate"><span class="pre">Array</span></code>s), use <code class="docutils literal notranslate"><span class="pre">Duplicated(x,</span> <span class="pre">dx)</span></code>. In forward mode, <code class="docutils literal notranslate"><span class="pre">dx</span></code> supplies the direction. In reverse mode, Enzyme adds the gradient to <code class="docutils literal notranslate"><span class="pre">dx</span></code>, so initialize it to zero for each independent gradient.</p></li>
 </ul>
 </li>
 <li><p><strong>Is the argument mutated (written to) inside the function?</strong></p>
 <ul class="simple">
-<li><p><strong>Yes, and I need to know the value:</strong> Use <code class="docutils literal notranslate"><span class="pre">Duplicated(x,</span> <span class="pre">dx)</span></code>. Enzyme needs the shadow <code class="docutils literal notranslate"><span class="pre">dx</span></code> to store intermediate adjoints during the reverse pass.</p></li>
-<li><p><strong>Yes, and I do not need to access the value:</strong> You could still use <code class="docutils literal notranslate"><span class="pre">Duplicated(x,</span> <span class="pre">dx)</span></code> or <code class="docutils literal notranslate"><span class="pre">DuplicatedNoNeed(x,</span> <span class="pre">dx)</span></code> which may avoid some calculations required to calculate <code class="docutils literal notranslate"><span class="pre">x</span></code> if you are not using it directly.</p></li>
+<li><p>Give each buffer that carries derivatives a shadow, even if we have no interest in its initial value.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">step!</span></code>, <code class="docutils literal notranslate"><span class="pre">cache</span></code> is a named tuple containing a mutable array. We use <code class="docutils literal notranslate"><span class="pre">Duplicated(cache,</span> <span class="pre">dcache)</span></code> because the function writes to <code class="docutils literal notranslate"><span class="pre">cache.tmp</span></code> and then reads it back.</p></li>
+<li><p>If the buffer is write-only and we can discard its final primal value, we can also use <code class="docutils literal notranslate"><span class="pre">DuplicatedNoNeed(x,</span> <span class="pre">dx)</span></code>.</p></li>
 </ul>
 </li>
 </ol>
-<p>This last point is important. As your functions are non-allocating, you need to ensure there is a “shadow” for any arguments that are used, even if they are just temporary buffers.</p>
+<p>We can also specify the activity of the return value immediately after the function name.
+For example, in <code class="docutils literal notranslate"><span class="pre">autodiff(Reverse,</span> <span class="pre">f,</span> <span class="pre">Active,</span> <span class="pre">...)</span></code>, <code class="docutils literal notranslate"><span class="pre">Active</span></code> marks the scalar output whose gradient we want.
+Enzyme can often infer this annotation.</p>
+<p>The function <code class="docutils literal notranslate"><span class="pre">step!</span></code> returns <code class="docutils literal notranslate"><span class="pre">nothing</span></code>. In forward mode with <code class="docutils literal notranslate"><span class="pre">A</span></code> fixed, Enzyme writes <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">*</span> <span class="pre">dx</span></code> into both <code class="docutils literal notranslate"><span class="pre">dcache.tmp</span></code> and <code class="docutils literal notranslate"><span class="pre">dx_next</span></code>.
+In <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/generated/autodiff/#Reverse-mode">reverse mode</a>, we seed the output shadow. To differentiate <code class="docutils literal notranslate"><span class="pre">sum(x_next)</span></code> with respect to <code class="docutils literal notranslate"><span class="pre">x</span></code>, we initialize <code class="docutils literal notranslate"><span class="pre">dx_next</span></code> to ones and both <code class="docutils literal notranslate"><span class="pre">dx</span></code> and <code class="docutils literal notranslate"><span class="pre">dcache.tmp</span></code> to zeros.</p>
+<p>To check the forward tangents with <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeTestUtils.test_forward-Tuple%7BAny,%20Any,%20Vararg%7BAny%7D%7D"><code class="docutils literal notranslate"><span class="pre">EnzymeTestUtils.test_forward</span></code></a>, we wrap the function and return every argument it mutates, here <code class="docutils literal notranslate"><span class="pre">x_next</span></code> and <code class="docutils literal notranslate"><span class="pre">cache</span></code>.
+We use this pattern in <a class="reference internal" href="../differentiable_economics/differentiable_dynamics.html#simm-lss-checks"><span class="std std-ref">AD Correctness with Finite Differences</span></a>.</p>
 </section>
 <section id="argument-wrappers-quick-reference">
 <h3><span class="section-number">7.3.9. </span>Argument Wrappers (Quick Reference)<a class="headerlink" href="#argument-wrappers-quick-reference" title="Permalink to this heading">#</a></h3>
 <div class="pst-scrollable-table-container"><table class="colwidths-auto table">
 <thead>
 <tr class="row-odd"><th class="text-left head"><p>Wrapper</p></th>
-<th class="text-left head"><p>Usage</p></th>
-<th class="text-left head"><p>Primal</p></th>
-<th class="text-left head"><p>Shadow</p></th>
-<th class="text-left head"><p>Docs</p></th>
+<th class="text-left head"><p>Typical use</p></th>
+<th class="text-left head"><p>Derivative storage</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Const(x)</span></code></p></td>
-<td class="text-left"><p>Constants / Config</p></td>
-<td class="text-left"><p>Read-only</p></td>
+<tr class="row-even"><td class="text-left"><p><a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.Const"><code class="docutils literal notranslate"><span class="pre">Const(x)</span></code></a></p></td>
+<td class="text-left"><p>Fixed inputs</p></td>
 <td class="text-left"><p>None</p></td>
-<td class="text-left"><p><a class="reference external" href="https://enzyme.mit.edu/julia/stable/api/#EnzymeCore.Const">Ref</a></p></td>
 </tr>
-<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Active(x)</span></code></p></td>
-<td class="text-left"><p>Scalars (Float64)</p></td>
-<td class="text-left"><p>Read-only</p></td>
-<td class="text-left"><p>Returned</p></td>
-<td class="text-left"><p><a class="reference external" href="https://enzyme.mit.edu/julia/stable/api/#EnzymeCore.Active">Ref</a></p></td>
+<tr class="row-odd"><td class="text-left"><p><a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.Active"><code class="docutils literal notranslate"><span class="pre">Active(x)</span></code></a></p></td>
+<td class="text-left"><p>Immutable values (scalars, tuples of floats, <code class="docutils literal notranslate"><span class="pre">StaticArray</span></code>s) in reverse mode</p></td>
+<td class="text-left"><p>Returned by <code class="docutils literal notranslate"><span class="pre">autodiff</span></code></p></td>
 </tr>
-<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Duplicated(x,</span> <span class="pre">dx)</span></code></p></td>
-<td class="text-left"><p>Arrays / Mutated Buffers</p></td>
-<td class="text-left"><p>Read/Write</p></td>
-<td class="text-left"><p><strong>Explicit</strong></p></td>
-<td class="text-left"><p><a class="reference external" href="https://enzyme.mit.edu/julia/stable/api/#EnzymeCore.Duplicated">Ref</a></p></td>
+<tr class="row-even"><td class="text-left"><p><a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.Duplicated"><code class="docutils literal notranslate"><span class="pre">Duplicated(x,</span> <span class="pre">dx)</span></code></a></p></td>
+<td class="text-left"><p>Mutable arrays, workspaces or forward seeds</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">dx</span></code></p></td>
 </tr>
-<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">DuplicatedNoNeed(x,</span> <span class="pre">dx)</span></code></p></td>
-<td class="text-left"><p>Mutated Buffers, ignoring <code class="docutils literal notranslate"><span class="pre">x</span></code></p></td>
-<td class="text-left"><p>Read/Write</p></td>
-<td class="text-left"><p><strong>Explicit</strong></p></td>
-<td class="text-left"><p><a class="reference external" href="https://enzyme.mit.edu/julia/stable/api/#EnzymeCore.DuplicatedNoNeed">Ref</a></p></td>
+<tr class="row-odd"><td class="text-left"><p><a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.DuplicatedNoNeed"><code class="docutils literal notranslate"><span class="pre">DuplicatedNoNeed(x,</span> <span class="pre">dx)</span></code></a></p></td>
+<td class="text-left"><p>Write-only output whose primal we can discard</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">dx</span></code></p></td>
 </tr>
-<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">BatchDuplicated</span></code></p></td>
-<td class="text-left"><p>Vectorized Derivatives</p></td>
-<td class="text-left"><p>Read/Write</p></td>
-<td class="text-left"><p>Tuple of Shadows</p></td>
-<td class="text-left"><p><a class="reference external" href="https://enzyme.mit.edu/julia/stable/api/#EnzymeCore.BatchDuplicated">Ref</a></p></td>
+<tr class="row-even"><td class="text-left"><p><a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeCore.BatchDuplicated"><code class="docutils literal notranslate"><span class="pre">BatchDuplicated</span></code></a></p></td>
+<td class="text-left"><p>Several directions at once</p></td>
+<td class="text-left"><p>A tuple of shadows</p></td>
 </tr>
 </tbody>
 </table>
@@ -762,9 +798,9 @@ all of the basic operations.  Each definition then has the chain-rule built into
 </section>
 <section id="convenience-functions">
 <h3><span class="section-number">7.3.11. </span>Convenience Functions<a class="headerlink" href="#convenience-functions" title="Permalink to this heading">#</a></h3>
-<p>Enzyme provides <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/dev/#Convenience-functions-(gradient,-jacobian,-hessian)">convenience functions</a> to create zero-initialized shadows for you and to call <code class="docutils literal notranslate"><span class="pre">autodiff</span></code> with common patterns.</p>
-<p>Following that documentation, we define a scalar valued function of a vector input.</p>
-<p>When using Reverse-mode AD the forward pass needs to calculate the “primal” value, and we can request the function to return both.</p>
+<p>Enzyme provides <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/">convenience functions</a> to create zero-initialized shadows for us and to call <code class="docutils literal notranslate"><span class="pre">autodiff</span></code> with common patterns.</p>
+<p>Following that documentation, we define a scalar valued function of a vector input.
+Reverse mode first evaluates the function. With <code class="docutils literal notranslate"><span class="pre">ReverseWithPrimal</span></code> we can request both its value and the gradient.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">rosenbrock</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">1.0</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="o">^</span><span class="mi">2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">^</span><span class="mi">2</span><span class="p">)</span><span class="o">^</span><span class="mi">2</span>
@@ -772,7 +808,7 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <span class="c"># Use Reverse-mode AD</span>
 <span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">]</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">gradient</span><span class="p">(</span><span class="n">Reverse</span><span class="p">,</span><span class="w"> </span><span class="n">rosenbrock</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
-<span class="c"># Return a tuple with the &quot;primal&quot; (i.e., function value) and grad</span>
+<span class="c"># Return a tuple with the "primal" (i.e., function value) and grad</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">gradient</span><span class="p">(</span><span class="n">ReverseWithPrimal</span><span class="p">,</span><span class="w"> </span><span class="n">rosenbrock</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">);</span>
 </pre></div>
 </div>
@@ -792,7 +828,8 @@ all of the basic operations.  Each definition then has the chain-rule built into
 <p>With a preallocated gradient vector, we can use an in-place version</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># or just zeros(size(x)), but this is more bulletproof</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="c"># zeros(size(x)) also works here. make_zero preserves the type of x.</span>
+<span class="n">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 <span class="n">gradient!</span><span class="p">(</span><span class="n">Reverse</span><span class="p">,</span><span class="w"> </span><span class="n">dx</span><span class="p">,</span><span class="w"> </span><span class="n">rosenbrock</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">dx</span><span class="p">;</span>
 </pre></div>
@@ -804,7 +841,7 @@ all of the basic operations.  Each definition then has the chain-rule built into
 </div>
 </div>
 </div>
-<p>Similarly, we can execute forward-mode AD to get the gradient. Unlike Reverse mode, this calls <code class="docutils literal notranslate"><span class="pre">autodiff</span></code> for each input dimension.</p>
+<p>Similarly, we can execute forward-mode AD to get the gradient. We need one seed per input, and Enzyme can batch these seeds.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="nd">@show</span><span class="w"> </span><span class="n">gradient</span><span class="p">(</span><span class="n">Forward</span><span class="p">,</span><span class="w"> </span><span class="n">rosenbrock</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">])</span>
@@ -824,7 +861,7 @@ all of the basic operations.  Each definition then has the chain-rule built into
 </div>
 </div>
 </div>
-<p>In the case of vector-valued functions, we can fill a Jacobian matrix. If calling with <code class="docutils literal notranslate"><span class="pre">Forward</span></code>, each column of the Jacobian is filled in a separate pass. If calling with <code class="docutils literal notranslate"><span class="pre">Reverse</span></code>, each row is filled in a separate pass.</p>
+<p>In the case of vector-valued functions, we can fill a Jacobian matrix. Each forward seed along a coordinate axis selects a column, and each reverse seed along an output axis selects a row.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[(</span><span class="mf">1.0</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="o">^</span><span class="mi">2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">^</span><span class="mi">2</span><span class="p">)</span><span class="o">^</span><span class="mi">2</span><span class="p">;</span>
@@ -848,12 +885,14 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 </div>
 </div>
 </div>
-<p>See <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/dev/#Hessian-Vector-Product-Convenience-functions">here</a> for more examples such as Hessian-vector products.</p>
+<p>See the <a class="reference external" href="https://enzymead.github.io/Enzyme.jl/stable/#Hessian-Vector-Product-Convenience-functions">Enzyme documentation</a> for examples of Hessian-vector products.</p>
 </section>
 <section id="forward-mode">
 <h3><span class="section-number">7.3.12. </span>Forward Mode<a class="headerlink" href="#forward-mode" title="Permalink to this heading">#</a></h3>
 <p>Forward mode propagates derivatives alongside the primal calculation. It is ideal for low-dimensional inputs.</p>
-<p><strong>Key difference from Reverse mode:</strong> In Forward mode, <code class="docutils literal notranslate"><span class="pre">dx</span></code> is the <strong>input tangent</strong> (seed direction), and the derivative is <strong>returned</strong>. In Reverse mode, gradients are <strong>accumulated into</strong> <code class="docutils literal notranslate"><span class="pre">dx</span></code>.</p>
+<p>For <span class="math notranslate nohighlight">\(f(x,y) = x^\top y\)</span>, holding <span class="math notranslate nohighlight">\(y\)</span> fixed and perturbing <span class="math notranslate nohighlight">\(x\)</span> in direction <span class="math notranslate nohighlight">\(dx\)</span> gives <span class="math notranslate nohighlight">\(y^\top dx\)</span>.
+In forward mode, <code class="docutils literal notranslate"><span class="pre">dx</span></code> is the <strong>input tangent</strong> (seed direction) and <code class="docutils literal notranslate"><span class="pre">autodiff</span></code> returns the directional derivative.
+In reverse mode, the gradient with respect to the input vector is <strong>accumulated into</strong> <code class="docutils literal notranslate"><span class="pre">dx</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">using</span><span class="w"> </span><span class="n">Enzyme</span><span class="p">,</span><span class="w"> </span><span class="n">LinearAlgebra</span>
@@ -863,14 +902,14 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 <span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0</span><span class="p">]</span>
 <span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.5</span><span class="p">]</span>
 
-<span class="c"># Forward mode: dx is the INPUT tangent (seed), derivative is RETURNED</span>
+<span class="c"># In forward mode, dx is the input tangent (seed direction).</span>
 <span class="c"># Seed with ones to get directional derivative in direction of all-ones</span>
 <span class="n">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ones</span><span class="p">(</span><span class="n">size</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
 
 <span class="c"># autodiff returns the derivative for scalar-valued functions</span>
 <span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">autodiff</span><span class="p">(</span><span class="n">Forward</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">dx</span><span class="p">),</span><span class="w"> </span><span class="n">Const</span><span class="p">(</span><span class="n">y</span><span class="p">))</span>
 
-<span class="c"># result contains the directional derivative: ∂f/∂x · dx = sum(y .* dx) = 3.0</span>
+<span class="c"># The returned tuple contains the directional derivative sum(y .* dx) = 3.0</span>
 <span class="nd">@show</span><span class="w"> </span><span class="n">result</span>
 </pre></div>
 </div>
@@ -887,11 +926,13 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 </div>
 </div>
 </div>
-<p>For scalar outputs, Forward mode returns the directional derivative <span class="math notranslate nohighlight">\(\nabla f \cdot dx\)</span>. To get individual partial derivatives, you would need multiple passes with different seed vectors (e.g., unit vectors), which is why Reverse mode is preferred for gradients of scalar-valued functions with many inputs.</p>
+<p>For individual partial derivatives we need different seed vectors, such as the coordinate vectors.
+This is why reverse mode is often preferred for gradients of scalar-valued functions with many inputs.</p>
 </section>
 <section id="reverse-mode">
 <h3><span class="section-number">7.3.13. </span>Reverse Mode<a class="headerlink" href="#reverse-mode" title="Permalink to this heading">#</a></h3>
-<p>Reverse mode computes the gradient of the output with respect to <em>all</em> inputs in a single pass.</p>
+<p>Reverse mode computes the gradient of a scalar output with respect to <em>all</em> active inputs in a single reverse pass.
+For <span class="math notranslate nohighlight">\(f(x,y) = \sum_i (x_i^2 + y_i)\)</span>, the two gradients are <span class="math notranslate nohighlight">\(2x\)</span> and a vector of ones.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="c"># Define function</span>
@@ -901,15 +942,15 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 <span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">0.5</span><span class="p">]</span>
 
 <span class="c"># 1. Initialize Shadows with Zeros</span>
-<span class="n">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># ∂f/∂x will accumulate here</span>
-<span class="n">dy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="c"># ∂f/∂y will accumulate here</span>
+<span class="n">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="c"># The gradient with respect to x accumulates here</span>
+<span class="n">dy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="c"># The gradient with respect to y accumulates here</span>
 
 <span class="c"># 2. Call autodiff</span>
 <span class="c"># In this case we find the gradient for all arguments</span>
 <span class="n">autodiff</span><span class="p">(</span><span class="n">Reverse</span><span class="p">,</span><span class="w"> </span><span class="n">calc</span><span class="p">,</span><span class="w"> </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">dx</span><span class="p">),</span><span class="w"> </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">dy</span><span class="p">))</span>
 
 <span class="nd">@show</span><span class="w"> </span><span class="n">dx</span><span class="w">  </span><span class="c"># Should be 2*x -&gt; [2.0, 4.0, 6.0]</span>
-<span class="nd">@show</span><span class="w"> </span><span class="n">dy</span><span class="p">;</span><span class="w">  </span><span class="c"># Should be 1.0 -&gt; [1.0, 1.0, 1.0]</span>
+<span class="nd">@show</span><span class="w"> </span><span class="n">dy</span><span class="p">;</span><span class="w"> </span><span class="c"># Should be a vector of ones -&gt; [1.0, 1.0, 1.0]</span>
 </pre></div>
 </div>
 </div>
@@ -922,7 +963,8 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 </div>
 </div>
 </div>
-<p>Since it requires calculating the primal in the forward pass, you can request it to be returned, as with the convenience functions, and then examine the shadows.</p>
+<p>Since the forward pass calculates the primal value, we can request it with <code class="docutils literal notranslate"><span class="pre">ReverseWithPrimal</span></code> and then examine the shadows.
+We start with fresh zero shadows for this call.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="n">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
@@ -940,17 +982,21 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 </section>
 <section id="handling-mutation-and-buffers">
 <h3><span class="section-number">7.3.14. </span>Handling Mutation and Buffers<a class="headerlink" href="#handling-mutation-and-buffers" title="Permalink to this heading">#</a></h3>
-<p>This is the most common pitfall. If a function modifies an argument (like <code class="docutils literal notranslate"><span class="pre">out</span></code> or a workspace buffer), both the Primal and Shadow must be valid.</p>
+<p>If a function modifies an output or workspace that carries derivatives, both its primal and its shadow must be available.</p>
+<p>Suppose we evaluate <span class="math notranslate nohighlight">\(L(A,x) = \sum_i (Ax)_i\)</span> using <code class="docutils literal notranslate"><span class="pre">y</span></code> to store <span class="math notranslate nohighlight">\(Ax\)</span>.
+Although we only want derivatives with respect to <code class="docutils literal notranslate"><span class="pre">A</span></code> and <code class="docutils literal notranslate"><span class="pre">x</span></code>, the derivative passes through <code class="docutils literal notranslate"><span class="pre">y</span></code>.
+We therefore give <code class="docutils literal notranslate"><span class="pre">y</span></code> a shadow as well.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">function</span><span class="w"> </span><span class="n">axpy!</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
+<div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="c"># 1. Store the matrix-vector product in y</span>
+<span class="k">function</span><span class="w"> </span><span class="n">matvec!</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
 <span class="w">    </span><span class="n">mul!</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">nothing</span>
 <span class="k">end</span>
 
 <span class="c"># 2. Loss calls the mutating function, but returns a scalar (the loss).</span>
 <span class="k">function</span><span class="w"> </span><span class="n">compute_loss!</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
-<span class="w">    </span><span class="n">axpy!</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
+<span class="w">    </span><span class="n">matvec!</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="c"># We want the gradient of THIS scalar</span>
 <span class="k">end</span>
 
@@ -960,21 +1006,21 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 <span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">zeros</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 
 <span class="c"># Setup Shadows</span>
-<span class="c"># Enzyme will calculate ∂(sum)/∂y and populate dy for us.</span>
+<span class="c"># The reverse pass needs a shadow for y to pass derivatives to A and x</span>
 <span class="n">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 <span class="n">dA</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">A</span><span class="p">)</span>
 <span class="n">dy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Enzyme</span><span class="o">.</span><span class="n">make_zero</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
 
 <span class="c"># 3. Calculate Gradient</span>
-<span class="c">#    We differentiate &#39;compute_loss!&#39;.</span>
-<span class="c">#    Since it returns a scalar (Active), Enzyme automatically seeds it with 1.0.</span>
-<span class="n">autodiff</span><span class="p">(</span><span class="n">Reverse</span><span class="p">,</span><span class="w"> </span><span class="n">compute_loss!</span><span class="p">,</span>
-<span class="w">         </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">dy</span><span class="p">),</span><span class="w">   </span><span class="c"># Intermediate buffer (Enzyme handles the backprop!)</span>
-<span class="w">         </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">dA</span><span class="p">),</span><span class="w">   </span><span class="c"># Parameter we want gradient for</span>
-<span class="w">         </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">dx</span><span class="p">))</span>
+<span class="c">#    We differentiate 'compute_loss!'.</span>
+<span class="c">#    Enzyme automatically seeds the scalar return value (Active) with 1.0.</span>
+<span class="n">autodiff</span><span class="p">(</span><span class="n">Reverse</span><span class="p">,</span><span class="w"> </span><span class="n">compute_loss!</span><span class="p">,</span><span class="w"> </span><span class="n">Active</span><span class="p">,</span>
+<span class="w">         </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">dy</span><span class="p">),</span><span class="w">   </span><span class="c"># Intermediate buffer and its shadow</span>
+<span class="w">         </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">dA</span><span class="p">),</span><span class="w">   </span><span class="c"># Gradient with respect to the matrix</span>
+<span class="w">         </span><span class="n">Duplicated</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">dx</span><span class="p">))</span><span class="w">   </span><span class="c"># Gradient with respect to the vector</span>
 
-<span class="nd">@show</span><span class="w"> </span><span class="n">dx</span><span class="w">   </span><span class="c"># ∂(sum(y))/∂x</span>
-<span class="nd">@show</span><span class="w"> </span><span class="n">dA</span><span class="p">;</span><span class="w">  </span><span class="c"># ∂(sum(y))/∂A</span>
+<span class="nd">@show</span><span class="w"> </span><span class="n">dx</span><span class="w">   </span><span class="c"># A' * ones(2) = [2.0, 3.0]</span>
+<span class="nd">@show</span><span class="w"> </span><span class="n">dA</span><span class="p">;</span><span class="w">  </span><span class="c"># ones(2) * x' = [1.0 1.0; 1.0 1.0]</span>
 </pre></div>
 </div>
 </div>
@@ -987,6 +1033,9 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 </div>
 </div>
 </div>
+<p>During the reverse pass, <code class="docutils literal notranslate"><span class="pre">sum</span></code> contributes a vector of ones to <code class="docutils literal notranslate"><span class="pre">dy</span></code>.
+The reverse of <code class="docutils literal notranslate"><span class="pre">mul!</span></code> uses those ones to accumulate the gradients in <code class="docutils literal notranslate"><span class="pre">dx</span></code> and <code class="docutils literal notranslate"><span class="pre">dA</span></code>.
+Since <code class="docutils literal notranslate"><span class="pre">mul!</span></code> overwrites <code class="docutils literal notranslate"><span class="pre">y</span></code>, the loss is independent of its initial contents and <code class="docutils literal notranslate"><span class="pre">dy</span></code> is zero on return.</p>
 </section>
 </section>
 <section id="exercises">
@@ -999,7 +1048,7 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">struct</span> <span class="kt">DualNumber</span><span class="p">{</span><span class="kt">T</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;:</span><span class="w"> </span><span class="kt">Real</span>
 <span class="w">    </span><span class="n">val</span><span class="o">::</span><span class="kt">T</span>
-<span class="w">    </span><span class="n">ϵ</span><span class="o">::</span><span class="kt">T</span>
+<span class="w">    </span><span class="n">deriv</span><span class="o">::</span><span class="kt">T</span>
 <span class="k">end</span>
 </pre></div>
 </div>
@@ -1010,14 +1059,16 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-julia notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="n">Base</span><span class="o">:</span><span class="w"> </span><span class="o">+</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="p">,</span><span class="w"> </span><span class="o">^</span><span class="p">,</span><span class="w"> </span><span class="n">exp</span>
-<span class="o">+</span><span class="p">(</span><span class="n">x</span><span class="o">::</span><span class="kt">DualNumber</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="o">::</span><span class="kt">DualNumber</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DualNumber</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">val</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="o">.</span><span class="n">val</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">.</span><span class="n">ϵ</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="o">.</span><span class="n">ϵ</span><span class="p">)</span><span class="w">  </span><span class="c"># dual addition</span>
-<span class="o">+</span><span class="p">(</span><span class="n">x</span><span class="o">::</span><span class="kt">DualNumber</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="o">::</span><span class="kt">Number</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DualNumber</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">val</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">.</span><span class="n">ϵ</span><span class="p">)</span><span class="w">  </span><span class="c"># i.e. scalar addition, not dual</span>
-<span class="o">+</span><span class="p">(</span><span class="n">a</span><span class="o">::</span><span class="kt">Number</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">::</span><span class="kt">DualNumber</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DualNumber</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">val</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">.</span><span class="n">ϵ</span><span class="p">)</span><span class="w">  </span><span class="c"># i.e. scalar addition, not dual</span>
+<span class="c"># Add the values and their derivatives for two dual numbers</span>
+<span class="o">+</span><span class="p">(</span><span class="n">x</span><span class="o">::</span><span class="kt">DualNumber</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="o">::</span><span class="kt">DualNumber</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DualNumber</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">val</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="o">.</span><span class="n">val</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">.</span><span class="n">deriv</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="o">.</span><span class="n">deriv</span><span class="p">)</span>
+<span class="c"># Adding a scalar leaves the derivative unchanged</span>
+<span class="o">+</span><span class="p">(</span><span class="n">x</span><span class="o">::</span><span class="kt">DualNumber</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="o">::</span><span class="kt">Number</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DualNumber</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">val</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">.</span><span class="n">deriv</span><span class="p">)</span>
+<span class="o">+</span><span class="p">(</span><span class="n">a</span><span class="o">::</span><span class="kt">Number</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">::</span><span class="kt">DualNumber</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>+ (generic function with 259 methods)
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>+ (generic function with 239 methods)
 </pre></div>
 </div>
 </div>
@@ -1377,6 +1428,11 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
    46. Differentiable Filters
   </a>
  </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../differentiable_economics/differentiable_perturbations.html">
+   47. Differentiable Perturbations
+  </a>
+ </li>
 </ul>
 <p aria-level="2" class="caption" role="heading">
  <span class="caption-text">
@@ -1386,12 +1442,12 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
 <ul class="nav bd-sidenav nav sidenav_l1">
  <li class="toctree-l1">
   <a class="reference internal" href="../continuous_time/seir_model.html">
-   47. Modeling COVID 19 with Differential Equations
+   48. Modeling COVID 19 with Differential Equations
   </a>
  </li>
  <li class="toctree-l1">
   <a class="reference internal" href="../continuous_time/covid_sde.html">
-   48. Modeling Shocks in COVID 19 with Stochastic Differential Equations
+   49. Modeling Shocks in COVID 19 with Stochastic Differential Equations
   </a>
  </li>
 </ul>
@@ -1516,7 +1572,6 @@ jacobian(ReverseWithPrimal, f, x) = (derivs = ([-400.0 200.0; 2.0 1.0],), val = 
                     <li data-tippy-content="Increase font size" class="btn__plus"><i data-feather="plus-circle"></i></li>
                     <li data-tippy-content="Decrease font size" class="btn__minus"><i data-feather="minus-circle"></i></li>
                     <li data-tippy-content="Change contrast" class="btn__contrast"><i data-feather="sunset"></i></li>
-                    <li data-tippy-content="Download Notebook"><a href="/_notebooks/more_julia/auto_differentiation.ipynb" download><i data-feather="download-cloud"></i></a></li>
                     <li class="settings-button" id="settingsButton"><div data-tippy-content="Launch Notebook"><i data-feather="play-circle"></i></div></li>
                         <li data-tippy-content="Download PDF" onClick="window.print()"><i data-feather="file"></i></li>
                     <li data-tippy-content="View Source"><a target="_blank" href="https://github.com/quantecon/lecture-julia.myst/blob/main/lectures/more_julia/auto_differentiation.md" download><i data-feather="github"></i></a></li>

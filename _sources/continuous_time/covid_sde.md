@@ -63,51 +63,6 @@ using Test # Put this before any code in the lecture.
 In addition, we will be exploring packages within the [SciML ecosystem](https://github.com/SciML/) and
 others covered in previous lectures
 
-# {index}`Modeling Shocks in COVID 19 with Stochastic Differential Equations <single: Modeling Shocks in COVID 19 with Stochastic Differential Equations>`
-
-```{contents} Contents
-:depth: 2
-```
-
-## Overview
-
-Coauthored with Chris Rackauckas
-
-This lecture continues the analyzing of the COVID-19 pandemic established in {doc}`this lecture <seir_model>`.
-
-As before, the model is inspired by
-*  Notes from [Andrew Atkeson](https://sites.google.com/site/andyatkeson/) and [NBER Working Paper No. 26867](https://www.nber.org/papers/w26867)
-* [Estimating and Forecasting Disease Scenarios for COVID-19 with an SIR Model](https://www.nber.org/papers/w27335) by Andrew Atkeson, Karen Kopecky and Tao Zha
-* [Estimating and Simulating a SIRD Model of COVID-19 for Many Countries, States, and Cities](https://www.nber.org/papers/w27128) by Jesús Fernández-Villaverde and Charles I. Jones
-* Further variations on the classic SIR model in Julia  [here](https://github.com/epirecipes/sir-julia).
-
-Here we extend the model to include policy-relevant aggregate shocks.
-
-### Continuous-Time Stochastic Processes
-
-In continuous-time, there is an important distinction between randomness that leads to continuous paths vs. those which have ([almost surely right-continuous](https://en.wikipedia.org/wiki/C%C3%A0dl%C3%A0g)) jumps in their paths.  The most tractable of these includes the theory of [Levy Processes](https://en.wikipedia.org/wiki/L%C3%A9vy_process).
-
-Among the appealing features of Levy Processes is that they fit well into the sorts of Markov modeling techniques that economists tend to use in discrete time, and usually fulfill the measurability required for calculating expected present discounted values.
-
-Unlike in discrete-time, where a modeller has license to be creative, the rules of continuous-time stochastic processes are much stricter.  One can show that a Levy process's noise can be decomposed into two portions:
-
-1. [Weiner Processes](https://en.wikipedia.org/wiki/Wiener_process) (as known as Brownian Motion) which leads to a diffusion equations, and is the only continuous-time Levy process with continuous paths
-1. [Poisson Processes](https://en.wikipedia.org/wiki/Poisson_point_process) with an arrival rate of jumps in the variable.
-
-Every other Levy Process can be represented by these building blocks (e.g. a [Diffusion Process](https://en.wikipedia.org/wiki/Diffusion_process) such as Geometric Brownian Motion is a transformation of a Weiner process, a [jump diffusion](https://en.wikipedia.org/wiki/Jump_diffusion#In_economics_and_finance) is a diffusion process with a Poisson arrival of jumps, and a continuous-time markov chain (CMTC) is a Poisson process jumping between a finite number of states).
-
-In this lecture, we will examine shocks driven by transformations of Brownian motion, as the prototypical Stochastic Differential Equation (SDE).
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-using Test # Put this before any code in the lecture.
-```
-
-In addition, we will be exploring packages within the [SciML ecosystem](https://github.com/SciML/) and
-others covered in previous lectures
-
 ```{code-cell} julia
 ---
 tags: [hide-output]
@@ -347,7 +302,7 @@ tags: [remove-cell]
     @test sol_1[1, end] ≈ 0.34813470404712177
     @test sol_1[4, end] ≈ 0.006459495184292572
     @test sol_1[5, end] ≈ 1.5159227863101612
-    @test sum(sol_1[end][1:4]) ≈ 1.0 atol = 1e-6
+    @test sum(sol_1[1:4, end]) ≈ 1.0 atol = 1e-6
 end
 ```
 
@@ -569,11 +524,11 @@ plot!(sol_late; idxs = [5, 1, 2, 4],
 tags: [remove-cell]
 ---
 @testset "Lockdown Trajectories (seed=42)" begin
-    @test sol_early[1, end] ≈ 0.21759884096926546
-    @test sol_early[4, end] ≈ 0.0076782625797112885
-    @test sol_late[1, end] ≈ 0.2176937939731066
-    @test sol_late[4, end] ≈ 0.007802737034823627
-    @test sum(sol_early[end][1:4]) ≈ 1.0 atol = 1e-6
+    @test sol_early[1, end] ≈ 0.21591928915281797
+    @test sol_early[4, end] ≈ 0.007689781826436446
+    @test sol_late[1, end] ≈ 0.21721736470441938
+    @test sol_late[4, end] ≈ 0.007811101988468552
+    @test sum(sol_early[1:4, end]) ≈ 1.0 atol = 1e-6
 end
 ```
 
@@ -632,11 +587,11 @@ This shows that there are significant differences after a year, but by 550 days 
 
 In the above code given the return from `solve` on an `EnsembleProblem` , e.g. `ensemble_sol = solve(...)`
 
-* You can access the i'th simulation as `ensemble_sol[i]`, which then has all of the standard [solution handling](https://diffeq.sciml.ai/stable/basics/solution/) features
-* You can evaluate at a real time period, `t`, with `ensemble_sol[i](t)`.  Or access the 4th element with `ensemble_sol[i](t)[4]`
+* You can access the i'th simulation as `ensemble_sol.u[i]`, which then has all of the standard [solution handling](https://diffeq.sciml.ai/stable/basics/solution/) features
+* You can evaluate at a real time period, `t`, with `ensemble_sol.u[i](t)`.  Or access the 4th element with `ensemble_sol.u[i](t)[4]`
 * If the `t` was not exactly one of the `saveat` values (if specified) or the adaptive timesteps (if it was not), then it will use interpolation
-* Alternatively, to access the results of the ODE as a grid exactly at the timesteps, where `j` is timestep index, use `ensemble_sol[i][j]` or the 4th element with `ensemble_sol[i][4, j]`
-* Warning: unless you have chosen a `saveat` grid, the timesteps will not be aligned between simulations.   That is, `ensemble_sol[i_1].t` wouldn't match `ensemble_sol[i_2].t`.  In that case, use interpolation with `ensemble_sol[i_1](t)` etc.
+* Alternatively, to access the results of the ODE as a grid exactly at the timesteps, where `j` is timestep index, use `ensemble_sol.u[i][:, j]` or the 4th element with `ensemble_sol.u[i][4, j]`
+* Warning: unless you have chosen a `saveat` grid, the timesteps will not be aligned between simulations.   That is, `ensemble_sol.u[i_1].t` wouldn't match `ensemble_sol.u[i_2].t`.  In that case, use interpolation with `ensemble_sol.u[i_1](t)` etc.
 
 ## Reinfection
 
