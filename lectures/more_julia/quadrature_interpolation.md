@@ -245,18 +245,76 @@ W_h3 = draw_samples(100, 6, :hermite3)
        for (p, target) in enumerate((0.0, 1.0, 0.0, 3.0, 0.0))]
 ```
 
-We compare the four schemes on two $1/N$-scaled test functions $f : \mathbb{R}^N \to \mathbb{R}$:
+### Test Functions and Control-Variate Baselines
 
-* **Scaled shifted norm:** $f_{\text{norm}}(x) = \|x + \mathbf{1}_N\|_2 / \sqrt{N}$, where shifting by $+1$ breaks even symmetry $f(-x) = f(x)$ (which would otherwise double `:antithetic` variance and give `:rademacher` zero variance).
-* **Generalized mean with pointwise max:** $f_{\text{gm}}(x) = \bigl(\frac{1}{N}\sum_{n=1}^N \max(0, x_n)^\nu\bigr)^{1/\nu}$ with $\nu = 0.75$, which introduces a kink at zero.
+We compare the four schemes on two $1/N$-scaled test functions $f : \mathbb{R}^N \to \mathbb{R}$ of the form $f(x) = g(\bar{y}(x))$, where $\bar{y}(x) = \frac{1}{N}\sum_{n=1}^N y(x_n)$ has a known analytical mean $\mu_y = \mathbb{E}[y(X_n)]$ under $X \sim \mathcal{N}(0, I_N)$.
+To measure small biases accurately without millions of Monte Carlo draws, we define the first-order control-variate integrand
 
-To measure bias accurately, we compute baseline expectations $\mathbb{E}[f(X)]$ using $M_{\text{base}} = 4000$ antithetic draws with first-order control variates.
+$$
+f_{\text{cv}}(x) = f(x) - g'(\mu_y)\bigl(\bar{y}(x) - \mu_y\bigr), \qquad \mathbb{E}[f_{\text{cv}}(X)] = \mathbb{E}[f(X)].
+$$
+
+Because $\mathbb{E}[\bar{y}(X) - \mu_y] = 0$, subtracting this first-order Taylor term around $\mu_y$ keeps the baseline estimator unbiased while canceling the leading $O(1/N)$ variance, allowing $M_{\text{base}} = 4000$ antithetic draws to yield tight baseline expectations.
+
+#### Scaled Shifted Norm
+
+Shifting $x$ by $+1$ breaks even symmetry $f(-x) = f(x)$ (which would otherwise double `:antithetic` variance and give `:rademacher` zero variance):
+
+$$
+f_{\text{norm}}(x) = \frac{\|x + \mathbf{1}_N\|_2}{\sqrt{N}} = \sqrt{\bar{y}_{\text{norm}}(x)}, \qquad \bar{y}_{\text{norm}}(x) = \frac{1}{N}\sum_{n=1}^N (x_n + 1)^2 = f_{\text{norm}}(x)^2.
+$$
+
+With $g(u) = \sqrt{u}$ and $\mu_{\text{norm},y} = \mathbb{E}[(X_n + 1)^2] = 2$, we have $g'(2) = \frac{1}{2\sqrt{2}}$, giving
+
+$$
+f_{\text{norm,cv}}(x) = f_{\text{norm}}(x) - \frac{f_{\text{norm}}(x)^2 - 2}{2\sqrt{2}}.
+$$
 
 ```{code-cell} julia
 f_norm(x) = sqrt(mean(v -> (v + 1.0)^2, x))
 
-f_gm(x, nu = 0.75) = mean(v -> max(0.0, v)^nu, x)^(1 / nu)
+function f_norm_cv(x)
+    f_val = f_norm(x)
+    return f_val - (f_val^2 - 2.0) / (2 * sqrt(2))
+end
+```
 
+#### Generalized Mean with Pointwise Max
+
+For $\nu > 0$ (setting $\nu = 0.75$), the pointwise $\max$ introduces a non-smooth kink at zero:
+
+$$
+f_{\text{gm}}(x; \nu) = \left(\bar{y}_{\text{gm}}(x; \nu)\right)^{1/\nu}, \qquad \bar{y}_{\text{gm}}(x; \nu) = \frac{1}{N}\sum_{n=1}^N \max(0, x_n)^\nu = f_{\text{gm}}(x; \nu)^\nu.
+$$
+
+For $X_n \sim \mathcal{N}(0, 1)$, the exact inner moment is
+
+$$
+\mu_y(\nu) = \mathbb{E}[\max(0, X_n)^\nu] = \frac{2^{\nu/2 - 1}}{\sqrt{\pi}}\,\Gamma\!\left(\frac{\nu + 1}{2}\right)
+$$
+
+and $g(u) = u^{1/\nu}$ has $g'(\mu_y(\nu)) = \frac{\mu_y(\nu)^{1/\nu - 1}}{\nu}$, giving
+
+$$
+f_{\text{gm,cv}}(x; \nu) = f_{\text{gm}}(x; \nu) - \frac{\mu_y(\nu)^{1/\nu - 1}}{\nu}\bigl(f_{\text{gm}}(x; \nu)^\nu - \mu_y(\nu)\bigr).
+$$
+
+```{code-cell} julia
+f_gm(x, nu = 0.75) = mean(v -> max(0.0, v)^nu, x)^(1 / nu)
+mu_y(nu = 0.75) = 2.0^(nu / 2 - 1) / sqrt(pi) * gamma((nu + 1) / 2)
+
+function f_gm_cv(x, nu = 0.75)
+    f_val = f_gm(x, nu)
+    mu = mu_y(nu)
+    return f_val - (mu^(1 / nu - 1) / nu) * (f_val^nu - mu)
+end
+```
+
+### Variance, Bias, and RMSE Experiments
+
+We compute the baseline expectations using $M_{\text{base}} = 4000$ antithetic draws with `f_norm_cv` and `f_gm_cv`, and define `mc_stats` to evaluate sample variance, absolute bias, and RMSE across schemes.
+
+```{code-cell} julia
 function mc_stats(N, M, scheme, R, mu_norm, mu_gm)
     est_norm = zeros(R)
     est_gm = zeros(R)
@@ -278,18 +336,12 @@ Ns = [32, 64, 128, 256, 512, 1024, 2048]
 schemes = (:raw, :antithetic, :rademacher, :hermite3)
 
 M_base = 4000
-nu = 0.75
-mu_y = 2.0^(nu / 2 - 1) / sqrt(pi) * gamma((nu + 1) / 2)
 base_norm = zeros(length(Ns))
 base_gm = zeros(length(Ns))
 for j in eachindex(Ns)
     X = draw_samples(Ns[j], M_base, :antithetic)
-    base_norm[j] = mean(c -> f_norm(c) -
-                             (mean(v -> v^2, c) - 1.0) / (2 * sqrt(2)),
-                        eachcol(X))
-    base_gm[j] = mean(c -> f_gm(c, nu) -
-                           (mean(v -> max(0.0, v)^nu, c) - mu_y) *
-                           (mu_y^(1 / nu - 1) / nu), eachcol(X))
+    base_norm[j] = mean(f_norm_cv, eachcol(X))
+    base_gm[j] = mean(f_gm_cv, eachcol(X))
 end
 ```
 
@@ -398,6 +450,15 @@ using Test
     end
     @test res_N[4][4].var_norm < res_N[2][4].var_norm < res_N[1][4].var_norm
     @test res_N[4][4].var_gm < res_N[2][4].var_gm < res_N[1][4].var_gm
+
+    @test isapprox(mu_y(1.0), 1 / sqrt(2 * pi); atol = 1e-12)
+    X_cv = draw_samples(256, 2000, :raw)
+    @test var(f_norm_cv.(eachcol(X_cv))) < 1e-2 * var(f_norm.(eachcol(X_cv)))
+    @test var(f_gm_cv.(eachcol(X_cv))) < 1e-2 * var(f_gm.(eachcol(X_cv)))
+    @test isapprox(mean(f_norm_cv, eachcol(X_cv)), base_norm[4]; atol = 5e-4)
+    @test isapprox(mean(f_gm_cv, eachcol(X_cv)), base_gm[4]; atol = 5e-4)
+    @test isapprox(mean(f_norm, eachcol(X_cv)), base_norm[4]; atol = 1e-2)
+    @test isapprox(mean(f_gm, eachcol(X_cv)), base_gm[4]; atol = 1e-2)
 end
 ```
 
