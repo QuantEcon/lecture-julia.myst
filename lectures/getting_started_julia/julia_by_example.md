@@ -53,10 +53,10 @@ Assuming that you followed  {doc}`our getting started lecture <../getting_starte
 More generally, there are two ways to install packages and versions (where the first method is discouraged, since Julia provides a state-of-the-art setup for reproducible environments)
 
 1. `add` the packages directly into your global installation (e.g. `Pkg.add("MyPackage")` or `] add MyPackage`) without any project activated.
-   - We [installed](intro_repl) the `IJulia` package in this way, since it must be accessible in every project.
+   - We {ref}`installed <intro_repl>` the `IJulia` package in this way, since it must be accessible in every project.
    - As a reminder, the `]` enters the package mode, and with some terminals you can directly copy in the whole `] add MyPackage` string.
 2. using a directory with a `Project.toml` and `Manifest.toml` files, which provides an isolated set of packages for a particular project.
-   - If you load a jupyter notebook, it will automatically look up the tree for the project files to activate, but will not automatically install them.  This can be done with `] instantiate`, as we did in our [installation](install_packages)
+   - If you load a jupyter notebook, it will automatically look up the tree for the project files to activate, but will not automatically install them.  This can be done with `] instantiate`, as we did in our {ref}`installation <install_packages>`.
    - The project files can be in parent folders relative to the notebooks and sourcecode.
 
 
@@ -108,9 +108,12 @@ The function `randn(n)` returns a column vector `n` random draws from a normal d
 
 ```{note}
 As a language intended for mathematical and scientific computing, Julia has
-strong support for using unicode characters.
+strong support for unicode characters (typed in most Julia editors via LaTeX
+tab-completion, such as `\epsilon<TAB>`).
 
-Rather than using a symbol such as `ep` we could have used `ϵ` and many other symbols can be typed in most Julia editor by providing the LaTeX and `<TAB>`, i.e. `\epsilon<TAB>`.
+However, for portability and consistency with the
+[SciML Style Guide](https://github.com/SciML/SciMLStyle), these lectures use
+ASCII identifiers such as `ep`, `alpha`, and `beta`.
 ```
 
 ### Arrays
@@ -186,7 +189,7 @@ The `for` loop then populates this array by successive calls to `randn()`.
 
 Like all code blocks in Julia, the end of the `for` loop code block (which is just one line here) is indicated by the keyword `end`.
 
-The word `in` from the `for` loop can be replaced by either `∈` or `=`.
+Although Julia also allows `=` or `\in<TAB>` in `for` loops, we use `in` for clarity and ASCII portability.
 
 The index variable is looped over for all integers from `1:n` -- but this does not actually create a vector of those indices.
 
@@ -225,14 +228,13 @@ where `ep[1:m]` returns the elements of the vector at indices `1` to `m`.
 Of course, in Julia there are built in functions to perform this calculation which we can compare against
 
 ```{code-cell} julia
-ep_mean ≈ mean(ep[1:m])
-isapprox(ep_mean, mean(ep[1:m])) # equivalent
-ep_mean ≈ sum(ep[1:m]) / m
+isapprox(ep_mean, mean(ep[1:m]))
+isapprox(ep_mean, sum(ep[1:m]) / m)
 ```
 
-In these examples, note the use of `≈` or `isapprox` to test equality, rather than `==`, which is appropriate for integers and other types.
+In these examples, note the use of `isapprox` to test approximate equality, rather than `==`, which is appropriate for integers and other exact types.
 
-Approximately equal, typed with `\approx<TAB>`, is the appropriate way to compare any floating point numbers due to the standard issues of [floating point math](https://floating-point-gui.de/).  Note that `x ≈ y` is the same as `isapprox(x, y)`.
+Comparing floating point numbers with `isapprox(x, y)` (which also has a unicode infix alias typed via `\approx<TAB>`) avoids the standard pitfalls of [floating point math](https://floating-point-gui.de/).
 
 (user_defined_functions)=
 ### User-Defined Functions
@@ -521,7 +523,7 @@ The first problem with this setup is that it depends on being sequentially run -
 
 ```{code-cell} julia
 # better, but still poor style
-function v_fp(beta, ρ, v_iv, tolerance, maxiter)
+function v_fp(beta, p, v_iv, tolerance, maxiter)
     # setup the algorithm
     v_old = v_iv
     normdiff = Inf
@@ -817,7 +819,7 @@ Your hints are as follows:
 
 * If $U$ is a bivariate uniform random variable on the unit square $(0, 1)^2$, then the probability that $U$ lies in a subset $B$ of $(0,1)^2$ is equal to the area of $B$.
 * If $U_1,\ldots,U_n$ are iid copies of $U$, then, as $n$ gets larger, the fraction that falls in $B$ converges to the probability of landing in $B$.
-* For a circle, area = π * $radius^2$.
+* For a circle, $\text{area} = \pi \cdot \text{radius}^2$.
 
 (jbe_ex4)=
 ### Exercise 4
@@ -916,7 +918,7 @@ f(0.1), f_prime(0.1)
 ```
 
 1. Using the `D(f)` operator definition above, implement a version of Newton's method that does not require the user to provide an analytical derivative.
-1. Test the sorts of `f` functions which can be automatically integrated by `ForwardDiff.jl`.
+1. Test the sorts of `f` functions which can be automatically differentiated by `ForwardDiff.jl`.
 
 ## Solutions
 
@@ -989,7 +991,7 @@ end
 
 area_estimate = count / n
 
-print(area_estimate * 4)  # dividing by radius**2
+print(area_estimate * 4)  # dividing by radius^2
 ```
 
 ### Exercise 4
