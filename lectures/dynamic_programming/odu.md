@@ -331,7 +331,6 @@ Here's the value function:
 # Set up the problem and initial guess, solve by VFI
 sp = SearchProblem(; w_grid_size = 100, pi_grid_size = 100)
 v_init = fill(sp.c / (1 - sp.beta), sp.n_w, sp.n_pi)
-f(x) = T(sp, x)
 v = fixedpoint(v -> T(sp, v), v_init).zero
 policy = get_greedy(sp, v)
 
