@@ -163,8 +163,8 @@ using Test # At the head of every lecture.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NLsolve", "Plots", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, SpecialFunctions
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Statistics
 using Distributions, LaTeXStrings, Plots, Interpolations, FastGaussQuadrature, NLsolve
 using Random
 ```
@@ -216,13 +216,6 @@ The code is as follows.
 
 (odu_vfi_code)=
 ```{code-cell} julia
-function gauss_jacobi_dist(F::Beta, N)
-    s, wj = FastGaussQuadrature.gaussjacobi(N, F.β - 1, F.α - 1)
-    x = (s .+ 1) ./ 2
-    C = 2.0^(-(F.α + F.β - 1.0)) / SpecialFunctions.beta(F.α, F.β)
-    return x, C .* wj
-end
-
 function SearchProblem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
                        G_a = 3, G_b = 1.2, w_max = 2.0,
                        w_grid_size = 40, pi_grid_size = 40)
@@ -239,9 +232,9 @@ function SearchProblem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
     w_grid = range(0, w_max, length = w_grid_size)
     pi_grid = range(pi_min, pi_max, length = pi_grid_size)
 
-    nodes, weights = gauss_jacobi_dist(F, 21)  # or G; both share support [0, w_max]
-    nodes .*= w_max
-    weights .*= w_max
+    s, w = FastGaussQuadrature.gausslegendre(21)
+    nodes = 0.5 * w_max .* (s .+ 1)
+    weights = 0.5 * w_max .* w
 
     return (; beta, c, F, G, f,
             g, n_w = w_grid_size, w_max,
@@ -338,7 +331,6 @@ Here's the value function:
 # Set up the problem and initial guess, solve by VFI
 sp = SearchProblem(; w_grid_size = 100, pi_grid_size = 100)
 v_init = fill(sp.c / (1 - sp.beta), sp.n_w, sp.n_pi)
-f(x) = T(sp, x)
 v = fixedpoint(v -> T(sp, v), v_init).zero
 policy = get_greedy(sp, v)
 
@@ -408,7 +400,7 @@ The code takes several minutes to run.
 
 The results fit well with our intuition from section {ref}`looking forward <looking_forward>`.
 
-* The black line in the figure above corresponds to the function $\bar w(\pi)$ introduced there.
+* The boundary between the two regions in the figure above corresponds to the function $\bar w(\pi)$ introduced there.
 * It is decreasing as expected.
 
 ## Take 2: A More Efficient Method
@@ -610,6 +602,33 @@ tags: [remove-cell]
     @test w_bar[end] ≈ 1.5503726080138507
     # w_bar should be decreasing in pi (higher pi = more weight on worse dist)
     @test all(diff(w_bar) .< 0)
+
+    # Non-uniform F regression: quadrature weights and swap symmetry
+    let
+        sp_fg = SearchProblem(; F_a = 2, F_b = 4, G_a = 3, G_b = 1.2,
+                              w_grid_size = 20, pi_grid_size = 25)
+        sp_gf = SearchProblem(; F_a = 3, F_b = 1.2, G_a = 2, G_b = 4,
+                              w_grid_size = 20, pi_grid_size = 25)
+        mass_f = dot(sp_fg.quad_weights, sp_fg.f.(sp_fg.quad_nodes))
+        @test sum(sp_fg.quad_weights) ≈ sp_fg.w_max
+        @test mass_f ≈ 1.0 atol = 1e-3
+
+        res_fg = fixedpoint(x -> res_wage_operator(sp_fg, x),
+                            ones(sp_fg.n_pi))
+        res_gf = fixedpoint(x -> res_wage_operator(sp_gf, x),
+                            ones(sp_gf.n_pi))
+        @test converged(res_fg)
+        @test converged(res_gf)
+        w_bar_fg = res_fg.zero
+        w_bar_gf = res_gf.zero
+        @test w_bar_fg ≈ reverse(w_bar_gf)
+
+        v0 = [w / (1 - sp_fg.beta) + _pi
+              for w in sp_fg.w_grid, _pi in sp_fg.pi_grid]
+        v1_fg = T(sp_fg, v0)
+        v1_gf = T(sp_gf, reverse(v0, dims = 2))
+        @test v1_fg ≈ reverse(v1_gf, dims = 2)
+    end
 end
 ```
 
@@ -647,7 +666,7 @@ Agent(_pi = 1e-3) = Agent(_pi, 1)
 
 function update!(ag, H)
     if ag.employed == 0
-        w = rand(H) * 2   # account for scale in julia
+        w = rand(H) * sp.w_max   # account for scale in julia
         if w >= w_bar(ag._pi)
             ag.employed = 1
         else
