@@ -666,7 +666,7 @@ Agent(_pi = 1e-3) = Agent(_pi, 1)
 
 function update!(ag, H)
     if ag.employed == 0
-        w = rand(H) * 2   # account for scale in julia
+        w = rand(H) * sp.w_max   # account for scale in julia
         if w >= w_bar(ag._pi)
             ag.employed = 1
         else
