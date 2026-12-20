@@ -231,7 +231,7 @@ function consumption_irf(p, sigma; epsilon_0 = 1.0, T = 40)
     A, B = rbc_matrices(p)
     (; g_x, h_x) = klein_map(A, B)
     x = [0.0, sigma * epsilon_0]  # impulse at time 0
-    response = similar(p, T + 1)
+    response = zeros(eltype(p), T + 1)
     for t in 0:T
         response[t + 1] = only(g_x * x)
         x = h_x * x
@@ -266,7 +266,8 @@ Here we use forward mode for the IRF Jacobian, calling both ForwardDiff and Enzy
 tags: [remove-output]
 ---
 J = jacobian(consumption_irf, AutoForwardDiff(), p, Constant(sigma))
-J_enzyme = jacobian(consumption_irf, AutoEnzyme(mode = Enzyme.Forward), p, Constant(sigma));
+J_enzyme = jacobian(consumption_irf, AutoEnzyme(mode = Enzyme.Forward), p,
+                    Constant(sigma));
 ```
 
 ```{code-cell} julia
@@ -354,9 +355,7 @@ Column $t$ of `eta * shocks'` is $\eta\varepsilon_t$, so the first column alread
 
 ```{code-cell} julia
 function rbc_states(h_x, eta, shocks)
-    T_el = promote_type(eltype(h_x), eltype(eta), eltype(shocks))
-    x = Matrix{T_el}(undef, length(eta), length(shocks))
-    mul!(x, eta, shocks')
+    x = eta * shocks'
     @views for t in 2:length(shocks)
         mul!(x[:, t], h_x, x[:, t - 1], 1.0, 1.0)
     end
@@ -424,7 +423,7 @@ function kalman_loglik(theta, observations, fixed)
         loglik -= (length(obs) * log(2 * pi) + logdet(chol) +
                    dot(nu, chol \ nu)) / 2
         # Update with K_t and forecast x_{t+1}
-        K = (chol \ PGt')'
+        K = PGt / chol
         mu = h_x * (mu + K * nu)
         P = h_x * (P - K * PGt') * h_x' + Q
     end
@@ -451,6 +450,27 @@ end
 logpost, grad = value_and_gradient(kalman_logpost, AutoForwardDiff(), theta,
                                    Constant(observations), Constant(fixed))
 logpost
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+using Test
+@testset "AutoEnzyme on kalman_logpost" begin
+    lp_fwd, grad_fwd = value_and_gradient(kalman_logpost,
+                                          AutoEnzyme(mode = Enzyme.Forward),
+                                          theta, Constant(observations),
+                                          Constant(fixed))
+    lp_rev, grad_rev = value_and_gradient(kalman_logpost,
+                                          AutoEnzyme(mode = Enzyme.Reverse),
+                                          theta, Constant(observations),
+                                          Constant(fixed))
+    @test lp_fwd ≈ logpost rtol = 1e-10
+    @test lp_rev ≈ logpost rtol = 1e-10
+    @test grad_fwd ≈ grad rtol = 1e-9
+    @test grad_rev ≈ grad rtol = 1e-9
+end
 ```
 
 ## The Joint Posterior for Parameters and Shocks

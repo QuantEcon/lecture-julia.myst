@@ -176,7 +176,7 @@ $$
         \end{aligned}
 $$
 
-Using the generic programming in Julia, it is easy to define a new dual number type which can encapsulate the pair $(x, x')$ and provide a definitions for
+Using the generic programming in Julia, it is easy to define a new dual number type which can encapsulate the pair $(x, x')$ and provide definitions for
 all of the basic operations.  Each definition then has the chain-rule built into it.
 
 With this approach, the "seed" process is simply the creation of the $\epsilon$ for the underlying variable.
@@ -284,12 +284,12 @@ See [the Lux.jl documentation](https://github.com/LuxDL/Lux.jl?tab=readme-ov-fil
 
 ### Writing Enzyme-Differentiable Code
 
-For efficient numerical code, we often mutate preallocated buffers, avoid hidden allocations, and keep inputs type-stable.
+For small-to-medium problems, ordinary non-mutating functions (and `StaticArrays` for small fixed dimensions) work directly with `gradient` and `autodiff`, as in {doc}`differentiable filters <../differentiable_economics/differentiable_filters>` (and with `jacobian` via `DifferentiationInterface` in {doc}`differentiable perturbations <../differentiable_economics/differentiable_perturbations>`). For larger numerical routines, we often mutate preallocated buffers, avoid hidden allocations, and keep inputs type-stable.
 Enzyme can differentiate functions that allocate temporary arrays, as in its [box model example](https://enzymead.github.io/Enzyme.jl/stable/generated/box/#Define-forward-functions).
 
 In general, these practices also lead to very high-performance Julia code, so making code Enzyme-differentiable and high-performance often go hand-in-hand. However, these tend to be more advanced patterns than an introductory Julia user might be used to.
 
-A common pattern is `f!(out, inputs..., params, cache)` where `params` holds model parameters (often as a named tuple) and `cache` holds temporary work arrays passed last.
+A common pattern when preallocating buffers is `f!(out, inputs..., params, cache)` where `params` holds model parameters (often as a named tuple) and `cache` holds temporary work arrays passed last.
 
 In many cases the biggest change is to use in-place linear algebra. Julia provides in-place versions of many optimized BLAS and LAPACK routines.
 
@@ -375,33 +375,10 @@ Now `z` has its own storage, so changing `z` leaves `x` and `y` unchanged.
 When tracking down the error, check for
 
 - Branches that return either a `Const` array or a `Duplicated` array
-- Broadcast assignments into views, such as `x[:, 1] .= x_0`, especially when arrays of different activities might alias
 - Closures capturing mutable state whose activity is unclear
 
 In these lectures we restructure the code to make the activity clear and leave runtime activity disabled.
 The [Enzyme FAQ](https://enzymead.github.io/Enzyme.jl/stable/faq/#faq-runtime-activity) explains the runtime option and the extra care needed when a mutable result and its shadow share storage.
-
-#### The Manual Loop Workaround
-
-For a plain array-to-array copy, `copyto!(dest, src)` can compile to a memory copy that Enzyme handles directly.
-A broadcast into a view can also involve checks for overlapping storage.
-
-If Enzyme has trouble differentiating an assignment to a column, try writing the same operation as an explicit loop.
-
-```{code-cell} julia
-x_0 = [1.0, 2.0, 3.0]
-x = zeros(length(x_0), 2)
-
-# Copy x_0 into the first column of x
-# Equivalent to x[:, 1] .= x_0 for these separate arrays
-@inbounds for i in eachindex(x_0)
-    x[i, 1] = x_0[i]
-end
-x
-```
-
-Each scalar assignment now has a clear source and destination.
-The broadcast itself works in our {doc}`differentiable dynamics <../differentiable_economics/differentiable_dynamics>` example.
 
 #### General Tips
 - Keep array operations explicit when mixing `Const` and `Duplicated` arguments

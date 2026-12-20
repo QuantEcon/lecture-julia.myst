@@ -48,7 +48,7 @@ After editing any lecture `.md` file, always verify the build:
 Follow the [SciML Style Guide](https://github.com/SciML/SciMLStyle) and local [style.md](style.md). Use SciML formatting conventions: ~80-character line margin, 4-space indentation, YAS-style multi-line argument nesting, spaces around `=` in keyword arguments, no `::Any` on untyped fields, and ASCII identifiers.
 
 ### Naming and Functions
-- Non-mutating vs. mutating: `f` vs. `f!` vs. `f!!` (in-place without out-of-place fallback)
+- Non-mutating vs. mutating: `f` vs. `f!`
 - Use short-form `f(x) = x^2` for one-liners
 - **Never** use `begin` blocks for function definitions
 - **Never** use `f = x -> x^2` unless the lambda is not bound to a name
@@ -119,25 +119,26 @@ When unsure, imitate existing notebooks in `lectures/`.
 
 ## Differentiable Code (Enzyme.jl)
 
-In general, write clean code without worrying about small performance changes. However, when strict control over memory allocations is needed (especially for Enzyme), prioritize zero-allocation patterns.
+Default to clean, type-stable core-Julia code close to the math and high-level `Enzyme.gradient` / `Enzyme.jacobian` (or `DifferentiationInterface`), using `StaticArrays` (`SVector`, `SMatrix`) when dimensions are small and fixed. Use `@views` and `mul!` in lightweight `O(N^2)` state-transition loops, and reserve full preallocated `cache` workspaces for larger dense problems or hot loops where profiling shows allocation/GC overhead matters.
 
 **Primary AD targets:** Enzyme.jl (main), ForwardDiff.jl (occasional)
 
-**Documentation:** https://enzymead.github.io/Enzyme.jl/dev/
+**Documentation:** https://enzymead.github.io/Enzyme.jl/stable/
 
-### Core Requirements
-- Write in-place code without allocations
+### Core Guidelines
 - Functions must be type-stable
-- Preallocate all buffers and pass as arguments
+- Keep array operations explicit when mixing `Const` and `Duplicated` arguments
+- Avoid closures or comprehensions that capture mixed active and `Const` state
+- When preallocating buffers for hot loops, pass them explicitly as `cache`
 
-### Function Signature Convention
+### Function Signature Convention (When Preallocating)
 ```julia
 function name!(out, inputs..., params, cache)
 ```
 Place the `cache` (workspace) argument **last**.
 
-### Cache Structs
-Do not pass individual arrays for buffers. Create a struct to hold all pre-allocated temporaries:
+### Workspace Caches (Named Tuple or Struct)
+When preallocating buffers, group temporaries in a named tuple (e.g., `cache = (; tmp = zeros(n))`) or a struct rather than passing many loose arrays:
 ```julia
 struct SimCache{T}
     tmp_vec::Vector{T}
@@ -148,26 +149,17 @@ alloc_cache(n) = SimCache(zeros(n), zeros(n, n))
 ```
 
 ### Enzyme Compatibility
-- Ensure code is compatible with `Enzyme.autodiff`
-- User will pass `Duplicated(cache, d_cache)` for workspace
-- Cache struct must contain mutable fields (Arrays) matching input precision
+- Ensure in-place code is compatible with `Enzyme.autodiff`
+- User will pass `Duplicated(cache, dcache)` for workspace
+- Cache containers must hold mutable fields (Arrays) matching input precision
 - Use `Enzyme.make_zero(x)` to create shadow copies for gradients
-
-### Activity Analysis Workaround
-Enzyme sometimes has issues with broadcasting assignments. Use manual loops with a comment:
-```julia
-# Enzyme has challenges with activity analysis on broadcasting assignments
-@inbounds for i in 1:N
-    x[i, 1] = x_0[i]
-end
-```
 
 ### Runtime Activity Errors
 **Never** fix "Detected potential need for runtime activity" errors by enabling runtime activity flags. Always find a code modification that avoids the error. Common fixes:
-- Replace broadcasting assignments with explicit loops (see above)
-- Ensure all array operations use pre-allocated buffers
-- Avoid closures that capture mutable state
+- Avoid branches that return either a `Const` array or a `Duplicated` array
+- Avoid closures or comprehensions that capture mixed active and `Const` state
 - Make type annotations explicit where inference fails
+- Use pre-allocated buffers or explicit loops if aliasing confuses activity analysis
 
 ### Complete Enzyme Example
 ```julia
@@ -245,21 +237,21 @@ test_forward(simulate!, Const,
 ```
 
 **EnzymeTestUtils docs:**
-- [test_forward](https://enzymead.github.io/Enzyme.jl/dev/api/#EnzymeTestUtils.test_forward-Tuple%7BAny,%20Any,%20Vararg%7BAny%7D%7D)
-- [test_reverse](https://enzymead.github.io/Enzyme.jl/dev/api/#EnzymeTestUtils.test_reverse-Tuple{Any,%20Any,%20Vararg{Any}})
+- [test_forward](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeTestUtils.test_forward-Tuple%7BAny,%20Any,%20Vararg%7BAny%7D%7D)
+- [test_reverse](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeTestUtils.test_reverse-Tuple{Any,%20Any,%20Vararg{Any}})
 
 ---
 
 ## In-Place Coding Guidelines
 
-For zero-allocation code (required for Enzyme), follow these patterns:
+For zero-allocation in-place code, follow these patterns:
 
 ### Matrix Multiplication (`mul!`)
 Avoid `*` when a destination buffer exists:
 ```julia
 mul!(C, A, B)           # C = A*B
 mul!(y, A, x)           # y = A*x
-mul!(Y, A, B, α, β)     # Y = α*A*B + β*Y (no temp allocation)
+mul!(Y, A, B, alpha, beta)  # Y = alpha*A*B + beta*Y (no temp allocation)
 ```
 
 ### Linear Solves (`ldiv!`)
