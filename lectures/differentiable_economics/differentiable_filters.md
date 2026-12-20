@@ -212,14 +212,14 @@ end
 
 ### Benchmarks
 
-We benchmark both versions on the same data. With `StaticArrays`, only the two output path containers `x` and `y` are allocated; every arithmetic step inside the loop stays on the stack.
+We benchmark both versions on the same data. With `StaticArrays`, only the two output path containers `x` and `y` are allocated (4 allocations total in Julia 1.13: each `Vector` allocates a header plus its backing `Memory` buffer); every arithmetic step inside the loop stays on the stack.
 
 ```{code-cell} julia
-@btime simulate_ssm(f_lss, g_lss, $x_0, $w, $v, $H, $model)
+@btime simulate_ssm(f_lss, g_lss, $x_0, $w, $v, $H, $model);
 ```
 
 ```{code-cell} julia
-@btime simulate_ssm(f_lss, g_lss, $x_0_s, $w_s, $v_s, $H_s, $model_s)
+@btime simulate_ssm(f_lss, g_lss, $x_0_s, $w_s, $v_s, $H_s, $model_s);
 ```
 
 ### Forward-Mode AD: Perturbing the Shocks
@@ -235,7 +235,7 @@ where $e_k$ is the $k$-th unit vector.
 We write the component index first and the date second, so $w_{k,1}$ is stored in `w[1][k]`.
 We seed `dw[1]` with $e_1$. The derivative at date $t$ is stored in `dx[t + 1]`.
 
-As in {ref}`simm_lss_diff`, we hold the initial state, measurement errors, and model fixed. Because `simulate_ssm` returns `(; x, y)` directly, we ask `autodiff(Forward, ...)` for `Duplicated` return activity and unpack `dsim.x` without setting up output shadows beforehand.
+As in {ref}`simm_lss_diff`, we hold the initial state, measurement errors, and model fixed. Because `simulate_ssm` returns `(; x, y)` directly, we ask `autodiff(Forward, ...)` for `Duplicated` return activity (wrapping the returned 1-tuple with `only`) and unpack `dsim.x` without setting up output shadows beforehand.
 
 ```{code-cell} julia
 dw = Enzyme.make_zero(w)
@@ -467,7 +467,7 @@ In this section we check type stability and benchmark `kalman_filter` on mutable
 ### Benchmarks: Small Static vs Mutable
 
 ```{code-cell} julia
-@btime kalman_filter($y_obs, $mu_0, $Sigma_0, $model)
+@btime kalman_filter($y_obs, $mu_0, $Sigma_0, $model);
 ```
 
 ```{code-cell} julia
@@ -476,7 +476,7 @@ mu_0_s = SVector{N}(mu_0)
 Sigma_0_s = SMatrix{N, N}(Sigma_0)
 y_obs_s = [SVector{M}(y_obs[t]) for t in 1:T_kf]
 
-@btime kalman_filter($y_obs_s, $mu_0_s, $Sigma_0_s, $model_s)
+@btime kalman_filter($y_obs_s, $mu_0_s, $Sigma_0_s, $model_s);
 ```
 
 ```{code-cell} julia
@@ -510,10 +510,10 @@ mu_0_big = zeros(N_big)
 Sigma_0_big = Matrix{Float64}(I, N_big, N_big)
 y_big = [randn(M_big) for _ in 1:T_big]
 
-@btime kalman_filter($y_big, $mu_0_big, $Sigma_0_big, $model_big)
+@btime kalman_filter($y_big, $mu_0_big, $Sigma_0_big, $model_big);
 ```
 
-For small fixed dimensions, `StaticArrays` eliminates inner-loop heap allocations completely (allocating only the output path vectors). For moderate dimensions, ordinary out-of-place `Array` operations with Enzyme perform close to hand-managed workspaces because matrix factorizations and reverse-mode taping dominate the runtime. Preallocating workspace caches with `mul!` and `ldiv!` (see {doc}`auto-differentiation <../more_julia/auto_differentiation>`) and in-place factorizations pays off mainly for much larger dense state spaces inside long optimization or sampling loops, or in batched forward mode.
+For small fixed dimensions, `StaticArrays` eliminates inner-loop heap allocations completely (allocating only the output path vectors). For moderate dimensions, ordinary out-of-place `Array` operations remain concise and practical with Enzyme because matrix factorizations and reverse-mode taping dominate the runtime. Preallocating workspace caches with `mul!` and `ldiv!` (see {doc}`auto-differentiation <../more_julia/auto_differentiation>`) and in-place factorizations pays off mainly for much larger dense state spaces inside long optimization or sampling loops, or in batched forward mode.
 
 (diff_kalman_filter)=
 ## Differentiating the Kalman Filter
@@ -561,7 +561,7 @@ end
 ### Reverse Mode: Gradient of Log-Likelihood
 
 We now compute $\nabla_{\mu_0}\ell$ and the derivatives of $\ell$ with respect to $A, C, G, H$ in one reverse pass using `gradient(Reverse, ...)`, holding the data and $\Sigma_0$ fixed.
-(To differentiate with respect to a covariance matrix such as $\Sigma_0$, parameterize it via a factor $\Sigma_0 = L_0 L_0^\top$ so routines that read only one triangle -- such as `Symmetric` Cholesky -- receive symmetric tangents.)
+(To differentiate with respect to a covariance matrix such as $\Sigma_0$, parameterize it via a factor $\Sigma_0 = L_0 L_0^\top$: routines such as `Symmetric` Cholesky read only one triangle, so reverse mode yields a one-triangular cotangent `dSigma_0`, whereas parameterizing via $L_0$ keeps $\Sigma_0$ PSD and symmetrizes the gradient with respect to $L_0$.)
 
 We use the larger model with $N = 5$.
 
