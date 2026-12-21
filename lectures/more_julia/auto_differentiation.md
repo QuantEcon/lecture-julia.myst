@@ -32,7 +32,7 @@ In this lecture, we discuss auto-differentiation in Julia and introduce some key
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "ForwardDiff"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["BenchmarkTools", "DifferentiationInterface", "Enzyme", "ForwardDiff"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Random
 using ForwardDiff, Enzyme, Test
 ```
@@ -575,6 +575,34 @@ autodiff(Reverse, compute_loss!, Active,
 During the reverse pass, `sum` contributes a vector of ones to `dy`.
 The reverse of `mul!` uses those ones to accumulate the gradients in `dx` and `dA`.
 Since `mul!` overwrites `y`, the loss is independent of its initial contents and `dy` is zero on return.
+
+## Common Interface: DifferentiationInterface.jl
+
+[DifferentiationInterface.jl](https://juliadiff.org/DifferentiationInterface.jl/DifferentiationInterface/stable/) provides a common API across AD backends (used across SciML and in {doc}`differentiable perturbations <../differentiable_economics/differentiable_perturbations>`) for functions of a single active input and fixed `Constant` arguments.
+For multiple active inputs or structured `NamedTuple` arguments, use Enzyme's native `gradient` and `autodiff` directly.
+
+```{code-cell} julia
+using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant,
+                                prepare_gradient, value_and_gradient
+import DifferentiationInterface as DI
+
+loss(x, a) = (a - x[1])^2 + 100.0 * (x[2] - x[1]^2)^2
+x = [1.0, 2.0]
+
+@show value_and_gradient(loss, AutoForwardDiff(), x, Constant(1.0))
+@show value_and_gradient(loss, AutoEnzyme(mode = Enzyme.Forward), x,
+                         Constant(1.0))
+@show value_and_gradient(loss, AutoEnzyme(mode = Enzyme.Reverse), x,
+                         Constant(1.0));
+```
+
+Inside loops (such as optimization or MCMC), `prepare_gradient` sets up backend workspaces once for reuse across evaluations:
+
+```{code-cell} julia
+backend = AutoEnzyme(mode = Enzyme.Reverse)
+prep = prepare_gradient(loss, backend, x, Constant(1.0))
+DI.gradient(loss, prep, backend, x, Constant(1.0))
+```
 
 ## Exercises
 
