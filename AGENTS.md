@@ -119,7 +119,7 @@ When unsure, imitate existing notebooks in `lectures/`.
 
 ## Differentiable Code (Enzyme.jl)
 
-Default to clean, type-stable core-Julia code close to the math and high-level `Enzyme.gradient` / `Enzyme.jacobian` (or `DifferentiationInterface`), using `StaticArrays` (`SVector`, `SMatrix`) when dimensions are small and fixed. Use `@views` and `mul!` in lightweight `O(N^2)` state-transition loops, and reserve full preallocated `cache` workspaces for larger dense problems or hot loops where profiling shows allocation/GC overhead matters.
+Default to clean, type-stable core-Julia code close to the math and high-level `Enzyme.gradient` / `Enzyme.jacobian` (or `DifferentiationInterface`), using `StaticArrays` (`SVector`, `SMatrix`) when dimensions are small and fixed. Reserve `@views`, `mul!`, and preallocated `cache` workspaces for larger dense problems or hot loops where profiling shows allocation/GC overhead matters.
 
 **Primary AD targets:** Enzyme.jl (main), ForwardDiff.jl (occasional)
 
@@ -162,40 +162,39 @@ alloc_cache(n) = SimCache(zeros(n), zeros(n, n))
 - Use pre-allocated buffers or explicit loops if aliasing confuses activity analysis
 
 ### Complete Enzyme Example
+Default to clean non-mutating code with `gradient` and `only(autodiff(Forward, ...))`:
 ```julia
 using Enzyme, LinearAlgebra
 
-struct SimCache{T}
-    tmp_vec::Vector{T}
-    tmp_mat::Matrix{T}
-end
-alloc_cache(n) = SimCache(zeros(n), zeros(n, n))
+simulate(x, p) = p.A * x + p.b
+loss(x, p) = sum(abs2, simulate(x, p))
 
-function simulate!(out, x, cache::SimCache)
-    tmp = cache.tmp_vec
-    @. tmp = x * x + 2
-    @. out = tmp^2
+p = (; A = [0.9 0.1; 0.0 0.8], b = [0.2, -0.1])
+x = [1.0, 2.0]
+
+# Reverse-mode gradient (handles shadows automatically)
+dx, = gradient(Reverse, loss, x, Const(p))
+
+# Forward-mode tangent of a returned array/named tuple (unwrap 1-tuple with only)
+v = [1.0, 0.0]
+dy = only(autodiff(Forward, simulate, Duplicated, Duplicated(x, v), Const(p)))
+```
+
+When profiling shows allocation/GC overhead matters in large hot loops, preallocate a mutable workspace `cache` and pass `Duplicated(cache, dcache)`:
+```julia
+function simulate!(out, x, cache)
+    @. cache.tmp = x * x + 2
+    @. out = cache.tmp^2
     return nothing
 end
 
-# Setup
-n = 100
-x = rand(n)
-out = zeros(n)
-cache = alloc_cache(n)
-
-# Create shadows with make_zero
+x, out, cache = rand(100), zeros(100), (; tmp = zeros(100))
 dx = Enzyme.make_zero(x)
 dout = Enzyme.make_zero(out)
 dcache = Enzyme.make_zero(cache)
-
 dout .= 1.0  # Seed for gradient of sum(out)
-
-# Autodiff call - cache MUST be Duplicated because it's mutated
 autodiff(Reverse, simulate!,
-    Duplicated(out, dout),
-    Duplicated(x, dx),
-    Duplicated(cache, dcache))
+         Duplicated(out, dout), Duplicated(x, dx), Duplicated(cache, dcache))
 ```
 
 ### Testing Type Stability and Allocations
@@ -215,25 +214,20 @@ end
 ```
 
 ### Testing with Finite Differences
-Use EnzymeTestUtils to compare AD against finite differences. Mark `out` and `cache` as `Duplicated` even if you only care about `x` gradient:
+Use EnzymeTestUtils to compare AD against finite differences. Value-returning functions can be tested directly (`Active` for scalar reverse mode, `Duplicated` for forward mode):
 ```julia
 using Enzyme, EnzymeTestUtils, Test
 
-x = randn(10)
-out = zeros(10)
-cache = alloc_cache(10)
+test_forward(simulate, Duplicated, (x, Duplicated), (p, Const))
+test_reverse(loss, Active, (x, Duplicated), (p, Const))
+```
 
-# Test reverse mode
+For mutating functions with workspaces, mark `out` and `cache` as `Duplicated` even if you only care about the `x` gradient:
+```julia
 test_reverse(simulate!, Const,
-    (out, Duplicated),
-    (x, Duplicated),
-    (cache, Duplicated))
-
-# Test forward mode
+             (out, Duplicated), (x, Duplicated), (cache, Duplicated))
 test_forward(simulate!, Const,
-    (out, Duplicated),
-    (x, Duplicated),
-    (cache, Duplicated))
+             (out, Duplicated), (x, Duplicated), (cache, Duplicated))
 ```
 
 **EnzymeTestUtils docs:**

@@ -62,7 +62,7 @@ using Plots
 
 The right array type for a numerical algorithm depends on the size of the problem.
 
-For large state spaces, preallocating buffers and using in-place linear algebra (as in {doc}`differentiable dynamics <differentiable_dynamics>` and {ref}`in-place-functions`) helps control memory and garbage-collection overhead. At the same time, Enzyme can differentiate functions that allocate temporary arrays directly, which keeps moderate-sized code close to the math.
+For large state spaces, preallocating buffers and using in-place linear algebra (as in {doc}`auto-differentiation <../more_julia/auto_differentiation>` and {ref}`in-place-functions`) helps control memory and garbage-collection overhead. At the same time, Enzyme can differentiate functions that allocate temporary arrays directly, which keeps moderate-sized code close to the math.
 
 For small, fixed-size state spaces, [`StaticArrays.jl`](https://juliaarrays.github.io/StaticArrays.jl/stable/) provides immutable `SVector` and `SMatrix` types that avoid heap allocations and let the compiler unroll small matrix operations. Because these types are immutable, operations return new values rather than mutating buffers in place.
 
@@ -193,8 +193,7 @@ x_0_s = SVector{N}(x_0)
 w_s = [SVector{K}(w[t]) for t in 1:T]
 v_s = [SVector{L}(v[t]) for t in 1:(T + 1)]
 
-sim_s = simulate_ssm(f_lss, g_lss, x_0_s, w_s, v_s, H_s, model_s)
-x_s, y_s = sim_s.x, sim_s.y;
+x_s, y_s = simulate_ssm(f_lss, g_lss, x_0_s, w_s, v_s, H_s, model_s);
 ```
 
 ```{code-cell} julia
@@ -235,7 +234,7 @@ where $e_k$ is the $k$-th unit vector.
 We write the component index first and the date second, so $w_{k,1}$ is stored in `w[1][k]`.
 We seed `dw[1]` with $e_1$. The derivative at date $t$ is stored in `dx[t + 1]`.
 
-As in {ref}`simm_lss_diff`, we hold the initial state, measurement errors, and model fixed. Because `simulate_ssm` returns `(; x, y)` directly, we ask `autodiff(Forward, ...)` for `Duplicated` return activity (wrapping the returned 1-tuple with `only`) and unpack `dsim.x` without setting up output shadows beforehand.
+As in {ref}`simm_lss_diff`, we hold the initial state, measurement errors, and model fixed. Because `simulate_ssm` returns `(; x, y)` directly, we ask `autodiff(Forward, ...)` for `Duplicated` return activity (unwrapping the returned 1-tuple with `only`) and unpack `dsim.x` without setting up output shadows beforehand.
 
 ```{code-cell} julia
 dw = Enzyme.make_zero(w)
@@ -373,7 +372,7 @@ function kalman_filter(y, mu_0, Sigma_0, model)
     Sigma = similar(y, typeof(Sigma_0), T_k + 1)
     mu[1] = copy(mu_0)
     Sigma[1] = copy(Sigma_0)
-    loglik = zero(eltype(mu_0))
+    loglik = 0.0
 
     @inbounds for t in eachindex(y)
         # predict the state mean and covariance
@@ -416,13 +415,11 @@ x_0_kf = mu_0 + cholesky(Sigma_0).L * randn(N)
 w_kf = [randn(K) for _ in 1:T_kf]
 v_kf = [randn(L) for _ in 1:(T_kf + 1)]
 
-sim_kf = simulate_ssm(f_lss, g_lss, x_0_kf, w_kf, v_kf, H, model)
-x_true = sim_kf.x
-y_obs = sim_kf.y[2:end]
+x_true, y_sim = simulate_ssm(f_lss, g_lss, x_0_kf, w_kf, v_kf, H, model)
+y_obs = y_sim[2:end]
 
 # run the Kalman filter
-kf = kalman_filter(y_obs, mu_0, Sigma_0, model)
-loglik, mu_kf = kf.loglik, kf.mu
+loglik, mu_kf = kalman_filter(y_obs, mu_0, Sigma_0, model)
 println("Log-likelihood: ", loglik)
 ```
 
@@ -561,7 +558,7 @@ end
 ### Reverse Mode: Gradient of Log-Likelihood
 
 We now compute $\nabla_{\mu_0}\ell$ and the derivatives of $\ell$ with respect to $A, C, G, H$ in one reverse pass using `gradient(Reverse, ...)`, holding the data and $\Sigma_0$ fixed.
-(To differentiate with respect to a covariance matrix such as $\Sigma_0$, parameterize it via a factor $\Sigma_0 = L_0 L_0^\top$: routines such as `Symmetric` Cholesky read only one triangle, so reverse mode yields a one-triangular cotangent `dSigma_0`, whereas parameterizing via $L_0$ keeps $\Sigma_0$ PSD and symmetrizes the gradient with respect to $L_0$.)
+(To differentiate with respect to a covariance matrix such as $\Sigma_0$, parameterize it via a factor $\Sigma_0 = L_0 L_0^\top$: because routines such as `Symmetric` Cholesky read only one triangle, reverse mode yields an asymmetric cotangent `dSigma_0` whose individual off-diagonals are not valid elementwise gradients, whereas parameterizing via $L_0$ keeps $\Sigma_0$ PSD and yields valid Euclidean gradients with respect to $L_0$.)
 
 We use the larger model with $N = 5$.
 

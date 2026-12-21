@@ -343,7 +343,7 @@ function rbc_state_space(theta, fixed)
     A, B = rbc_matrices((alpha, beta, delta, rho))
     (; g_x, h_x) = klein_map(A, B)
     @assert size(h_x, 1) == 2  # verify two stable modes
-    G = vcat(g_x, [alpha 1.0])
+    G = [g_x; [alpha 1.0]]
     eta = [0.0, sigma]
     return (; h_x, G, eta, tau)
 end
@@ -356,8 +356,8 @@ Column $t$ of `eta * shocks'` is $\eta\varepsilon_t$, so the first column alread
 ```{code-cell} julia
 function rbc_states(h_x, eta, shocks)
     x = eta * shocks'
-    @views for t in 2:length(shocks)
-        mul!(x[:, t], h_x, x[:, t - 1], 1.0, 1.0)
+    for t in 2:length(shocks)
+        x[:, t] += h_x * x[:, t - 1]
     end
     return x
 end
