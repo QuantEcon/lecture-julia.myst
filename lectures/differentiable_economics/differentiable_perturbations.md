@@ -258,7 +258,7 @@ $$
 Changing the sign of a Schur vector leaves the stable subspace and hence the policy unchanged.
 The [`klein_map` rule](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/) implicitly differentiates the linearized equilibrium conditions after substituting the policy and transition law, so the derivative of $(A,B)\mapsto(g_x,h_x)$ is independent of the choice of Schur vectors.
 
-We use [DifferentiationInterface.jl](https://juliadiff.org/DifferentiationInterface.jl/stable/) so the same code and sampler can switch between `AutoForwardDiff()` in low dimension and `AutoEnzyme()` in high dimension while Enzyme manages internal array shadows automatically.
+We use [DifferentiationInterface.jl](https://juliadiff.org/DifferentiationInterface.jl/DifferentiationInterface/stable/) so the same code and sampler can switch between `AutoForwardDiff()` in low dimension and `AutoEnzyme()` in high dimension while Enzyme manages internal array shadows automatically.
 Here we use forward mode for the IRF Jacobian, calling both ForwardDiff and Enzyme as in the [parameters-to-policy example](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/#Quick-start:-parameters-to-policy).
 
 ```{code-cell} julia
@@ -350,12 +350,13 @@ end
 ```
 
 The simulation and both posteriors condition on $\hat x_0=0$.
-At each date $t=1,\ldots,T$, we first update the state with $\varepsilon_t$ and then observe $d_t$.
-Column $t$ of `eta * shocks'` is $\eta\varepsilon_t$, so the first column already gives $\hat x_1$. We add $h_x\hat x_{t-1}$ starting at $t=2$.
+At each date $t=1,\ldots,T$, we update $\hat x_t = h_x\hat x_{t-1} + \eta\varepsilon_t$ and then observe $d_t$.
+Column $t$ of `eta * shocks'` starts at $\eta\varepsilon_t$, and we add $h_x\hat x_0$ at $t=1$ and $h_x\hat x_{t-1}$ for $t \geq 2$ (returning columns $\hat x_1,\ldots,\hat x_T$ without storing $\hat x_0$).
 
 ```{code-cell} julia
-function rbc_states(h_x, eta, shocks)
+function rbc_states(h_x, eta, shocks, x_0)
     x = eta * shocks'
+    x[:, 1] += h_x * x_0
     for t in 2:length(shocks)
         x[:, t] += h_x * x[:, t - 1]
     end
@@ -368,8 +369,9 @@ fixed = (; delta, sigma, tau = 0.0005, priors)
 (; h_x, G, eta, tau) = rbc_state_space(theta, fixed)
 rng = Xoshiro(123)
 T = 80
+x_0 = zeros(2)
 shocks = randn(rng, T)
-x = rbc_states(h_x, eta, shocks)
+x = rbc_states(h_x, eta, shocks, x_0)
 observations = G * x + tau * randn(rng, 2, T)
 plot(1:T, observations', label = ["Consumption" "Output"],
      xlabel = L"t", ylabel = "Log deviation")
@@ -510,7 +512,7 @@ $$
 function joint_logpost(u, observations, fixed)
     theta, shocks = u[1:3], u[4:end]
     (; h_x, G, eta, tau) = rbc_state_space(theta, fixed)
-    x = rbc_states(h_x, eta, shocks)
+    x = rbc_states(h_x, eta, shocks, zeros(2))
     residuals = observations - G * x  # columns r_t
     # Sum log phi(epsilon_t) over t
     log_shocks = -(length(shocks) * log(2 * pi) + sum(abs2, shocks)) / 2
@@ -531,6 +533,27 @@ joint_value, joint_grad = value_and_gradient(joint_logpost, backend, u,
                                              Constant(observations),
                                              Constant(fixed))
 joint_value
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "rbc_states x_0 and joint_logpost AD" begin
+    x_0_nz = [0.1, -0.05]
+    x_nz = rbc_states(h_x, eta, shocks, x_0_nz)
+    x_ref = similar(x_nz)
+    x_prev = x_0_nz
+    for t in 1:T
+        x_prev = h_x * x_prev + eta * shocks[t]
+        x_ref[:, t] = x_prev
+    end
+    @test x_nz ≈ x_ref rtol = 1e-12
+    jv_fd, jg_fd = value_and_gradient(joint_logpost, AutoForwardDiff(), u,
+                                      Constant(observations), Constant(fixed))
+    @test jv_fd ≈ joint_value rtol = 1e-10
+    @test jg_fd ≈ joint_grad rtol = 1e-9
+end
 ```
 
 For $t=1,\ldots,T$, `joint_grad[3 + t]` gives $\partial\mathcal{L}_J/\partial\varepsilon_t$.
