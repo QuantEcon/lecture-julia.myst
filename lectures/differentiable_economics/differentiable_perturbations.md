@@ -231,7 +231,7 @@ function consumption_irf(p, sigma; epsilon_0 = 1.0, T = 40)
     A, B = rbc_matrices(p)
     (; g_x, h_x) = klein_map(A, B)
     x = [0.0, sigma * epsilon_0]  # impulse at time 0
-    response = similar(p, T + 1)
+    response = zeros(eltype(p), T + 1)
     for t in 0:T
         response[t + 1] = only(g_x * x)
         x = h_x * x
@@ -258,7 +258,7 @@ $$
 Changing the sign of a Schur vector leaves the stable subspace and hence the policy unchanged.
 The [`klein_map` rule](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/) implicitly differentiates the linearized equilibrium conditions after substituting the policy and transition law, so the derivative of $(A,B)\mapsto(g_x,h_x)$ is independent of the choice of Schur vectors.
 
-We use [DifferentiationInterface.jl](https://juliadiff.org/DifferentiationInterface.jl/stable/) so the same code and sampler can switch between `AutoForwardDiff()` in low dimension and `AutoEnzyme()` in high dimension while Enzyme manages internal array shadows automatically.
+We use [DifferentiationInterface.jl](https://juliadiff.org/DifferentiationInterface.jl/DifferentiationInterface/stable/) so the same code and sampler can switch between `AutoForwardDiff()` in low dimension and `AutoEnzyme()` in high dimension while Enzyme manages internal array shadows automatically.
 Here we use forward mode for the IRF Jacobian, calling both ForwardDiff and Enzyme as in the [parameters-to-policy example](https://quantecon.github.io/MatrixEquationsAD.jl/stable/klein_map/#Quick-start:-parameters-to-policy).
 
 ```{code-cell} julia
@@ -266,7 +266,8 @@ Here we use forward mode for the IRF Jacobian, calling both ForwardDiff and Enzy
 tags: [remove-output]
 ---
 J = jacobian(consumption_irf, AutoForwardDiff(), p, Constant(sigma))
-J_enzyme = jacobian(consumption_irf, AutoEnzyme(mode = Enzyme.Forward), p, Constant(sigma));
+J_enzyme = jacobian(consumption_irf, AutoEnzyme(mode = Enzyme.Forward), p,
+                    Constant(sigma));
 ```
 
 ```{code-cell} julia
@@ -342,23 +343,22 @@ function rbc_state_space(theta, fixed)
     A, B = rbc_matrices((alpha, beta, delta, rho))
     (; g_x, h_x) = klein_map(A, B)
     @assert size(h_x, 1) == 2  # verify two stable modes
-    G = vcat(g_x, [alpha 1.0])
+    G = [g_x; [alpha 1.0]]
     eta = [0.0, sigma]
     return (; h_x, G, eta, tau)
 end
 ```
 
 The simulation and both posteriors condition on $\hat x_0=0$.
-At each date $t=1,\ldots,T$, we first update the state with $\varepsilon_t$ and then observe $d_t$.
-Column $t$ of `eta * shocks'` is $\eta\varepsilon_t$, so the first column already gives $\hat x_1$. We add $h_x\hat x_{t-1}$ starting at $t=2$.
+At each date $t=1,\ldots,T$, we update $\hat x_t = h_x\hat x_{t-1} + \eta\varepsilon_t$ and then observe $d_t$.
+Column $t$ of `eta * shocks'` starts at $\eta\varepsilon_t$, and we add $h_x\hat x_0$ at $t=1$ and $h_x\hat x_{t-1}$ for $t \geq 2$ (returning columns $\hat x_1,\ldots,\hat x_T$ without storing $\hat x_0$).
 
 ```{code-cell} julia
-function rbc_states(h_x, eta, shocks)
-    T_el = promote_type(eltype(h_x), eltype(eta), eltype(shocks))
-    x = Matrix{T_el}(undef, length(eta), length(shocks))
-    mul!(x, eta, shocks')
-    @views for t in 2:length(shocks)
-        mul!(x[:, t], h_x, x[:, t - 1], 1.0, 1.0)
+function rbc_states(h_x, eta, shocks, x_0)
+    x = eta * shocks'
+    x[:, 1] += h_x * x_0
+    for t in 2:length(shocks)
+        x[:, t] += h_x * x[:, t - 1]
     end
     return x
 end
@@ -369,8 +369,9 @@ fixed = (; delta, sigma, tau = 0.0005, priors)
 (; h_x, G, eta, tau) = rbc_state_space(theta, fixed)
 rng = Xoshiro(123)
 T = 80
+x_0 = zeros(2)
 shocks = randn(rng, T)
-x = rbc_states(h_x, eta, shocks)
+x = rbc_states(h_x, eta, shocks, x_0)
 observations = G * x + tau * randn(rng, 2, T)
 plot(1:T, observations', label = ["Consumption" "Output"],
      xlabel = L"t", ylabel = "Log deviation")
@@ -424,7 +425,7 @@ function kalman_loglik(theta, observations, fixed)
         loglik -= (length(obs) * log(2 * pi) + logdet(chol) +
                    dot(nu, chol \ nu)) / 2
         # Update with K_t and forecast x_{t+1}
-        K = (chol \ PGt')'
+        K = PGt / chol
         mu = h_x * (mu + K * nu)
         P = h_x * (P - K * PGt') * h_x' + Q
     end
@@ -451,6 +452,27 @@ end
 logpost, grad = value_and_gradient(kalman_logpost, AutoForwardDiff(), theta,
                                    Constant(observations), Constant(fixed))
 logpost
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+using Test
+@testset "AutoEnzyme on kalman_logpost" begin
+    lp_fwd, grad_fwd = value_and_gradient(kalman_logpost,
+                                          AutoEnzyme(mode = Enzyme.Forward),
+                                          theta, Constant(observations),
+                                          Constant(fixed))
+    lp_rev, grad_rev = value_and_gradient(kalman_logpost,
+                                          AutoEnzyme(mode = Enzyme.Reverse),
+                                          theta, Constant(observations),
+                                          Constant(fixed))
+    @test lp_fwd ≈ logpost rtol = 1e-10
+    @test lp_rev ≈ logpost rtol = 1e-10
+    @test grad_fwd ≈ grad rtol = 1e-9
+    @test grad_rev ≈ grad rtol = 1e-9
+end
 ```
 
 ## The Joint Posterior for Parameters and Shocks
@@ -490,7 +512,7 @@ $$
 function joint_logpost(u, observations, fixed)
     theta, shocks = u[1:3], u[4:end]
     (; h_x, G, eta, tau) = rbc_state_space(theta, fixed)
-    x = rbc_states(h_x, eta, shocks)
+    x = rbc_states(h_x, eta, shocks, zeros(2))
     residuals = observations - G * x  # columns r_t
     # Sum log phi(epsilon_t) over t
     log_shocks = -(length(shocks) * log(2 * pi) + sum(abs2, shocks)) / 2
@@ -511,6 +533,27 @@ joint_value, joint_grad = value_and_gradient(joint_logpost, backend, u,
                                              Constant(observations),
                                              Constant(fixed))
 joint_value
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "rbc_states x_0 and joint_logpost AD" begin
+    x_0_nz = [0.1, -0.05]
+    x_nz = rbc_states(h_x, eta, shocks, x_0_nz)
+    x_ref = similar(x_nz)
+    x_prev = x_0_nz
+    for t in 1:T
+        x_prev = h_x * x_prev + eta * shocks[t]
+        x_ref[:, t] = x_prev
+    end
+    @test x_nz ≈ x_ref rtol = 1e-12
+    jv_fd, jg_fd = value_and_gradient(joint_logpost, AutoForwardDiff(), u,
+                                      Constant(observations), Constant(fixed))
+    @test jv_fd ≈ joint_value rtol = 1e-10
+    @test jg_fd ≈ joint_grad rtol = 1e-9
+end
 ```
 
 For $t=1,\ldots,T$, `joint_grad[3 + t]` gives $\partial\mathcal{L}_J/\partial\varepsilon_t$.

@@ -35,11 +35,11 @@ Many problems in macroeconomics involve simulating dynamic models — whether to
 We will use automatic differentiation (AD) to compute how the simulated paths change with the shocks and the model parameters.
 We can use these derivatives in calibration, optimization and [Hamiltonian Monte Carlo](https://en.wikipedia.org/wiki/Hamiltonian_Monte_Carlo).
 
-Building on the {doc}`linear state space model <../introduction_dynamics/linear_models>` and the {doc}`Kalman filter <../introduction_dynamics/kalman>`, we use [Enzyme.jl](https://enzymead.github.io/Enzyme.jl/stable/) to differentiate simulations. See {doc}`automatic differentiation <../more_julia/auto_differentiation>` for background on in-place operations and Enzyme wrappers.
+Building on the {doc}`linear state space model <../introduction_dynamics/linear_models>` and the {doc}`Kalman filter <../introduction_dynamics/kalman>`, we use [Enzyme.jl](https://enzymead.github.io/Enzyme.jl/stable/) to differentiate simulations. See {doc}`automatic differentiation <../more_julia/auto_differentiation>` for background on Enzyme.
 
 Along the way, you will learn practical patterns for high-performance differentiable code:
 
-* Reusing storage in **in-place simulations**
+* Writing **clean simulations close to the math** and differentiating them with Enzyme's `gradient` and `autodiff`
 * Choosing between **forward mode** (efficient for impulse responses and few-parameter sensitivities) and **reverse mode** (efficient for gradients of all structural model parameters with scalar objectives like loss functions)
 * Using **batch tangents** to compute multiple derivatives in a single pass
 * Checking return types with `@inferred`, measuring allocations with `@btime` and comparing derivatives with finite differences using `EnzymeTestUtils`
@@ -60,13 +60,6 @@ using BenchmarkTools
 using Plots
 ```
 
-```{code-cell} julia
----
-tags: [remove-cell]
----
-using Test
-```
-
 (simm_lss)=
 ## Simulating a Linear State Space Model
 
@@ -81,25 +74,20 @@ The shocks $w_{t+1} \in \mathbb R^K$ and $v_t \in \mathbb R^L$ are independent s
 For $t=0,\ldots,T$, column `t + 1` of `x` and `y` stores $x_t \in \mathbb R^N$ and $y_t \in \mathbb R^M$.
 There are $T$ transitions and $T+1$ observations, so `w` has $T$ columns and `v` has $T+1$.
 
-The three-argument form `mul!(Y, A, X)` writes $AX$ into $Y$.
-The five-argument form `mul!(Y, A, X, 1.0, 1.0)` adds $AX$ to the current contents of $Y$.
-We advance the states one column at a time, then compute all observations at once as $Y = GX + HV$.
+We advance the state one column at a time and then compute all observations as $Y = G X + H V$.
 
 ```{code-cell} julia
-@inline function simulate_lss!(x, y, model, x_0, w, v)
+@inline function simulate_lss(model, x_0, w, v)
     (; A, C, G, H) = model
-    x[:, 1] .= x_0
-    @views for t in axes(w, 2)
-        mul!(x[:, t + 1], A, x[:, t])
-        mul!(x[:, t + 1], C, w[:, t], 1.0, 1.0)
+    x = zeros(length(x_0), size(w, 2) + 1)
+    x[:, 1] = x_0
+    for t in axes(w, 2)
+        x[:, t + 1] = A * x[:, t] + C * w[:, t]
     end
-    mul!(y, G, x)
-    mul!(y, H, v, 1.0, 1.0)
-    return nothing
+    y = G * x + H * v
+    return (; x, y)
 end
 ```
-
-The simulation writes into the preallocated arrays `x` and `y`. The macro `@views` lets the matrix-vector products use the columns directly.
 
 ```{code-cell} julia
 Random.seed!(1234)
@@ -120,10 +108,7 @@ x_0 = randn(N)
 w = randn(K, T)
 v = randn(L, T + 1)
 
-x = zeros(N, T + 1)
-y = zeros(M, T + 1)
-
-simulate_lss!(x, y, model, x_0, w, v)
+(; x, y) = simulate_lss(model, x_0, w, v)
 
 time = 0:T
 plot(time, x', lw = 2, xlabel = "t", ylabel = "state", label = ["x1" "x2" "x3"],
@@ -159,18 +144,15 @@ end
 ### Differentiating the Simulation
 
 We perturb the first component of $w_1$ and hold the initial state, model and all other shocks fixed.
-A single forward pass gives the responses of both $x_t$ and $y_t$ at every date.
+Because `simulate_lss` returns `(; x, y)` directly, passing `Duplicated` after the function name asks Enzyme for the tangent of both output paths (unwrapping the returned 1-tuple with `only`), without preallocating output shadows.
 
 ```{code-cell} julia
-dx = Enzyme.make_zero(x)
-dy = Enzyme.make_zero(y)
 dw = Enzyme.make_zero(w)
 dw[1, 1] = 1.0
 
-autodiff(Forward, simulate_lss!,
-         Duplicated(x, dx), Duplicated(y, dy),
-         Const(model), Const(x_0), Duplicated(w, dw), Const(v))
-
+dsim = only(autodiff(Forward, simulate_lss, Duplicated,
+                     Const(model), Const(x_0), Duplicated(w, dw), Const(v)))
+dx = dsim.x
 dx[:, 1:3]
 ```
 
@@ -186,25 +168,22 @@ end
 ```
 
 Batch tangents let us differentiate with respect to $A_{11}$ and $A_{21}$ in one call.
-Enzyme writes the two paths of derivatives into separate shadow arrays.
+Enzyme returns both tangent paths as a tuple.
 
 ```{code-cell} julia
-dx_batch = (Enzyme.make_zero(x), Enzyme.make_zero(x))
-dy_batch = (Enzyme.make_zero(y), Enzyme.make_zero(y))
 dmodels = (Enzyme.make_zero(model), Enzyme.make_zero(model))
 dmodels[1].A[1, 1] = 1.0
 dmodels[2].A[2, 1] = 1.0
 
-autodiff(Forward,
-         simulate_lss!,
-         BatchDuplicated(x, dx_batch), # batch duplicated to match dmodels
-         BatchDuplicated(y, dy_batch),
-         BatchDuplicated(model, dmodels),
-         Const(x_0),
-         Const(w),
-         Const(v))
-display(dy_batch[1])
-display(dy_batch[2])
+dbatch = only(autodiff(Forward,
+                       simulate_lss,
+                       BatchDuplicated,
+                       BatchDuplicated(model, dmodels),
+                       Const(x_0),
+                       Const(w),
+                       Const(v)))
+display(dbatch[1].y)
+display(dbatch[2].y)
 ```
 
 The first column of each output is zero because $y_0 = Gx_0 + Hv_0$ does not depend on $A$.
@@ -217,33 +196,16 @@ $$
 g(w, v) = \frac{1}{T+1} \sum_{t=0}^T y_{1,t}.
 $$
 
-One reverse pass gives $\nabla_w g$ and $\nabla_v g$ with the model and initial state fixed.
+One reverse call to `gradient(Reverse, ...)` gives $\nabla_w g$ and $\nabla_v g$ with the model and initial state fixed, setting up all shadows automatically.
 
 ```{code-cell} julia
-mean_first_observation(y) = mean(@view y[1, :])
+@inline mean_first_obs(model, x_0, w, v) =
+    mean(simulate_lss(model, x_0, w, v).y[1, :])
 
-function g(x, y, model, x_0, w, v)
-    simulate_lss!(x, y, model, x_0, w, v)
-    return mean_first_observation(y)
-end
+_, _, dw_rev, dv_rev = gradient(Reverse, mean_first_obs,
+                                Const(model), Const(x_0), w, v)
 
-x_rev = zeros(N, T + 1)
-y_rev = zeros(M, T + 1)
-dx_rev = Enzyme.make_zero(x_rev)
-dy_rev = Enzyme.make_zero(y_rev)
-dw_rev = Enzyme.make_zero(w)
-dv_rev = Enzyme.make_zero(v)
-
-autodiff(Reverse,
-         g,
-         Duplicated(x_rev, dx_rev), # output/buffer
-         Duplicated(y_rev, dy_rev), # output/buffer
-         Const(model),
-         Const(x_0),
-         Duplicated(w, dw_rev),   # active shocks
-         Duplicated(v, dv_rev))
-
-@show g(x, y, model, x_0, w, v)
+@show mean_first_obs(model, x_0, w, v)
 
 dw_rev # sensitivity wrt evolution shock
 ```
@@ -253,28 +215,18 @@ dw_rev # sensitivity wrt evolution shock
 tags: [remove-cell]
 ---
 @testset "Reverse-mode AD (mean first observation)" begin
-    g_val = g(x, y, model, x_0, w, v)
+    g_val = mean_first_obs(model, x_0, w, v)
     @test g_val ≈ -0.14416898118888172
     @test dw_rev[1, 1] ≈ -0.0033941452461219487
     @test dw_rev[2, 1] ≈ 0.032381219205478144
 end
 ```
 
-The arrays `x_rev` and `y_rev` carry derivatives from the shocks to the mean, so both require shadows.
-We can also allocate the arrays inside the function and let `gradient` set up the shadows for us.
-Here we differentiate with respect to the model matrices, the initial state and both shock sequences.
-We display the derivatives with respect to the entries of $A$.
+The same function also gives derivatives with respect to all model matrices, the initial state, and both shock sequences in one call.
+Here we display the derivatives with respect to the entries of $A$.
 
 ```{code-cell} julia
-@inline function g2(model, x_0, w, v)
-    T = size(w, 2)
-    x = similar(model.A, length(x_0), T + 1)
-    y = similar(model.A, size(model.G, 1), T + 1)
-    simulate_lss!(x, y, model, x_0, w, v)
-    return mean_first_observation(y)
-end
-
-dmodel, dx_0, dw, dv = gradient(Reverse, g2, model, x_0, w, v)
+dmodel, dx_0, dw, dv = gradient(Reverse, mean_first_obs, model, x_0, w, v)
 dmodel.A
 ```
 
@@ -290,7 +242,7 @@ $$
 
 In [Optimization.jl](https://github.com/SciML/Optimization.jl), `u` contains the variables we optimize over and `p` holds the fixed inputs.
 Only `A` depends on `u`. The other three matrices in `model` are fixed, so `model = (; A, C, G, H)` mixes active and constant fields.
-Marking both `g2` and `simulate_lss!` with `@inline` lets the compiler unpack `model` before Enzyme analyzes activity (for larger non-inlined simulators, pass active matrices separately from `Const` ones).
+Marking both `mean_first_obs` and `simulate_lss` with `@inline` lets the compiler unpack `model` before Enzyme analyzes activity (for larger non-inlined simulators, pass active matrices separately from `Const` ones).
 
 ```{code-cell} julia
 function loss(u, p)
@@ -299,7 +251,7 @@ function loss(u, p)
          0.0 0.7 0.1
          0.0 0.0 0.6]
     model = (; A, C, G, H)
-    return (g2(model, x_0, w, v) - y_target)^2
+    return (mean_first_obs(model, x_0, w, v) - y_target)^2
 end
 ```
 
@@ -330,22 +282,22 @@ end
 
 ## Verifying High-Performance Differentiable Code
 
-We can check how much memory the simulation allocates and compare the derivatives with finite differences.
+We can check type stability, measure runtime and allocations, and compare the derivatives with finite differences.
 
 ### Type Stability
 
-For the simulation in {ref}`simm_lss`, `@inferred` checks that Julia infers the return type `Nothing`.
+For the simulation in {ref}`simm_lss`, `@inferred` checks that Julia infers a concrete return type.
 
 ```{code-cell} julia
-@inferred simulate_lss!(x, y, model, x_0, w, v)
+@inferred simulate_lss(model, x_0, w, v);
 ```
 
-### Allocation Checking
+### Benchmarking
 
-Next we check that the simulation does not allocate any memory during execution.
+Next we benchmark `simulate_lss`. Slicing columns and forming intermediate products allocates inside the loop; for large state spaces inside tight loops, `@views`, `mul!`, and preallocated workspaces (see {doc}`automatic differentiation <../more_julia/auto_differentiation>`) avoid heap allocations.
 
 ```{code-cell} julia
-@btime simulate_lss!($x, $y, $model, $x_0, $w, $v)
+@btime simulate_lss($model, $x_0, $w, $v);
 ```
 
 (simm_lss_checks)=
@@ -355,21 +307,12 @@ For complicated functions such as simulations, we cannot assume that Enzyme (or 
 
 #### Forward Mode
 
-In {ref}`simm_lss_diff`, `autodiff` writes the tangents into `dx` and `dy` even though `simulate_lss!` returns `nothing`.
-The function `test_forward` compares the tangents of the **return value** with finite differences.
-We therefore wrap the simulation and return both arrays it mutates, `x` and `y`.
+Because `simulate_lss` returns `(; x, y)` directly, `test_forward` can compare the tangents of both returned paths against finite differences with no wrapper function.
 Here we perturb the initial state.
 
 ```{code-cell} julia
-function test_forward_simulate_lss!(x, y, model, x_0, w, v)
-    simulate_lss!(x, y, model, x_0, w, v)
-    return x, y
-end
-
-test_forward(test_forward_simulate_lss!,
+test_forward(simulate_lss,
              Duplicated,
-             (x, Duplicated),
-             (y, Duplicated),
              (model, Const),
              (x_0, Duplicated),
              (w, Const),
@@ -379,17 +322,12 @@ test_forward(test_forward_simulate_lss!,
 
 #### Reverse Mode
 
-For `test_reverse` we use the scalar mean `g` and mark its return value `Active`.
+For `test_reverse` we use the scalar mean `mean_first_obs` and mark its return value `Active`.
 We first differentiate with respect to the shocks, then with respect to the model and the initial state.
 
 ```{code-cell} julia
-x_rev = zeros(N, T + 1)
-y_rev = zeros(M, T + 1)
-
-test_reverse(g,
+test_reverse(mean_first_obs,
              Active,
-             (x_rev, Duplicated),
-             (y_rev, Duplicated),
              (model, Const),
              (x_0, Const),
              (w, Duplicated),
@@ -397,10 +335,8 @@ test_reverse(g,
              testset_name = "Mean with respect to shocks");
 
 # Or with a different set of active arguments
-test_reverse(g,
+test_reverse(mean_first_obs,
              Active,
-             (x_rev, Duplicated),
-             (y_rev, Duplicated),
              (model, Duplicated),
              (x_0, Duplicated),
              (w, Const),

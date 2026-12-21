@@ -32,7 +32,7 @@ In this lecture, we discuss auto-differentiation in Julia and introduce some key
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "ForwardDiff"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["BenchmarkTools", "DifferentiationInterface", "Enzyme", "ForwardDiff"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Random
 using ForwardDiff, Enzyme, Test
 ```
@@ -176,7 +176,7 @@ $$
         \end{aligned}
 $$
 
-Using the generic programming in Julia, it is easy to define a new dual number type which can encapsulate the pair $(x, x')$ and provide a definitions for
+Using the generic programming in Julia, it is easy to define a new dual number type which can encapsulate the pair $(x, x')$ and provide definitions for
 all of the basic operations.  Each definition then has the chain-rule built into it.
 
 With this approach, the "seed" process is simply the creation of the $\epsilon$ for the underlying variable.
@@ -284,12 +284,12 @@ See [the Lux.jl documentation](https://github.com/LuxDL/Lux.jl?tab=readme-ov-fil
 
 ### Writing Enzyme-Differentiable Code
 
-For efficient numerical code, we often mutate preallocated buffers, avoid hidden allocations, and keep inputs type-stable.
+For small-to-medium problems, ordinary non-mutating functions (and `StaticArrays` for small fixed dimensions) work directly with `gradient` and `autodiff`, as in {doc}`differentiable dynamics <../differentiable_economics/differentiable_dynamics>` and {doc}`differentiable filters <../differentiable_economics/differentiable_filters>` (and with `jacobian` via `DifferentiationInterface` in {doc}`differentiable perturbations <../differentiable_economics/differentiable_perturbations>`). For larger numerical routines or hot loops, we often mutate preallocated buffers, avoid hidden allocations, and keep inputs type-stable.
 Enzyme can differentiate functions that allocate temporary arrays, as in its [box model example](https://enzymead.github.io/Enzyme.jl/stable/generated/box/#Define-forward-functions).
 
 In general, these practices also lead to very high-performance Julia code, so making code Enzyme-differentiable and high-performance often go hand-in-hand. However, these tend to be more advanced patterns than an introductory Julia user might be used to.
 
-A common pattern is `f!(out, inputs..., params, cache)` where `params` holds model parameters (often as a named tuple) and `cache` holds temporary work arrays passed last.
+A common pattern when preallocating buffers is `f!(out, inputs..., params, cache)` where `params` holds model parameters (often as a named tuple) and `cache` holds temporary work arrays passed last.
 
 In many cases the biggest change is to use in-place linear algebra. Julia provides in-place versions of many optimized BLAS and LAPACK routines.
 
@@ -336,20 +336,10 @@ step!(x_next, x, A, cache)
 # Check that Julia infers the return type correctly
 @show @inferred step!(x_next, x, A, cache)
 
-# Should allocate zero bytes
-function count_allocs(x_next, x, A, cache)
-    return @allocated step!(x_next, x, A, cache)
-end
-@show count_allocs(x_next, x, A, cache)
-
 # Interpolate inputs so the benchmark measures the step itself
 @btime step!($x_next, $x, $A, $cache)
 ```
 This should show that 0 bytes are allocated.
-
-```{note}
-In a notebook or at the REPL you can also use `@allocated step!(x_next, x, A, cache)` directly. The first call can include compilation, and accessing nonconstant globals can add allocations. Passing arguments to `count_allocs` keeps the measurement inside a function.
-```
 
 The same patterns apply to more complex routines. Keep buffers explicit, avoid temporary copies of slices, and rely on in-place linear algebra to minimize allocations.
 
@@ -375,33 +365,10 @@ Now `z` has its own storage, so changing `z` leaves `x` and `y` unchanged.
 When tracking down the error, check for
 
 - Branches that return either a `Const` array or a `Duplicated` array
-- Broadcast assignments into views, such as `x[:, 1] .= x_0`, especially when arrays of different activities might alias
 - Closures capturing mutable state whose activity is unclear
 
 In these lectures we restructure the code to make the activity clear and leave runtime activity disabled.
 The [Enzyme FAQ](https://enzymead.github.io/Enzyme.jl/stable/faq/#faq-runtime-activity) explains the runtime option and the extra care needed when a mutable result and its shadow share storage.
-
-#### The Manual Loop Workaround
-
-For a plain array-to-array copy, `copyto!(dest, src)` can compile to a memory copy that Enzyme handles directly.
-A broadcast into a view can also involve checks for overlapping storage.
-
-If Enzyme has trouble differentiating an assignment to a column, try writing the same operation as an explicit loop.
-
-```{code-cell} julia
-x_0 = [1.0, 2.0, 3.0]
-x = zeros(length(x_0), 2)
-
-# Copy x_0 into the first column of x
-# Equivalent to x[:, 1] .= x_0 for these separate arrays
-@inbounds for i in eachindex(x_0)
-    x[i, 1] = x_0[i]
-end
-x
-```
-
-Each scalar assignment now has a clear source and destination.
-The broadcast itself works in our {doc}`differentiable dynamics <../differentiable_economics/differentiable_dynamics>` example.
 
 #### General Tips
 - Keep array operations explicit when mixing `Const` and `Duplicated` arguments
@@ -413,14 +380,14 @@ The broadcast itself works in our {doc}`differentiable dynamics <../differentiab
 
 The low-level `autodiff` interface lets us specify which inputs to differentiate and where to store their derivatives.
 
-### The Primal vs. The Shadow
+#### The Primal vs. The Shadow
 
 * The **primal** is a value used in the original calculation, such as `x`.
 * The **shadow** holds the corresponding tangent in forward mode or adjoint in reverse mode, such as `dx`.
 
 
 (enzyme-activity-rules)=
-### Fundamental Rules of Activity
+#### Fundamental Rules of Activity
 
 When calling `autodiff`, every argument needs an "Activity" wrapper to tell Enzyme how to handle it.
 
@@ -441,10 +408,9 @@ Enzyme can often infer this annotation.
 The function `step!` returns `nothing`. In forward mode with `A` fixed, Enzyme writes `A * dx` into both `dcache.tmp` and `dx_next`.
 In [reverse mode](https://enzymead.github.io/Enzyme.jl/stable/generated/autodiff/#Reverse-mode), we seed the output shadow. To differentiate `sum(x_next)` with respect to `x`, we initialize `dx_next` to ones and both `dx` and `dcache.tmp` to zeros.
 
-To check the forward tangents with [`EnzymeTestUtils.test_forward`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeTestUtils.test_forward-Tuple%7BAny,%20Any,%20Vararg%7BAny%7D%7D), we wrap the function and return every argument it mutates, here `x_next` and `cache`.
-We use this pattern in {ref}`simm_lss_checks`.
+We can verify forward and reverse derivatives against finite differences with [`EnzymeTestUtils.test_forward`](https://enzymead.github.io/Enzyme.jl/stable/api/#EnzymeTestUtils.test_forward-Tuple%7BAny,%20Any,%20Vararg%7BAny%7D%7D) and `test_reverse`. For value-returning functions without a workspace `cache`, see {ref}`simm_lss_checks`.
 
-### Argument Wrappers (Quick Reference)
+#### Argument Wrappers (Quick Reference)
 
 | Wrapper | Typical use | Derivative storage |
 | :--- | :--- | :--- |
@@ -458,7 +424,7 @@ We use this pattern in {ref}`simm_lss_checks`.
 
 ### Examples
 
-### Convenience Functions
+#### Convenience Functions
 Enzyme provides [convenience functions](https://enzymead.github.io/Enzyme.jl/stable/) to create zero-initialized shadows for us and to call `autodiff` with common patterns.
 
 Following that documentation, we define a scalar valued function of a vector input.
@@ -501,18 +467,16 @@ f(x) = [(1.0 - x[1])^2 + 100.0 * (x[2] - x[1]^2)^2;
 
 See the [Enzyme documentation](https://enzymead.github.io/Enzyme.jl/stable/#Hessian-Vector-Product-Convenience-functions) for examples of Hessian-vector products.
 
-### Forward Mode
+#### Forward Mode
 
 Forward mode propagates derivatives alongside the primal calculation. It is ideal for low-dimensional inputs.
 
 For $f(x,y) = x^\top y$, holding $y$ fixed and perturbing $x$ in direction $dx$ gives $y^\top dx$.
-In forward mode, `dx` is the **input tangent** (seed direction) and `autodiff` returns the directional derivative.
+In forward mode, `dx` is the **input tangent** (seed direction) and `autodiff` returns a 1-tuple containing the directional derivative.
 In reverse mode, the gradient with respect to the input vector is **accumulated into** `dx`.
 
 ```{code-cell} julia
-using Enzyme, LinearAlgebra
-
-f(x, y) = sum(x .* y)
+f(x, y) = dot(x, y)
 
 x = [1.0, 2.0, 3.0]
 y = [0.5, 1.0, 1.5]
@@ -521,17 +485,17 @@ y = [0.5, 1.0, 1.5]
 # Seed with ones to get directional derivative in direction of all-ones
 dx = ones(size(x))
 
-# autodiff returns the derivative for scalar-valued functions
-result = autodiff(Forward, f, Duplicated(x, dx), Const(y))
+# only unwraps the 1-tuple returned by autodiff
+result = only(autodiff(Forward, f, Duplicated(x, dx), Const(y)))
 
-# The returned tuple contains the directional derivative sum(y .* dx) = 3.0
-@show result
+# Directional derivative dot(y, dx) = 3.0
+@show result;
 ```
 
 For individual partial derivatives we need different seed vectors, such as the coordinate vectors.
 This is why reverse mode is often preferred for gradients of scalar-valued functions with many inputs.
 
-### Reverse Mode
+#### Reverse Mode
 
 Reverse mode computes the gradient of a scalar output with respect to *all* active inputs in a single reverse pass.
 For $f(x,y) = \sum_i (x_i^2 + y_i)$, the two gradients are $2x$ and a vector of ones.
@@ -564,7 +528,7 @@ dy = Enzyme.make_zero(y)
 autodiff(ReverseWithPrimal, calc, Duplicated(x, dx), Duplicated(y, dy))
 ```
 
-### Handling Mutation and Buffers
+#### Handling Mutation and Buffers
 
 If a function modifies an output or workspace that carries derivatives, both its primal and its shadow must be available.
 
@@ -611,6 +575,34 @@ autodiff(Reverse, compute_loss!, Active,
 During the reverse pass, `sum` contributes a vector of ones to `dy`.
 The reverse of `mul!` uses those ones to accumulate the gradients in `dx` and `dA`.
 Since `mul!` overwrites `y`, the loss is independent of its initial contents and `dy` is zero on return.
+
+## Common Interface: DifferentiationInterface.jl
+
+[DifferentiationInterface.jl](https://juliadiff.org/DifferentiationInterface.jl/DifferentiationInterface/stable/) provides a common API across AD backends (used across SciML and in {doc}`differentiable perturbations <../differentiable_economics/differentiable_perturbations>`) for functions of a single active input and fixed `Constant` arguments.
+For multiple active inputs or structured `NamedTuple` arguments, use Enzyme's native `gradient` and `autodiff` directly.
+
+```{code-cell} julia
+using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant,
+                                prepare_gradient, value_and_gradient
+import DifferentiationInterface as DI
+
+loss(x, a) = (a - x[1])^2 + 100.0 * (x[2] - x[1]^2)^2
+x = [1.0, 2.0]
+
+@show value_and_gradient(loss, AutoForwardDiff(), x, Constant(1.0))
+@show value_and_gradient(loss, AutoEnzyme(mode = Enzyme.Forward), x,
+                         Constant(1.0))
+@show value_and_gradient(loss, AutoEnzyme(mode = Enzyme.Reverse), x,
+                         Constant(1.0));
+```
+
+Inside loops (such as optimization or MCMC), `prepare_gradient` sets up backend workspaces once for reuse across evaluations:
+
+```{code-cell} julia
+backend = AutoEnzyme(mode = Enzyme.Reverse)
+prep = prepare_gradient(loss, backend, x, Constant(1.0))
+DI.gradient(loss, prep, backend, x, Constant(1.0))
+```
 
 ## Exercises
 
