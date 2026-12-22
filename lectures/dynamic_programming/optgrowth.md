@@ -513,6 +513,8 @@ function T(w, p; tol = 1e-10)
     (; y) = p # unpack parameters
     w_func = LinearInterpolation(y, w)
 
+    opt = Opt(:LN_BOBYQA, 1)
+    opt.xtol_rel = 1e-8
     Tw = similar(w)
     sigma = similar(w)
     for (i, y_val) in enumerate(y)
@@ -520,7 +522,7 @@ function T(w, p; tol = 1e-10)
         prob = OptimizationProblem(bellman_objective, [0.5 * y_val], par;
                                    lb = [tol], ub = [y_val - tol],
                                    sense = MaxSense)
-        sol = solve(prob, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+        sol = solve(prob, opt)
         successful_retcode(sol) || error("Failed to converge")
         Tw[i] = sol.objective
         sigma[i] = sol.u[1]
@@ -701,7 +703,7 @@ plot!(plt, legend = :bottomright)
 
 The figure shows that we are pretty much on the money
 
-Note that this converges in fewer than the 36 iterations printed above because it is using Broyden's quasi-Newton method
+Note that Broyden's quasi-Newton method converges in far fewer Bellman evaluations than naive value function iteration.
 
 ### The Policy Function
 

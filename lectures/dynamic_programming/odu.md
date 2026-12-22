@@ -522,7 +522,7 @@ Hence
 
 #### Implementation
 
-These ideas are implemented in the `.res_wage_operator()` method from `odu.jl` as shown above.
+These ideas are implemented in `res_wage_operator(phi, sp)` above.
 
 The method corresponds to action of the operator $Q$.
 
@@ -533,7 +533,7 @@ The following exercise asks you to exploit these facts to compute an approximati
 (odu_ex1)=
 ### Exercise 1
 
-Use the default parameters and the `.res_wage_operator()` method to compute an optimal policy.
+Use the default parameters and `res_wage_operator` to compute an optimal policy.
 
 Your result should coincide closely with the figure for the optimal policy {ref}`shown above <odu_pol_vfi>`.
 
@@ -546,8 +546,7 @@ the optimal policy coincides with your intuition.
 
 This code solves the "Offer Distribution Unknown" model by iterating on
 a guess of the reservation wage function. You should find that the run
-time is much shorter than that of the value function approach in
-`examples/odu_vfi_plots.jl`.
+time is much shorter than that of the value function approach above.
 
 ```{code-cell} julia
 sp = SearchProblem(pi_grid_size = 50)

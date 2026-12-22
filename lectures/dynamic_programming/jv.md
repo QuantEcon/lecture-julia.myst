@@ -257,20 +257,9 @@ function T(V, p)
 
     # Loop over states
     for (i, x) in enumerate(x_grid)
-        s0, phi0 = choices[1]
-        v_max = choice_value(x, s0, phi0, Vf, p)
-        best_choice = choices[1]
-        for (s, phi) in @view choices[2:end]
-            val = choice_value(x, s, phi, Vf, p)
-            if val > v_max
-                v_max = val
-                best_choice = (s, phi)
-            end
-        end
-
-        # Store results
+        v_max, idx = findmax(c -> choice_value(x, c[1], c[2], Vf, p), choices)
         new_V[i] = v_max
-        s_policy[i], phi_policy[i] = best_choice
+        s_policy[i], phi_policy[i] = choices[idx]
     end
 
     return (; V = new_V, s_policy, phi_policy)

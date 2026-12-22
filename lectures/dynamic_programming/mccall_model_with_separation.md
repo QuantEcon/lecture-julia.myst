@@ -207,7 +207,7 @@ Formally, we can define a "Bellman operator" T which maps:
 ```{math}
 :label: bellman_operator
 
-TV(\cdot) = u(\cdot) + \beta  (1-\alpha)V(\cdot) + \alpha U
+TV(\cdot) = u(\cdot) + \beta [(1-\alpha)V(\cdot) + \alpha U]
 ```
 
 In which case we are searching for a fixed point
@@ -225,7 +225,7 @@ A proof can be obtained via the Banach contraction mapping theorem.
 
 ## Implementation
 
-Let's implement this iterative process
+Let's implement the Bellman operator and solve for its fixed point:
 
 ```{code-cell} julia
 ---
@@ -257,7 +257,7 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
     @assert c > 0.0
     @assert minimum(w) > 0.0 # perhaps not strictly necessary, but useful here
 
-    # value function iteration
+    # solve fixed point T(x, par) = x
     par = (; alpha, beta, gamma, u_w = u.(w, sigma), u_c = u(c, sigma), p)
     prob = NonlinearProblem((x, par) -> T(x, par) .- x, [V_iv; U_iv], par)
     sol = solve(prob, alg; abstol, maxiters)
@@ -278,9 +278,7 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
 end
 ```
 
-The approach is to iterate until successive iterates are closer together than some small tolerance level.
-
-We then return the current iterate as an approximate solution.
+Rather than iterating $T$ directly, `solve_mccall_model` finds the fixed point by solving $T(x) - x = 0$ with `NonlinearSolve.jl`.
 
 Let's plot the approximate solutions $U$ and $V$ to see what they look like.
 
@@ -347,7 +345,7 @@ Optimal behavior for the worker is characterized by $\bar w$
 * if the  wage offer $w$ in hand is greater than or equal to $\bar w$, then the worker accepts
 * if the  wage offer $w$ in hand is less than $\bar w$, then the worker rejects
 
-If $V(w) < U$ for all $w$, then the function returns np.inf.
+If $V(w) < U$ for all $w$, then the function returns `Inf`.
 
 Let's use it to look at how the reservation wage varies with parameters.
 

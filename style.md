@@ -126,7 +126,7 @@ end
 (; z) = foo(x, y, z)
 z = foo(x, y, z).z
 ```
-- **Return `(; v, policy)` named tuples from Bellman operators** rather than toggling return types with `ret_policy = false` flags or separate `get_greedy` functions.  Solve on `(v, p) -> T(v, p).v .- v`, then unpack `(; policy) = T(sol.u, p)`.
+- **Return `(; v, policy)` named tuples (or the lecture's math symbols, e.g. `(; w, sigma)`) from Bellman operators** rather than toggling return types with `ret_policy = false` flags or separate `get_greedy` functions.  Solve on `(v, p) -> T(v, p).v .- v`, then unpack `(; policy) = T(sol.u, p)`.
 
 - **Avoid inplace functions if possible** unless the library requires it, the vectors are enormous, or you are demonstrating code optimization.  That is,
 ```julia
@@ -427,7 +427,7 @@ xstar = solve(prob, Broyden(; alpha = -1.0)).u # assumes convergence
 
 # GOOD!
 prob = NonlinearProblem((x, p) -> T(x, p) .- x, x_iv, p)
-sol = solve(prob, Broyden(; alpha = -1.0))
+sol = solve(prob, Broyden(; alpha = -1.0)) # J0 = -I so first iterate is T(x_iv)
 successful_retcode(sol) || error("Failed to converge")
 xstar = sol.u
 ```
@@ -474,6 +474,7 @@ fmin = sol.objective
 g(u, p) = p.b - (u[1] - p.a)^2
 prob_max = OptimizationProblem(g, [0.0], p;
                                lb = [-2.0], ub = [1.0], sense = MaxSense)
+# use opt = Opt(:LN_BOBYQA, 1); opt.xtol_rel = 1e-8 for tolerance on u
 sol_max = solve(prob_max, NLopt.LN_BOBYQA())
 successful_retcode(sol_max) || error("Failed to converge")
 xmax = sol_max.u[1]

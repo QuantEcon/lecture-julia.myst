@@ -418,7 +418,7 @@ T(v, params) = max.(params.w ./ (1 - params.beta),
 function compute_reservation_wage(params;
                                   v_iv = collect(params.w ./ (1 - params.beta)),
                                   alg = Broyden(; alpha = -1.0),
-                                  abstol = 1e-6, maxiters = 500)
+                                  abstol = 1e-10, maxiters = 500)
     (; c, beta, p) = params
     prob = NonlinearProblem((v, par) -> T(v, par) .- v, v_iv, params)
     sol = solve(prob, alg; abstol, maxiters)

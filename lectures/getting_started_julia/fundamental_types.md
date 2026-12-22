@@ -1437,7 +1437,7 @@ into matrices and vectors, and directly use the equations for
 
 Redo Exercise 1 using `NonlinearProblem` and `solve` from `NonlinearSolve` as in {doc}`this lecture <julia_by_example>`.
 
-Compare the number of evaluations of `Broyden(; alpha = -1.0)` (or `NewtonRaphson()`) to the handcoded iteration used in Exercise 1.
+Compare the number of function evaluations used by `Broyden(; alpha = -1.0)` (or `NewtonRaphson()`) to the handcoded iteration used in Exercise 1.
 
 ## Solutions
 

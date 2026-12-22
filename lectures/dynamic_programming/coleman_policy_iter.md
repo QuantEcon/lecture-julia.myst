@@ -437,13 +437,16 @@ function T(w, grid, beta, u, f, shocks)
     Tw = similar(w)
     sigma = similar(w)
 
+    opt = Opt(:LN_BOBYQA, 1)
+    opt.xtol_rel = 1e-8
+
     # set Tw[i] = max_c { u(c) + beta E w(f(y - c) z)}
     for (i, y) in enumerate(grid)
         p = (; y, beta, u, f, shocks, w_func)
         prob = OptimizationProblem(bellman_objective, [0.5 * y], p;
                                    lb = [1e-10], ub = [y - 1e-10],
                                    sense = MaxSense)
-        sol = solve(prob, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+        sol = solve(prob, opt)
         successful_retcode(sol) || error("Failed to converge")
         sigma[i] = sol.u[1]
         Tw[i] = sol.objective

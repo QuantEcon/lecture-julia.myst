@@ -688,7 +688,7 @@ for (name, alg) in (("Broyden", Broyden(; alpha = -1.0)),
 end
 ```
 
-Naive fixed-point iteration (`algorithm = :Simple`) takes many evaluations, while `Broyden(; alpha = -1.0)` (derivative-free quasi-Newton, initialized so the first step is $f(v_0)$) and `NewtonRaphson()` (derivative-based) converge in just a handful.
+Naive fixed-point iteration (`algorithm = :Simple`) takes many evaluations, while `Broyden(; alpha = -1.0)` (derivative-free quasi-Newton, initialized so the first iterate is $f(v_0)$) and `NewtonRaphson()` (derivative-based) converge in just a handful.
 
 We always verify convergence with `successful_retcode(sol)` (imported from `SciMLBase`).
 
@@ -706,14 +706,14 @@ eps()
 
 For many cases, this is sufficient precision -- but consider that in iterative algorithms applied millions of times, those small differences can add up.
 
-The only change we will need to our model in order to use a different floating point type is to call the function with an arbitrary precision floating point, `BigFloat`, for the initial value.
+The only change we need in order to use a different floating point type — without modifying `f` — is to pass arbitrary-precision `BigFloat` values for the parameters and initial guess.
 
 ```{code-cell} julia
 # use arbitrary precision floating points
 par = (; p = BigFloat("1.0"), beta = BigFloat("0.9"))
 iv = BigFloat("0.8") # higher precision
 
-# otherwise identical
+# f(v, par) and solver call are unchanged
 prob = NonlinearProblem((v, par) -> f(v, par) - v, iv, par)
 sol = solve(prob, Broyden(; alpha = -1.0))
 successful_retcode(sol) || error("Failed to converge")
@@ -742,7 +742,7 @@ println("Fixed point = $(sol.value)
   |f(x) - x| = $(sol.normdiff) in $(sol.iter) iterations")
 ```
 
-This also works without any modifications with `NonlinearSolve.jl`.
+With `.+` for elementwise addition, the same `NonlinearSolve.jl` pattern works for vector maps:
 
 ```{code-cell} julia
 par = (; p = [1.0, 2.0, 0.1], beta = 0.9)

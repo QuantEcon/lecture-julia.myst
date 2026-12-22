@@ -421,6 +421,8 @@ function T(V, cp)
     vf = LinearInterpolation((asset_grid, z_idx), V;
                              extrapolation_bc = Interpolations.Flat())
     opt_lb = 1e-8
+    opt = Opt(:LN_BOBYQA, 1)
+    opt.xtol_rel = 1e-8
     new_V = similar(V)
     policy = similar(V)
 
@@ -433,7 +435,7 @@ function T(V, cp)
                                        [0.5 * (opt_lb + c_max)], par;
                                        lb = [opt_lb], ub = [c_max],
                                        sense = MaxSense)
-            sol = solve(prob, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+            sol = solve(prob, opt)
             successful_retcode(sol) || error("Failed to converge")
 
             new_V[i_a, i_z] = sol.objective
@@ -467,7 +469,7 @@ function K(c, cp)
         for (i_a, a) in enumerate(asset_grid)
             c_max = R * a + z + b
             par = (; R, a, z, i_z, gam, Pi, z_idx, cf)
-            if euler_diff(c_max, par) >= 0
+            if c_max <= opt_lb || euler_diff(c_max, par) >= 0
                 out[i_a, i_z] = c_max
             else
                 prob = IntervalNonlinearProblem(euler_diff,
@@ -553,11 +555,11 @@ end
 ```
 
 ```{code-cell} julia
-@btime T(v, cp);
+@btime T($v, $cp);
 ```
 
 ```{code-cell} julia
-@btime K(c, cp);
+@btime K($c, $cp);
 ```
 
 (ifp_ex2)=

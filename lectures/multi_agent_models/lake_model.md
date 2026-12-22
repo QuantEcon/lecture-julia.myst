@@ -223,10 +223,11 @@ function simulate_linear(A, x_0, T)
 end
 
 function linear_steady_state(A, x_0 = ones(size(A, 1)) / size(A, 1);
-                             alg = Broyden(; alpha = -1.0), abstol = 1e-8)
+                             abstol = 1e-8)
     prob = NonlinearProblem((x, A) -> A * x .- x, x_0, A)
-    sol = solve(prob, alg; abstol)
+    sol = solve(prob, Broyden(; alpha = -1.0); abstol)
     successful_retcode(sol) || error("Failed to converge")
+    @assert sum(sol.u) ≈ sum(x_0)
     return sol.u
 end
 ```
@@ -656,7 +657,7 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
     @assert c > 0.0
     par = (; alpha, beta, gamma, w_probs, u_w = u.(w), u_c = u(c))
 
-    # value function iteration
+    # solve fixed point T_mccall(x, par) = x
     x_iv = [V_iv; U_iv] # initial x val
     prob = NonlinearProblem((x, p) -> T_mccall(x, p) .- x, x_iv, par)
     sol = solve(prob, alg; abstol, maxiters)

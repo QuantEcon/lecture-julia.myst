@@ -110,14 +110,14 @@ For non-smooth or multimodal problems, `OptimizationOptimJL` also exposes stocha
 
 ### Box-Constrained and Univariate Optimization
 
-Pass box bounds via `lb` and `ub` in `OptimizationProblem`, and set `sense = MaxSense` to maximize an objective directly rather than passing its negation to a minimizer. For derivative-free bounded problems (including 1D objectives), `NLopt.LN_BOBYQA()` from `OptimizationNLopt.jl` is fast and robust; pass `xtol_rel` when tight precision in `u` is required.
+Pass box bounds via `lb` and `ub` in `OptimizationProblem`, and set `sense = MaxSense` to maximize an objective directly rather than passing its negation to a minimizer. For derivative-free bounded problems (including 1D objectives), `NLopt.LN_BOBYQA()` from `OptimizationNLopt.jl` is fast and robust; to set an NLopt tolerance on `u` directly (such as `xtol_rel`), configure `Opt(:LN_BOBYQA, n)` and pass it to `solve`.
 
 ```{code-cell} julia
 f_1d(u, p) = (u[1] - p.a)^2
 p_1d = (; a = 0.25, b = 1.0)
 
 prob_min = OptimizationProblem(f_1d, [0.0], p_1d; lb = [-2.0], ub = [1.0])
-sol_min = solve(prob_min, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+sol_min = solve(prob_min, NLopt.LN_BOBYQA())
 successful_retcode(sol_min) || error("Failed to converge")
 xmin = sol_min.u[1]
 fmin = sol_min.objective
@@ -127,7 +127,9 @@ fmin = sol_min.objective
 g_1d(u, p) = p.b - (u[1] - p.a)^2
 prob_max = OptimizationProblem(g_1d, [0.0], p_1d;
                                lb = [-2.0], ub = [1.0], sense = MaxSense)
-sol_max = solve(prob_max, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+opt = Opt(:LN_BOBYQA, 1)
+opt.xtol_rel = 1e-8
+sol_max = solve(prob_max, opt)
 successful_retcode(sol_max) || error("Failed to converge")
 xmax = sol_max.u[1]
 fmax = sol_max.objective
@@ -136,10 +138,10 @@ fmax = sol_max.objective
 See the [Optimization.jl documentation](https://docs.sciml.ai/Optimization/stable/) for additional solvers and general equality/inequality constraints.
 
 ```{note}
-Standalone packages such as [Optim.jl](https://github.com/JuliaNLSolvers/Optim.jl) (for univariate and multivariate optimization) and [BlackBoxOptim.jl](https://github.com/robertfeldt/BlackBoxOptim.jl) (for derivative-free global optimization) also exist as direct alternatives.  We standardize on `Optimization.jl` across these lectures, wrapping backends via `OptimizationOptimJL.jl`, `OptimizationNLopt.jl` (for `NLopt.jl`), and `OptimizationBBO.jl`.
+Standalone packages such as [Optim.jl](https://github.com/JuliaNLSolvers/Optim.jl) (for univariate and multivariate optimization) and [BlackBoxOptim.jl](https://github.com/robertfeldt/BlackBoxOptim.jl) (for derivative-free global optimization) also exist as direct alternatives.  We standardize on `Optimization.jl` across these lectures, wrapping backends such as `OptimizationOptimJL.jl` and `OptimizationNLopt.jl` (for `NLopt.jl`).
 ```
 
-### JuMP.jl
+## JuMP.jl
 
 The [JuMP.jl](https://github.com/JuliaOpt/JuMP.jl) package is an ambitious implementation of a modelling language for optimization problems in Julia.
 
@@ -179,12 +181,12 @@ JuMP.register(m, :squareroot, 1, squareroot, autodiff = true)
 @show JuMP.optimize!(m)
 ```
 
-And this is an example of a quadratic objective
+And this is an example of a nonlinear objective
 
 ```{code-block} julia
 # solve
 # min (1-x)^2 + (100(y-x^2)^2)
-# st x + y >= 10
+# st x + y == 10
 
 using JuMP, Ipopt
 m = Model(Ipopt.Optimizer) # settings for the solver
@@ -344,7 +346,7 @@ for (name, alg) in (("Broyden", Broyden(; alpha = -1.0)),
     sol = solve(prob_fp, alg; abstol = 1e-8)
     successful_retcode(sol) || error("Failed to converge")
     println("$name: u = $(round.(sol.u; digits = 6)), " *
-            "|r| = $(round(norm(sol.resid); sigdigits = 2)), " *
+            "max |r| = $(round(maximum(abs, sol.resid); sigdigits = 2)), " *
             "nf = $(sol.stats.nf)")
 end
 ```
@@ -369,7 +371,7 @@ successful_retcode(sol) || error("Failed to converge")
 sol.u
 ```
 
-Or to find the root of
+As another example, consider finding the root of
 
 ```{math}
 :label: root_f
@@ -377,7 +379,7 @@ Or to find the root of
 f(x) = \sin(4 (x - 1/4)) + x + x^{20} - 1
 ```
 
-on $[0, 1]$ (which is approximately `0.408`),
+on $[0, 1]$, which the plot below shows is approximately `0.408`:
 
 ```{figure} /_static/figures/sine-screenshot-2.png
 
