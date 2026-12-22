@@ -670,6 +670,12 @@ println("Fixed point = $(sol.u)
 
 To solve the fixed-point problem $f(v, p) = v$ with `NonlinearSolve.jl`, we pass the residual `f(v, par) - v`, the scalar initial guess `0.8`, and the parameter named tuple `par` into `NonlinearProblem`.  Writing the residual as `f(v, par) - v` lets every solver run on the exact same `prob`.
 
+Notice that instead of defining a separate named function for the residual, we passed an **anonymous** function to `NonlinearProblem`.
+
+Similar to anonymous functions in MATLAB, and lambda functions in Python, Julia enables the creation of small functions without any names.
+
+The code `(v, par) -> f(v, par) - v` defines a function of dummy arguments `v` and `par` that returns `f(v, par) - v`.
+
 While a key benefit of using a package is that the code is clearer and tested, decoupling the problem from the algorithm also lets us swap in faster solvers:
 
 ```{code-cell} julia
