@@ -46,9 +46,10 @@ Once separation enters the picture, the agent comes to view
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using Distributions, LaTeXStrings, NLsolve, Plots
+using Distributions, LaTeXStrings, NonlinearSolve, Plots
+using SciMLBase: successful_retcode
 ```
 
 ## The Model
@@ -234,36 +235,35 @@ using Test
 ```
 
 ```{code-cell} julia
-using Distributions, LinearAlgebra, NLsolve, Plots
+using Distributions, LinearAlgebra, NonlinearSolve, Plots
+using SciMLBase: successful_retcode
+
+# Bellman operator T. Fixed point is x* s.t. T(x*, par) = x*
+function T(x, par)
+    (; alpha, beta, gamma, u_w, u_c, p) = par
+    V = @view x[1:(end - 1)]
+    U = x[end]
+    V_p = u_w .+ beta .* ((1 - alpha) .* V .+ alpha * U)
+    U_p = u_c + beta * (1 - gamma) * U + beta * gamma * dot(max.(U, V), p)
+    return [V_p; U_p]
+end
 
 function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
-                            tol = 1e-5,
-                            iter = 2_000)
-    (; alpha, beta, sigma, c, gamma, w, dist, u, p) = mcm
+                            alg = NewtonRaphson(), abstol = 1e-6,
+                            maxiters = 500)
+    (; alpha, beta, sigma, c, gamma, w, u, p) = mcm
 
     # parameter validation
     @assert c > 0.0
     @assert minimum(w) > 0.0 # perhaps not strictly necessary, but useful here
 
-    # necessary objects
-    u_w = mcm.u.(w, sigma)
-    u_c = mcm.u(c, sigma)
-
-    # Bellman operator T. Fixed point is x* s.t. T(x*) = x*
-    function T(x)
-        V = x[1:(end - 1)]
-        U = x[end]
-        V_p = u_w + beta * ((1 - alpha) * V .+ alpha * U)
-        U_p = u_c + beta * (1 - gamma) * U +
-              beta * gamma * sum(max(U, V[i]) * p[i] for i in 1:length(w))
-        return [V_p; U_p]
-    end
-
     # value function iteration
-    x_iv = [V_iv; U_iv] # initial x val
-    xstar = fixedpoint(T, x_iv, iterations = iter, xtol = tol, m = 0).zero
-    V = xstar[1:(end - 1)]
-    U = xstar[end]
+    par = (; alpha, beta, gamma, u_w = u.(w, sigma), u_c = u(c, sigma), p)
+    prob = NonlinearProblem((x, par) -> T(x, par) .- x, [V_iv; U_iv], par)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    V = sol.u[1:(end - 1)]
+    U = sol.u[end]
 
     # compute the reservation wage
     wbarindex = searchsortedfirst(V .- U, 0.0)

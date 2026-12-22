@@ -196,9 +196,10 @@ Here's the code:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "NLsolve", "Plots", "Roots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Distributions
-using NLsolve, Roots, Random
+using NonlinearSolve, Random
+using SciMLBase: successful_retcode
 using Plots
 ```
 
@@ -221,10 +222,12 @@ function simulate_linear(A, x_0, T)
     return X
 end
 
-function linear_steady_state(A, x_0 = ones(size(A, 1)) / size(A, 1))
-    sol = fixedpoint(x -> A * x, x_0)
-    converged(sol) || error("Failed to converge in $(sol.iterations) iter")
-    return sol.zero
+function linear_steady_state(A, x_0 = ones(size(A, 1)) / size(A, 1);
+                             alg = Broyden(; alpha = -1.0), abstol = 1e-8)
+    prob = NonlinearProblem((x, A) -> A * x .- x, x_0, A)
+    sol = solve(prob, alg; abstol)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u
 end
 ```
 
@@ -635,29 +638,31 @@ Following {cite}`davis2006flow`, we set $\alpha$, the hazard rate of leaving emp
 We will make use of (with some tweaks) the code we wrote in the {doc}`McCall model lecture <../dynamic_programming/mccall_model>`, embedded below for convenience.
 
 ```{code-cell} julia
+function T_mccall(x, par)
+    (; alpha, beta, gamma, w_probs, u_w, u_c) = par
+    V = @view x[1:(end - 1)]
+    U = x[end]
+    V_p = u_w .+ beta .* ((1 - alpha) .* V .+ alpha * U)
+    U_p = u_c + beta * (1 - gamma) * U +
+          beta * gamma * dot(max.(U, V), w_probs)
+    return [V_p; U_p]
+end
+
 function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
-                            tol = 1e-5, iter = 2_000)
+                            alg = NewtonRaphson(), abstol = 1e-6,
+                            maxiters = 500)
     (; alpha, beta, sigma, c, gamma, w, u, w_probs) = mcm
 
     @assert c > 0.0
-    u_w = mcm.u.(w)
-    u_c = mcm.u(c)
-    # Bellman operator T. Fixed point is x* s.t. T(x*) = x*
-    function T(x)
-        V = x[1:(end - 1)]
-        U = x[end]
-        V_p = u_w + beta * ((1 - alpha) * V .+ alpha * U)
-        U_p = u_c + beta * (1 - gamma) * U +
-              beta * gamma * sum(max(U, V[i]) * w_probs[i] for i in 1:length(w))
-        # return [u_w + beta * ((1 - alpha) * V .+ alpha * U); u_c + beta * (1 - gamma) * U + beta * gamma * dot(w_probs, max.(U, V))]
-        return [V_p; U_p]
-    end
+    par = (; alpha, beta, gamma, w_probs, u_w = u.(w), u_c = u(c))
 
     # value function iteration
     x_iv = [V_iv; U_iv] # initial x val
-    xstar = fixedpoint(T, x_iv, iterations = iter, xtol = tol, m = 0).zero
-    V = xstar[1:(end - 1)]
-    U = xstar[end]
+    prob = NonlinearProblem((x, p) -> T_mccall(x, p) .- x, x_iv, par)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    V = sol.u[1:(end - 1)]
+    U = sol.u[end]
 
     # compute the reservation wage
     w_bar_index = searchsortedfirst(V .- U, 0.0)
@@ -718,17 +723,22 @@ function compute_steady_state_quantities(c_pretax, tau; w_probs, sigma, gamma,
     return u_rate, e_rate, welfare
 end
 
+function steady_state_budget(t, p)
+    (; c_pretax, w_probs, sigma, gamma, beta, alpha, w_pretax, b, d) = p
+    u_rate, e_rate,
+    w = compute_steady_state_quantities(c_pretax, t; w_probs, sigma, gamma,
+                                        beta, alpha, w_pretax, b, d)
+    return t - u_rate * c_pretax
+end
+
 function find_balanced_budget_tax(c_pretax; w_probs, sigma, gamma, beta, alpha,
                                   w_pretax, b, d)
-    function steady_state_budget(t)
-        u_rate, e_rate,
-        w = compute_steady_state_quantities(c_pretax, t; w_probs, sigma, gamma,
-                                            beta, alpha, w_pretax, b, d)
-        return t - u_rate * c_pretax
-    end
-
-    tau = find_zero(steady_state_budget, (0.0, 0.9 * c_pretax))
-    return tau
+    p = (; c_pretax, w_probs, sigma, gamma, beta, alpha, w_pretax, b, d)
+    prob = IntervalNonlinearProblem(steady_state_budget,
+                                    (0.0, 0.9 * c_pretax), p)
+    sol = solve(prob)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u
 end
 ```
 
@@ -809,7 +819,7 @@ tags: [remove-cell]
     @test tau_vec[2] ≈ 0.859664806251665
     @test u_vec[10] ≈ 0.22587607040020583
     @test e_vec[4] ≈ 0.8527180941230578
-    @test welfare_vec[30] ≈ 49.07402077476878  # canary: mid-range welfare from McCall + lake + budget solver chain
+    @test welfare_vec[30] ≈ 49.0740554645904  # canary: mid-range welfare from McCall + lake + budget solver chain
 end
 ```
 

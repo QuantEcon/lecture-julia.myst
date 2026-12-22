@@ -164,8 +164,9 @@ The bottom panel presents mixtures of these distributions, with various mixing p
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NLsolve", "SpecialFunctions", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Interpolations, NLsolve
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NonlinearSolve", "SciMLBase", "SpecialFunctions", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Statistics, Interpolations, NonlinearSolve
+using SciMLBase: successful_retcode
 using Distributions, LaTeXStrings, Random, FastGaussQuadrature, SpecialFunctions, StatsPlots
 ```
 
@@ -408,7 +409,7 @@ Next we solve a problem by applying value iteration to compute the value
 function and the associated decision rule.
 
 ```{code-cell} julia
-function T(problem, v)
+function T(v, problem)
     (; belief_grid, L0, L1) = problem
     vf = LinearInterpolation(belief_grid, v, extrapolation_bc = Flat())
     out = similar(v)
@@ -420,14 +421,17 @@ function T(problem, v)
     return out
 end
 
-function value_iteration(problem; tol = 1e-6, max_iter = 400)
+function value_iteration(problem; alg = Broyden(; alpha = -1.0),
+                         tol = 1e-8, max_iter = 400)
     (; belief_grid, L0, L1) = problem
     v0 = [min(accept_x0(p, L0), accept_x1(p, L1)) for p in belief_grid]
-    result = fixedpoint(v -> T(problem, v), v0)
-    return result.zero
+    prob = NonlinearProblem((v, p) -> T(v, p) .- v, v0, problem)
+    sol = solve(prob, alg; abstol = tol, maxiters = max_iter)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u
 end
 
-function decision_rule(problem; tol = 1e-6, max_iter = 400, verbose = false)
+function decision_rule(problem; tol = 1e-8, max_iter = 400, verbose = false)
     values = value_iteration(problem; tol = tol, max_iter = max_iter)
     (; belief_grid, L0, L1) = problem
     vf = LinearInterpolation(belief_grid, values, extrapolation_bc = Flat())

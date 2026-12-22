@@ -463,10 +463,11 @@ The next figure illustrates piecewise linear interpolation of an arbitrary funct
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Interpolations", "LaTeXStrings", "NLsolve", "Optim", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Interpolations", "LaTeXStrings", "NonlinearSolve", "Optimization", "OptimizationNLopt", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using LaTeXStrings, Interpolations, NLsolve, Optim, Random
-using Optim: maximum, maximizer
+using LaTeXStrings, Interpolations, NonlinearSolve, Optimization
+using OptimizationNLopt, Random
+using SciMLBase: successful_retcode
 using Plots
 ```
 
@@ -502,19 +503,27 @@ Another advantage of piecewise linear interpolation is that it preserves useful 
 Here's a function that implements the Bellman operator using linear interpolation
 
 ```{code-cell} julia
-function T(w; p, tol = 1e-10)
-    (; beta, u, f, Xi, y) = p # unpack parameters
+function bellman_objective(c, par)
+    (; y_val, p, w_func) = par
+    return p.u(c[1]; p) +
+           p.beta * mean(w_func.(p.f(y_val - c[1]; p) .* p.Xi))
+end
+
+function T(w, p; tol = 1e-10)
+    (; y) = p # unpack parameters
     w_func = LinearInterpolation(y, w)
 
     Tw = similar(w)
     sigma = similar(w)
     for (i, y_val) in enumerate(y)
-        # solve maximization for each point in y, using y itself as initial condition.
-        results = maximize(c -> u(c; p) +
-                                beta * mean(w_func.(f(y_val - c; p) .* Xi)),
-                           tol, y_val)
-        Tw[i] = maximum(results)
-        sigma[i] = maximizer(results)
+        par = (; y_val, p, w_func)
+        prob = OptimizationProblem(bellman_objective, [0.5 * y_val], par;
+                                   lb = [tol], ub = [y_val - tol],
+                                   sense = MaxSense)
+        sol = solve(prob, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+        successful_retcode(sol) || error("Failed to converge")
+        Tw[i] = sol.objective
+        sigma[i] = sol.u[1]
     end
     return (; w = Tw, sigma) # returns named tuple of results
 end
@@ -606,7 +615,7 @@ In practice we expect some small numerical error.
 p = OptimalGrowthModel() # use all default parameters from named tuple
 w_star = v_star.(p.y; p)  # evaluate closed form value along grid
 
-w = T(w_star; p).w # evaluate operator, access Tw results
+w = T(w_star, p).w # evaluate operator, access Tw results
 
 plt = plot(ylim = (-35, -24))
 plot!(plt, p.y, w, linewidth = 2, alpha = 0.6, label = L"T(v^*)")
@@ -629,7 +638,7 @@ plot(xlim = (extrema(p.y)), ylim = (-50, 10))
 lb = "initial condition"
 plt = plot(p.y, w, color = :black, linewidth = 2, alpha = 0.8, label = lb)
 for i in 1:n
-    w = T(w; p).w
+    w = T(w, p).w
     plot!(p.y, w, color = RGBA(i / n, 0, 1 - i / n, 0.8), linewidth = 2,
           alpha = 0.6,
           label = "")
@@ -662,12 +671,14 @@ We are clearly getting closer.
 We can write a function that computes the exact fixed point
 
 ```{code-cell} julia
-function solve_optgrowth(initial_w; p, iterations = 500, m = 3,
-                         show_trace = false)
-    results = fixedpoint(w -> T(w; p).w, initial_w; iterations, m, show_trace) # Anderson iteration
-    v_star = results.zero
-    sigma = T(results.zero; p).sigma
-    return (; v_star, sigma, results)
+function solve_optgrowth(initial_w; p, alg = Broyden(; alpha = -1.0),
+                         abstol = 1e-8, maxiters = 500)
+    prob = NonlinearProblem((w, p) -> T(w, p).w .- w, initial_w, p)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    v_star = sol.u
+    sigma = T(v_star, p).sigma
+    return (; v_star, sigma, results = sol)
 end
 ```
 
@@ -677,7 +688,8 @@ We can check our result by plotting it against the true value
 initial_w = 5 * log.(p.y)
 sol = solve_optgrowth(initial_w; p)
 v_star_approx = sol.v_star
-println("Converged in $(sol.results.iterations) to an ||residuals||_∞ of $(sol.results.residual_norm)")
+println("Converged in $(sol.results.stats.nsteps) iterations ",
+        "with max residual $(maximum(abs, sol.results.resid))")
 
 plt = plot(ylim = (-35, -24))
 plot!(plt, p.y, v_star_approx, linewidth = 2, alpha = 0.6,
@@ -689,7 +701,7 @@ plot!(plt, legend = :bottomright)
 
 The figure shows that we are pretty much on the money
 
-Note that this converges in fewer than the 36 iterations printed above because it is using Anderson iteration - where the $m=0$ parameter is naive fixed point iteration 
+Note that this converges in fewer than the 36 iterations printed above because it is using Broyden's quasi-Newton method
 
 ### The Policy Function
 
@@ -703,7 +715,7 @@ The next figure compares the result to the exact solution, which, as mentioned
 above, is $\sigma(y) = (1 - \alpha \beta) y$.
 
 ```{code-cell} julia
-plt = plot(p.y, T(v_star_approx; p).sigma, lw = 2, alpha = 0.6,
+plt = plot(p.y, T(v_star_approx, p).sigma, lw = 2, alpha = 0.6,
            label = "approximate policy function")
 plot!(plt, p.y, c_star.(p.y; p), lw = 2, alpha = 0.6,
       label = "true policy function")

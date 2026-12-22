@@ -43,11 +43,12 @@ kernelspec:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NLsolve", "Plots", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
 using Distributions, Interpolations
 using FastGaussQuadrature, SpecialFunctions
-using LaTeXStrings, Plots, NLsolve, Random
+using LaTeXStrings, Plots, NonlinearSolve, Random
+using SciMLBase: successful_retcode
 
 ```
 
@@ -237,38 +238,42 @@ function jv_worker(; A = 1.4,
               pi_func, F, u, w, epsilon)
 end
 
-function T(jv, V)
-    (; G, pi_func, beta, u, w, choices, x_grid) = jv
+function choice_value(x, s, phi, Vf, p)
+    (; G, pi_func, beta, u, w) = p
+    g_val = G(x, phi)
+    integral = sum(w[j] * Vf(max(g_val, u[j])) for j in eachindex(u))
+    continuation = (1.0 - pi_func(s)) * Vf(g_val) + pi_func(s) * integral
+    return x * (1.0 - s - phi) + beta * continuation
+end
+
+function T(V, p)
+    (; choices, x_grid) = p
     Vf = LinearInterpolation(x_grid, V, extrapolation_bc = Line())
 
-    # Objective takes a tuple 'c' which contains (s, phi)
-    function objective(x, c)
-        s, phi = c 
-        g_val = G(x, phi)
-        integral = sum(w[j] * Vf(max(g_val, u[j])) for j in eachindex(u))
-        continuation = (1.0 - pi_func(s)) * Vf(g_val) + pi_func(s) * integral
-        return x * (1.0 - s - phi) + beta * continuation
-    end
-
     # Pre-allocate output arrays
-    new_V = similar(x_grid)
+    new_V = similar(V)
     s_policy = similar(x_grid)
     phi_policy = similar(x_grid)
 
     # Loop over states
     for (i, x) in enumerate(x_grid)
-        # Broadcast: evaluate 'objective' for this 'x' across all 'choices'
-        vals = objective.(x, choices)
-        
-        # Find the best value and its index
-        v_max, idx = findmax(vals)
+        s0, phi0 = choices[1]
+        v_max = choice_value(x, s0, phi0, Vf, p)
+        best_choice = choices[1]
+        for (s, phi) in @view choices[2:end]
+            val = choice_value(x, s, phi, Vf, p)
+            if val > v_max
+                v_max = val
+                best_choice = (s, phi)
+            end
+        end
 
         # Store results
         new_V[i] = v_max
-        s_policy[i], phi_policy[i] = choices[idx] # Unpack the tuple
+        s_policy[i], phi_policy[i] = best_choice
     end
 
-    return new_V, (s_policy, phi_policy)
+    return (; V = new_V, s_policy, phi_policy)
 end
 ```
 
@@ -290,7 +295,7 @@ w(s, \phi) =
 
 on a coarse feasible grid, taking the maximizer over $s + \phi \leq 1$.
 Expectations are computed with the quadrature nodes `u` and weights `w`.
-The second return value collects the maximizing $s(x)$ and $\phi(x)$ at
+The returned named tuple collects `V`, `s_policy`, and `phi_policy` at
 each state.
 
 (jv_solve)=
@@ -307,10 +312,12 @@ The code is as follows
 wp = jv_worker(; grid_size = 25)
 v_init = collect(wp.x_grid) .* 0.5
 
-V = fixedpoint(v -> T(wp, v)[1], v_init)
-sol_V = V.zero
+prob = NonlinearProblem((V, p) -> T(V, p).V .- V, v_init, wp)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+sol_V = sol.u
 
-_, (s_policy, phi_policy) = T(wp, sol_V)
+(; s_policy, phi_policy) = T(sol_V, wp)
 
 # plot solution
 p = plot(wp.x_grid, [phi_policy s_policy sol_V],
@@ -411,10 +418,11 @@ wp = jv_worker(grid_size = 25)
 (; G, pi_func, F) = wp
 
 v_init = collect(wp.x_grid) * 0.5
-f2(v) = T(wp, v)[1]
-V2 = fixedpoint(f2, v_init)
-sol_V2 = V2.zero
-_, (s_policy, phi_policy) = T(wp, sol_V2)
+prob2 = NonlinearProblem((V, p) -> T(V, p).V .- V, v_init, wp)
+sol2 = solve(prob2, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol2) || error("Failed to converge")
+sol_V2 = sol2.u
+(; s_policy, phi_policy) = T(sol_V2, wp)
 
 # Turn the policy function arrays into CoordInterpGrid objects for interpolation
 s = LinearInterpolation(wp.x_grid, s_policy, extrapolation_bc = Line())

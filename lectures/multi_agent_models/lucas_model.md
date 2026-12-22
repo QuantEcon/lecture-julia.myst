@@ -390,9 +390,10 @@ using Plots
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "Interpolations", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Random
-using Distributions, Interpolations, LaTeXStrings, Plots, NLsolve
+using Distributions, Interpolations, LaTeXStrings, Plots, NonlinearSolve
+using SciMLBase: successful_retcode
 
 ```
 
@@ -421,26 +422,22 @@ function LucasTree(; gamma = 2.0,
     return (; gamma, beta, alpha, sigma, phi, grid, z, h)
 end
 
+# approximate Lucas operator, which returns the updated function Tf on the grid
+function T(f, lt)
+    (; grid, alpha, beta, h, z) = lt
+    Af = linear_interpolation(grid, f, extrapolation_bc = Line())
+    # Using z for monte-carlo integration
+    return [h[i] + beta * mean(Af.(grid[i]^alpha .* z))
+            for i in eachindex(grid)]
+end
+
 # get equilibrium price for Lucas tree
-function solve_lucas_model(lt; ftol = 1e-8, iterations = 500)
-    (; grid, gamma, alpha, beta, h, z) = lt
-
-    # approximate Lucas operator, which returns the updated function Tf on the grid
-    function T(f)
-        Af = linear_interpolation(grid, f, extrapolation_bc = Line())
-        # Using z for monte-carlo integration
-        Tf = [h[i] + beta * mean(Af.(grid[i]^alpha .* z))
-              for i in 1:length(grid)]
-        return Tf
-    end
-
-    sol = fixedpoint(T, zero(grid); ftol, iterations)
-    converged(sol) || error("Failed to converge in $(sol.iterations) iter")
-    f = sol.zero
-
-    price = f .* grid .^ gamma # f(y)*y^gamma
-
-    return price
+function solve_lucas_model(lt; alg = Broyden(; alpha = -1.0),
+                           abstol = 1e-8, maxiters = 500)
+    prob = NonlinearProblem((f, p) -> T(f, p) .- f, zero(lt.grid), lt)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u .* lt.grid .^ lt.gamma # f(y)*y^gamma
 end
 ```
 

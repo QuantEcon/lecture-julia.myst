@@ -298,9 +298,10 @@ using Plots
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Random
-using LaTeXStrings, Plots, NLsolve
+using LaTeXStrings, Plots, NonlinearSolve
+using SciMLBase: successful_retcode
 using Distributions
 ```
 
@@ -774,8 +775,10 @@ Start at some initial $w$ and iterate to convergence with $T$, or use a fixed po
 We can find the solution with the following function call_option
 
 ```{code-cell} julia
+T_option(w, par) = max.(par.beta * (par.M * w), par.p .- par.p_s)
+
 # price of perpetual call on consol bond
-function call_option(ap, zeta, p_s)
+function call_option(ap, zeta, p_s; alg = NewtonRaphson(), abstol = 1e-8)
     (; beta, gamma, P, x, g) = ap
     y = x'
     M = P .* g.(y) .^ (-gamma)
@@ -784,13 +787,12 @@ function call_option(ap, zeta, p_s)
     # Find consol prices
     p = consol_price(ap, zeta)
 
-    # Operator for fixed point, using consol prices
-    T(w) = max.(beta * M * w, p .- p_s)
-
     # Compute option price as fixed point
-    sol = fixedpoint(T, zeros(length(y), 1))
-    converged(sol) || error("Failed to converge in $(sol.iterations) iter")
-    return sol.zero
+    par = (; beta, M, p, p_s)
+    prob = NonlinearProblem((w, par) -> T_option(w, par) .- w, zero(p), par)
+    sol = solve(prob, alg; abstol)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u
 end
 ```
 

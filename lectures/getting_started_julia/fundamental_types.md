@@ -1435,11 +1435,9 @@ into matrices and vectors, and directly use the equations for
 
 ### Exercise 4
 
-Redo Exercise 1 using the `fixedpoint` function from `NLsolve` {doc}`this lecture <julia_by_example>`.
+Redo Exercise 1 using `NonlinearProblem` and `solve` from `NonlinearSolve` as in {doc}`this lecture <julia_by_example>`.
 
-Compare the number of iterations of the NLsolve's Anderson Acceleration to the handcoded iteration used in Exercise 1.
-
-Hint: Convert the matrix to a vector to use `fixedpoint`. e.g. `A = [1 2; 3 4]` then `x = reshape(A, 4)` turns it into a vector.  To reverse, `reshape(x, 2, 2)`.
+Compare the number of evaluations of `Broyden(; alpha = -1.0)` (or `NewtonRaphson()`) to the handcoded iteration used in Exercise 1.
 
 ## Solutions
 

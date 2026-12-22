@@ -290,10 +290,11 @@ generates a sequence that converges to the fixed point.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NLsolve", "Roots", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "SciMLBase", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
 using Distributions, LaTeXStrings
-using NLsolve, Roots, Random
+using NonlinearSolve, Random
+using SciMLBase: successful_retcode
 using StatsPlots
 ```
 
@@ -408,30 +409,35 @@ To understand why, first recall that `v_iv` is a function argument -- either def
 
 As usual, we are better off using a package, which may give a better algorithm and is likely to less error prone.
 
-In this case, we can use the `fixedpoint` algorithm discussed in {doc}`our Julia by Example lecture <../getting_started_julia/julia_by_example>`  to find the fixed point of the $T$ operator.  Note that below we set the parameter `m=1` for Anderson iteration rather than leaving as the default value - which fails to converge in this case.  This is still almost 10x faster than the `m=0` case, which corresponds to naive fixed-point iteration.
+In this case, we can use `NonlinearProblem` and `solve` from `NonlinearSolve.jl`, as discussed in {doc}`our Julia by Example lecture <../getting_started_julia/julia_by_example>`, to find the fixed point of the $T$ operator.
 
 ```{code-cell} julia
-function compute_reservation_wage(params; v_iv = collect(w ./ (1 - beta)),
-                                  iterations = 500, ftol = 1e-6, m = 1)
-    (; c, beta, w) = params
-    T(v) = max.(w / (1 - beta), c + beta * dot(v, p)) # (5) fixing the parameter values
+T(v, params) = max.(params.w ./ (1 - params.beta),
+                    params.c + params.beta * dot(v, params.p))
 
-    sol = fixedpoint(T, v_iv; iterations, ftol, m) # (5)
-    sol.f_converged || error("Failed to converge")
-    v_star = sol.zero
-    return (1 - beta) * (c + beta * dot(v_star, p)) # (3)
+function compute_reservation_wage(params;
+                                  v_iv = collect(params.w ./ (1 - params.beta)),
+                                  alg = Broyden(; alpha = -1.0),
+                                  abstol = 1e-6, maxiters = 500)
+    (; c, beta, p) = params
+    prob = NonlinearProblem((v, par) -> T(v, par) .- v, v_iv, params)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return (1 - beta) * (c + beta * dot(sol.u, p)) # (3)
 end
 ```
 
-Note that this checks the convergence (i.e, the `sol.f_converged`) from the fixedpoint iteration and throws an error if it fails.
+Note that this checks convergence with `successful_retcode(sol)` and throws an error if it fails.
 
 This coding pattern, where `expression || error("failure)` first checks the expression is true and then moves to the right hand side of the `||` or operator if it is false, is a common pattern in Julia.
 
 Let's compute the reservation wage at the default parameters
 
 ```{code-cell} julia
-function mcall_model(; c = 25.0, beta = 0.99, w = range(10.0, 60.0, length = n + 1))
-    (; c, beta, w)
+function mcall_model(; c = 25.0, beta = 0.99,
+                     w = range(10.0, 60.0, length = n + 1),
+                     p = pdf.(dist, support(dist)))
+    (; c, beta, w, p)
 end
 
 compute_reservation_wage(mcall_model()) # call with default parameters
@@ -464,14 +470,12 @@ beta_vals = range(0.9, 0.99, length = grid_size)
 
 for (i, c) in enumerate(c_vals)
     for (j, beta) in enumerate(beta_vals)
-        R[i, j] = compute_reservation_wage(mcall_model(; c, beta); m = 0)
+        R[i, j] = compute_reservation_wage(mcall_model(; c, beta))
     end
 end
 ```
 
-Note the above is setting the `m` parameter to `0` to use naive fixed-point iteration.  This is because the Anderson iteration fails to converge in a 2 of the 25^2 cases.
-
-This demonstrates care must be used with advanced algorithms, and checking the return type (i.e., the `sol.f_converged` field) is important.
+Checking the return code via `successful_retcode(sol)` ensures any solver failure is caught immediately.
 
 
 
@@ -579,14 +583,16 @@ The big difference here, however, is that we're iterating on a single number, ra
 Here's an implementation:
 
 ```{code-cell} julia
+T_psi(psi, par) = par.c + par.beta * dot(max.(par.w ./ (1 - par.beta), psi), par.p)
+
 function compute_reservation_wage_psi(c, beta; psi_iv = dot(w, p) / (1 - beta),
-                                      iterations = 500, ftol = 1e-5, m = 1)
-    T_psi(psi) = [c + beta * dot(max.((w ./ (1 - beta)), psi[1]), p)] # (7)
-    # using vectors since fixedpoint doesn't support scalar
-    sol = fixedpoint(T_psi, [psi_iv]; iterations, ftol, m)
-    sol.f_converged || error("Failed to converge")
-    psi_star = sol.zero[1]
-    return (1 - beta) * psi_star # (2)
+                                      alg = Broyden(; alpha = -1.0),
+                                      abstol = 1e-5, maxiters = 500)
+    par = (; c, beta, w, p)
+    prob = NonlinearProblem((psi, par) -> T_psi(psi, par) - psi, psi_iv, par)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return (1 - beta) * sol.u # (2)
 end
 compute_reservation_wage_psi(c, beta)
 ```
@@ -596,11 +602,14 @@ You can use this code to solve the exercise below.
 Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
 
 ```{code-cell} julia
-function compute_reservation_wage_psi2(c, beta; psi_iv = dot(w, p) / (1 - beta),
-                                       maxiters = 500, rtol = 1e-5)
-    root_psi(psi) = c + beta * dot(max.((w ./ (1 - beta)), psi), p) - psi # (7)
-    psi_star = find_zero(root_psi, psi_iv; maxiters, rtol)
-    return (1 - beta) * psi_star # (2)
+function compute_reservation_wage_psi2(c, beta; maxiters = 500, rtol = 1e-5)
+    par = (; c, beta, w, p)
+    span = (0.0, (c + maximum(w)) / (1 - beta))
+    prob = IntervalNonlinearProblem((psi, par) -> T_psi(psi, par) - psi,
+                                    span, par)
+    sol = solve(prob; maxiters, reltol = rtol)
+    successful_retcode(sol) || error("Failed to converge")
+    return (1 - beta) * sol.u # (2)
 end
 compute_reservation_wage_psi2(c, beta)
 ```

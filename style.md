@@ -95,6 +95,16 @@ function f(p)
 end
 f(param)
 ```
+- **Prefer SciML `(u, p)` parameter passing over closures** when passing functions to solvers or optimizers.  Pass parameters `p` (typically a named tuple) explicitly as the second argument rather than capturing them in inner functions, keeping code out-of-place unless vectors are very large:
+```julia
+# BAD: captures params in closure
+f(u) = max.(w ./ (1 - beta), c + beta * dot(u, probs))
+prob = NonlinearProblem((u, p) -> f(u) .- u, u0)
+
+# GOOD: explicit (u, p) parameter passing (ready for remake and AD)
+T(u, p) = max.(p.w ./ (1 - p.beta), p.c + p.beta * dot(u, p.probs))
+prob = NonlinearProblem((u, p) -> T(u, p) .- u, u0, p)
+```
 
 ## General Control Structures and Code Organization
 
@@ -116,6 +126,7 @@ end
 (; z) = foo(x, y, z)
 z = foo(x, y, z).z
 ```
+- **Return `(; v, policy)` named tuples from Bellman operators** rather than toggling return types with `ret_policy = false` flags or separate `get_greedy` functions.  Solve on `(v, p) -> T(v, p).v .- v`, then unpack `(; policy) = T(sol.u, p)`.
 
 - **Avoid inplace functions if possible** unless the library requires it, the vectors are enormous, or you are demonstrating code optimization.  That is,
 ```julia
@@ -397,38 +408,39 @@ The exception, of course, is when dealing with parallel programming where functi
 
 ## Error Handling
 - **Consistent naming of result**
-  - Call the results of optimizers/etc. `result` when possible
-- **Add `converged`, etc. with `using` into the namespace to make the code easier to read**
-  - And can safely ignore the conflicting method errors, until smarter method merging becomes possible.
+  - Call the results of SciML solvers and optimizers `sol` when possible
+- **Add `successful_retcode` / `converged` with `using` into the namespace** to make the code easier to read
 - **Can use the || idiom for error handling**.
   - Eventually people will need to get used to it.  But minimize its use outside of that case
 - **Never ignore errors from fixed-point or solvers**.  In the case below, we can just raise an error so it isn't ignored
 ```julia
-using NLsolve
-f(x) = x
+using NonlinearSolve
+using SciMLBase: successful_retcode
+
+T(x, p) = p.a .* x
+p = (; a = 0.8)
 x_iv = [1.0]
-#f(x) = 1.1 * x # fixed-point blows
 
 # BAD!
-xstar = fixedpoint(f, x_iv).zero # assumes convergence
-xsol = nlsolve(f, x_iv).zero # assumes convergence
+prob = NonlinearProblem((x, p) -> T(x, p) .- x, x_iv, p)
+xstar = solve(prob, Broyden(; alpha = -1.0)).u # assumes convergence
 
 # GOOD!
-result = fixedpoint(f, x_iv)
-converged(result) || error("Failed to converge in $(result.iterations) iterations")
-xstar = result.zero
-
-result = nlsolve(f, x_iv)
-converged(result) || error("Failed to converge in $(result.iterations) iterations")
-xsol = result.zero
+prob = NonlinearProblem((x, p) -> T(x, p) .- x, x_iv, p)
+sol = solve(prob, Broyden(; alpha = -1.0))
+successful_retcode(sol) || error("Failed to converge")
+xstar = sol.u
 ```
 - **Handle errors by returning nothing**.  But if you won't handle, prefer to throw errors.
 ```julia
+using FixedPointAcceleration
+
 function g(a)
-    f(x) = a * x # won't succeed if a > 1
-    result = fixedpoint(f, [1.0])
-    converged(result) || return nothing
-    xstar = result.zero
+    T(x, p) = p.a .* x # simple iteration diverges if a > 1
+    prob = NonlinearProblem((x, p) -> T(x, p) .- x, [1.0], (; a))
+    sol = solve(prob, FixedPointAccelerationJL(; algorithm = :Simple))
+    successful_retcode(sol) || return nothing
+    xstar = sol.u
 
     #do calculations...
     return xstar
@@ -438,36 +450,41 @@ val = g(0.8)
 val = g(1.1)
 @show isnothing(val)
 ```
-- **Use similar patterns with the Optim and other libraries**
-  - Although there is (currently) an inconsistency in the usage of the minimum and maximum in Optim.
+- **Use similar patterns with `Optimization.jl`**
+  - Use `sense = MaxSense` to maximize an objective directly rather than passing its negation to a minimizer.
 ```julia
-# GOOD: make it easier to use, even if there are a few method merge warnings
-using Optim
-using Optim: converged, maximum, maximizer, minimizer, iterations
+using Optimization, OptimizationNLopt
+using SciMLBase: successful_retcode
 
-# BAD
-xmin = optimize(x-> x^2, -2.0, 1.0).minimum
+f(u, p) = (u[1] - p.a)^2
+p = (; a = 0.25, b = 1.0)
 
-# GOOD
-result = optimize(x-> x^2, -2.0, 1.0)
-converged(result) || error("Failed to converge in $(iterations(result)) iterations")
-xmin = result.minimizer
-result.minimum
+# BAD: ignores convergence check
+xmin = solve(OptimizationProblem(f, [0.0], p; lb = [-2.0], ub = [1.0]),
+             NLopt.LN_BOBYQA()).u[1]
 
+# GOOD: minimization on [-2.0, 1.0]
+prob = OptimizationProblem(f, [0.0], p; lb = [-2.0], ub = [1.0])
+sol = solve(prob, NLopt.LN_BOBYQA())
+successful_retcode(sol) || error("Failed to converge")
+xmin = sol.u[1]
+fmin = sol.objective
 
-# GOOD
-f(x) = -x^2
-result = maximize(f, -2.0, 1.0)
-converged(result) || error("Failed to converge in $(iterations(result)) iterations")
-xmin = maximizer(result)
-fmax = maximum(result)
+# GOOD: maximization on [-2.0, 1.0]
+g(u, p) = p.b - (u[1] - p.a)^2
+prob_max = OptimizationProblem(g, [0.0], p;
+                               lb = [-2.0], ub = [1.0], sense = MaxSense)
+sol_max = solve(prob_max, NLopt.LN_BOBYQA())
+successful_retcode(sol_max) || error("Failed to converge")
+xmax = sol_max.u[1]
+fmax = sol_max.objective
 ```
 
 
 ## Dependencies
 
 - **Use well-supported external packages** whenever possible, and never rewrite code that is available in a well-maintained external package (even if it is imperfect)
-- **Do** use `using` where possible (i.e. not `import`), and include the whole package as opposed to selecting only particular functions or types.
+- **Do** use `using` where possible (i.e. not `import`), and include the whole package as opposed to selecting only particular functions or types (except selective imports for convergence helpers such as `using SciMLBase: successful_retcode`).
 - **Prefer** to keep packages used throughout the lecture at the top of the first block (e.g. `using LinearAlgebra, Parameters`)  but packages used only in a single may have the `using` local to that use to ensure students know which package it comes from
     - If `Plots` is only used lower down in the lecture, then try to have it local to that section to ensure faster loading time.
 - **Always seed random numbers** in order for automated testing to function using `seed!(...)`

@@ -378,11 +378,11 @@ using Test
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Distributions", "Interpolations", "LaTeXStrings", "NLsolve", "Optim", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Interpolations, NLsolve
-using BenchmarkTools, LaTeXStrings, Optim, Random
+using Pkg; pkgs = ["BenchmarkTools", "Distributions", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Optimization", "OptimizationNLopt", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Statistics, Interpolations, NonlinearSolve
+using SciMLBase: successful_retcode
+using BenchmarkTools, LaTeXStrings, Optimization, OptimizationNLopt, Random
 using Distributions
-using Optim: converged, maximum, maximizer, minimizer, iterations
 using Plots
 
 ```
@@ -406,8 +406,13 @@ function consumer_problem(; r = 0.01,
     return (; r, R, beta, b, Pi, z_vals, asset_grid)
 end
 
-function T!(cp, V, out; ret_policy = false)
+function bellman_objective(c, par)
+    (; R, a, z, i_z, beta, Pi, z_idx, vf) = par
+    EV = dot(vf.(R * a + z - c[1], z_idx), @view(Pi[i_z, :]))
+    return u(c[1]) + beta * EV
+end
 
+function T(V, cp)
     # unpack input, set up arrays
     (; R, Pi, beta, b, asset_grid, z_vals) = cp
     z_idx = 1:length(z_vals)
@@ -416,34 +421,36 @@ function T!(cp, V, out; ret_policy = false)
     vf = LinearInterpolation((asset_grid, z_idx), V;
                              extrapolation_bc = Interpolations.Flat())
     opt_lb = 1e-8
+    new_V = similar(V)
+    policy = similar(V)
 
     # solve for RHS of Bellman equation
     for (i_z, z) in enumerate(z_vals)
         for (i_a, a) in enumerate(asset_grid)
-            function obj(c)
-                EV = dot(vf.(R * a + z - c, z_idx), Pi[i_z, :]) # compute expectation
-                return u(c) + beta * EV
-            end
-            res = maximize(obj, opt_lb, R .* a .+ z .+ b)
-            converged(res) || error("Didn't converge") # important to check
+            c_max = R * a + z + b
+            par = (; R, a, z, i_z, beta, Pi, z_idx, vf)
+            prob = OptimizationProblem(bellman_objective,
+                                       [0.5 * (opt_lb + c_max)], par;
+                                       lb = [opt_lb], ub = [c_max],
+                                       sense = MaxSense)
+            sol = solve(prob, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+            successful_retcode(sol) || error("Failed to converge")
 
-            if ret_policy
-                out[i_a, i_z] = maximizer(res)
-            else
-                out[i_a, i_z] = maximum(res)
-            end
+            new_V[i_a, i_z] = sol.objective
+            policy[i_a, i_z] = sol.u[1]
         end
     end
-    return out
+    return (; V = new_V, c = policy)
 end
 
-T(cp, V; ret_policy = false) = T!(cp, V, similar(V); ret_policy = ret_policy)
+function euler_diff(t, par)
+    (; R, a, z, i_z, gam, Pi, z_idx, cf) = par
+    cps = cf.(R * a + z - t, z_idx) # c' for each z'
+    expectation = dot(du.(cps), @view(Pi[i_z, :]))
+    return du(t) - gam * expectation
+end
 
-get_greedy!(cp, V, out) = T!(cp, V, out, ret_policy = true)
-
-get_greedy(cp, V) = T(cp, V, ret_policy = true)
-
-function K!(cp, c, out)
+function K(c, cp)
     # simplify names, set up arrays
     (; R, Pi, beta, b, asset_grid, z_vals) = cp
     z_idx = 1:length(z_vals)
@@ -453,26 +460,26 @@ function K!(cp, c, out)
     cf = LinearInterpolation((asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())
 
-    # compute lower_bound for optimization
     opt_lb = 1e-8
+    out = similar(c)
 
     for (i_z, z) in enumerate(z_vals)
         for (i_a, a) in enumerate(asset_grid)
-            function h(t)
-                cps = cf.(R * a + z - t, z_idx) # c' for each z'
-                expectation = dot(du.(cps), Pi[i_z, :])
-                return abs(du(t) - max(gam * expectation, du(R * a + z + b)))
+            c_max = R * a + z + b
+            par = (; R, a, z, i_z, gam, Pi, z_idx, cf)
+            if euler_diff(c_max, par) >= 0
+                out[i_a, i_z] = c_max
+            else
+                prob = IntervalNonlinearProblem(euler_diff,
+                                                (opt_lb, c_max), par)
+                sol = solve(prob)
+                successful_retcode(sol) || error("Failed to converge")
+                out[i_a, i_z] = sol.u
             end
-            opt_ub = R * a + z + b  # addresses issue #8 on github
-            res = optimize(h, min(opt_lb, opt_ub - 1e-2), opt_ub,
-                           method = Optim.Brent())
-            out[i_a, i_z] = minimizer(res)
         end
     end
     return out
 end
-
-K(cp, c) = K!(cp, c, similar(c))
 
 function initialize(cp)
     # simplify names, set up arrays
@@ -546,11 +553,11 @@ end
 ```
 
 ```{code-cell} julia
-@btime T(cp, v);
+@btime T(v, cp);
 ```
 
 ```{code-cell} julia
-@btime K(cp, c);
+@btime K(c, cp);
 ```
 
 (ifp_ex2)=
@@ -584,8 +591,10 @@ The following figure is a 45 degree diagram showing the law of motion for assets
 m = consumer_problem(r = 0.03, grid_max = 4)
 v_init, c_init = initialize(m)
 
-sol = fixedpoint(c -> K(m, c), c_init)
-c = sol.zero
+prob = NonlinearProblem((c, cp) -> K(c, cp) .- c, c_init, m)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+c = sol.u
 
 a = m.asset_grid
 R, z_vals = m.R, m.z_vals
@@ -682,14 +691,14 @@ N = 80
 V, c = initialize(cp)
 println("Starting value function iteration")
 for i in 1:N
-    V = T(cp, V)
+    V = T(V, cp).V
 end
-c1 = T(cp, V, ret_policy = true)
+c1 = T(V, cp).c
 
 V2, c2 = initialize(cp)
 println("Starting policy function iteration")
 for i in 1:N
-    c2 = K(cp, c2)
+    c2 = K(c2, cp)
 end
 
 plot(cp.asset_grid, c1[:, 1], label = "value function iteration")
@@ -719,8 +728,10 @@ legends = []
 for r_val in r_vals
     cp = consumer_problem(r = r_val)
     v_init, c_init = initialize(cp)
-    sol = fixedpoint(x -> K(cp, x), c_init)
-    c = sol.zero
+    prob = NonlinearProblem((c, cp) -> K(c, cp) .- c, c_init, cp)
+    sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+    successful_retcode(sol) || error("Failed to converge")
+    c = sol.u
 
     traces = push!(traces, c[:, 1])
     legends = push!(legends, L"r = %$(round(r_val, digits = 3))")
@@ -749,8 +760,10 @@ function compute_asset_series(cp, T = 500_000; verbose = false)
     z_idx = 1:length(z_vals)
     v_init, c_init = initialize(cp)
 
-    sol = fixedpoint(x -> K(cp, x), c_init)
-    c = sol.zero
+    prob = NonlinearProblem((c, cp) -> K(c, cp) .- c, c_init, cp)
+    sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+    successful_retcode(sol) || error("Failed to converge")
+    c = sol.u
 
     cf = LinearInterpolation((cp.asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())

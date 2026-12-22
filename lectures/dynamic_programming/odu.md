@@ -163,9 +163,11 @@ using Test # At the head of every lecture.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "FixedPointAcceleration", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using Distributions, LaTeXStrings, Plots, Interpolations, FastGaussQuadrature, NLsolve
+using Distributions, LaTeXStrings, Plots, Interpolations, FastGaussQuadrature
+using FixedPointAcceleration, NonlinearSolve
+using SciMLBase: successful_retcode
 using Random
 ```
 
@@ -250,78 +252,47 @@ function q(sp, w, pi_val)
     return clamp(new_pi, sp.pi_min, sp.pi_max)
 end
 
-function T!(sp, v, out;
-            ret_policy = false)
-    # simplify names
-    (; f, g, beta, c) = sp
-    nodes, weights = sp.quad_nodes, sp.quad_weights
+function T(v, sp)
+    (; f, g, beta, c, quad_nodes, quad_weights, w_grid, pi_grid) = sp
+    vf = extrapolate(interpolate((w_grid, pi_grid), v, Gridded(Linear())),
+                     Flat())
+    new_v = similar(v)
+    policy = similar(v, Bool)
 
-    vf = extrapolate(interpolate((sp.w_grid, sp.pi_grid), v,
-                                 Gridded(Linear())), Flat())
-
-    for (w_i, w) in enumerate(sp.w_grid)
-        # calculate v1
+    for (w_i, w) in enumerate(w_grid)
         v1 = w / (1 - beta)
-
-        for (pi_j, _pi) in enumerate(sp.pi_grid)
-            vals = vf.(nodes, q.(Ref(sp), nodes, _pi))
-            density = _pi * f.(nodes) + (1 - _pi) * g.(nodes)
-            integral = dot(weights, vals .* density)
-
-            v2 = c + beta * integral
-
-            # return policy if asked for, otherwise return max of values
-            out[w_i, pi_j] = ret_policy ? v1 > v2 : max(v1, v2)
+        for (pi_j, _pi) in enumerate(pi_grid)
+            vals = vf.(quad_nodes, q.(Ref(sp), quad_nodes, _pi))
+            density = _pi * f.(quad_nodes) + (1 - _pi) * g.(quad_nodes)
+            v2 = c + beta * dot(quad_weights, vals .* density)
+            new_v[w_i, pi_j] = max(v1, v2)
+            policy[w_i, pi_j] = v1 > v2
         end
     end
-    return out
+    return (; v = new_v, policy)
 end
 
-function T(sp, v;
-           ret_policy = false)
-    out_type = ret_policy ? Bool : Float64
-    out = zeros(out_type, sp.n_w, sp.n_pi)
-    T!(sp, v, out, ret_policy = ret_policy)
-end
-
-get_greedy!(sp, v, out) = T!(sp, v, out, ret_policy = true)
-
-get_greedy(sp, v) = T(sp, v, ret_policy = true)
-
-function res_wage_operator!(sp, phi, out)
-    # simplify name
-    (; f, g, beta, c) = sp
-
-    # Construct interpolator over pi_grid, given phi
-    phi_f = LinearInterpolation(sp.pi_grid, phi, extrapolation_bc = Line())
-
-    # set up quadrature nodes/weights
-    q_nodes, q_weights = sp.quad_nodes, sp.quad_weights
-
-    for (i, _pi) in enumerate(sp.pi_grid)
-        vals = max.(q_nodes, phi_f.(q.(Ref(sp), q_nodes, _pi)))
-        density = _pi * f.(q_nodes) + (1 - _pi) * g.(q_nodes)
-        integral = dot(q_weights, vals .* density)
-
-        out[i] = (1 - beta) * c + beta * integral
-    end
-end
-
-function res_wage_operator(sp, phi)
+function res_wage_operator(phi, sp)
+    (; f, g, beta, c, pi_grid, quad_nodes, quad_weights) = sp
+    phi_f = LinearInterpolation(pi_grid, phi, extrapolation_bc = Line())
     out = similar(phi)
-    res_wage_operator!(sp, phi, out)
+
+    for (i, _pi) in enumerate(pi_grid)
+        vals = max.(quad_nodes, phi_f.(q.(Ref(sp), quad_nodes, _pi)))
+        density = _pi * f.(quad_nodes) + (1 - _pi) * g.(quad_nodes)
+        out[i] = (1 - beta) * c + beta * dot(quad_weights, vals .* density)
+    end
     return out
 end
 ```
 
 The type `SearchProblem` is used to store parameters and methods needed to compute optimal actions.
 
-The Bellman operator is implemented as the method `T()`, while `get_greedy()`
-computes an approximate optimal policy from a guess `v` of the value function.
+The Bellman operator is implemented as the method `T(v, sp)`, returning `(; v, policy)`.
 
 We will omit a detailed discussion of the code because there is a more efficient solution method.
 
-These ideas are implemented in the `.res_wage_operator()` method.
+These ideas are implemented in the `res_wage_operator(phi, sp)` method.
 
 Before explaining it let's look at solutions computed from value function iteration.
 
@@ -331,8 +302,11 @@ Here's the value function:
 # Set up the problem and initial guess, solve by VFI
 sp = SearchProblem(; w_grid_size = 100, pi_grid_size = 100)
 v_init = fill(sp.c / (1 - sp.beta), sp.n_w, sp.n_pi)
-v = fixedpoint(v -> T(sp, v), v_init).zero
-policy = get_greedy(sp, v)
+prob = NonlinearProblem((v, p) -> T(v, p).v .- v, v_init, sp)
+sol = solve(prob, FixedPointAccelerationJL(; m = 5); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+v = sol.u
+(; policy) = T(v, sp)
 
 # Make functions for the linear interpolants of these
 vf = extrapolate(interpolate((sp.w_grid, sp.pi_grid), v, Gridded(Linear())),
@@ -579,8 +553,10 @@ time is much shorter than that of the value function approach in
 sp = SearchProblem(pi_grid_size = 50)
 
 phi_init = ones(sp.n_pi)
-f_ex1(x) = res_wage_operator(sp, x)
-w_bar = fixedpoint(f_ex1, phi_init).zero
+prob = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x, phi_init, sp)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-10)
+successful_retcode(sol) || error("Failed to converge")
+w_bar = sol.u
 
 plot(sp.pi_grid, w_bar, linewidth = 2, color = :black,
      fillrange = 0, fillalpha = 0.15, fillcolor = :blue)
@@ -613,20 +589,22 @@ tags: [remove-cell]
         @test sum(sp_fg.quad_weights) ≈ sp_fg.w_max
         @test mass_f ≈ 1.0 atol = 1e-3
 
-        res_fg = fixedpoint(x -> res_wage_operator(sp_fg, x),
-                            ones(sp_fg.n_pi))
-        res_gf = fixedpoint(x -> res_wage_operator(sp_gf, x),
-                            ones(sp_gf.n_pi))
-        @test converged(res_fg)
-        @test converged(res_gf)
-        w_bar_fg = res_fg.zero
-        w_bar_gf = res_gf.zero
+        prob_fg = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x,
+                                   ones(sp_fg.n_pi), sp_fg)
+        prob_gf = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x,
+                                   ones(sp_gf.n_pi), sp_gf)
+        res_fg = solve(prob_fg, Broyden(; alpha = -1.0); abstol = 1e-10)
+        res_gf = solve(prob_gf, Broyden(; alpha = -1.0); abstol = 1e-10)
+        @test successful_retcode(res_fg)
+        @test successful_retcode(res_gf)
+        w_bar_fg = res_fg.u
+        w_bar_gf = res_gf.u
         @test w_bar_fg ≈ reverse(w_bar_gf)
 
         v0 = [w / (1 - sp_fg.beta) + _pi
               for w in sp_fg.w_grid, _pi in sp_fg.pi_grid]
-        v1_fg = T(sp_fg, v0)
-        v1_gf = T(sp_gf, reverse(v0, dims = 2))
+        v1_fg = T(v0, sp_fg).v
+        v1_gf = T(reverse(v0, dims = 2), sp_gf).v
         @test v1_fg ≈ reverse(v1_gf, dims = 2)
     end
 end
@@ -651,8 +629,10 @@ Random.seed!(42)
 # Set up model and compute the function w_bar
 sp = SearchProblem(pi_grid_size = 50, F_a = 1, F_b = 1)
 phi_init = ones(sp.n_pi)
-g(x) = res_wage_operator(sp, x)
-w_bar_vals = fixedpoint(g, phi_init).zero
+prob = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x, phi_init, sp)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-10)
+successful_retcode(sol) || error("Failed to converge")
+w_bar_vals = sol.u
 w_bar = extrapolate(interpolate((sp.pi_grid,), w_bar_vals,
                                 Gridded(Linear())), Flat())
 

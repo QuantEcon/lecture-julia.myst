@@ -68,9 +68,11 @@ After the installation and activation, `using` provides a way to say that a part
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "ForwardDiff", "LaTeXStrings", "NLsolve", "Plots", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "FixedPointAcceleration", "ForwardDiff", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Plots, LaTeXStrings
-using Distributions, ForwardDiff, NLsolve, StaticArrays
+using Distributions, ForwardDiff, StaticArrays
+using FixedPointAcceleration, NonlinearSolve
+using SciMLBase: successful_retcode
 ```
 
 ```{warning}
@@ -655,46 +657,34 @@ But best of all is to avoid writing code altogether.
 
 ```{code-cell} julia
 # best style
-using NLsolve
+par = (; p = 1.0, beta = 0.9)
+f(v, par) = par.p + par.beta * v
+prob = NonlinearProblem((v, par) -> f(v, par) - v, 0.8, par)
 
-p = 1.0
-beta = 0.9
-f(v) = p .+ beta * v # broadcast the +
-sol = fixedpoint(f, [0.8]; m = 0)
-normdiff = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $normdiff in $(sol.iterations) iterations")
+sol = solve(prob, FixedPointAccelerationJL(; algorithm = :Simple);
+            abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+println("Fixed point = $(sol.u)
+  |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
-The `fixedpoint` function from the `NLsolve.jl` library implements the simple fixed point iteration scheme above.
+To solve the fixed-point problem $f(v, p) = v$ with `NonlinearSolve.jl`, we pass the residual `f(v, par) - v`, the scalar initial guess `0.8`, and the parameter named tuple `par` into `NonlinearProblem`.  Writing the residual as `f(v, par) - v` lets every solver run on the exact same `prob`.
 
-Since the `NLsolve` library only accepts vector based inputs, we needed to make the `f(v)` function broadcast on the `+` sign, and pass in the initial condition as a vector of length 1 with `[0.8]`.
-
-While a key benefit of using a package is that the code is clearer, and the implementation is tested, by using an orthogonal library we also enable performance improvements.
+While a key benefit of using a package is that the code is clearer and tested, decoupling the problem from the algorithm also lets us swap in faster solvers:
 
 ```{code-cell} julia
-# best style
-p = 1.0
-beta = 0.9
-iv = [0.8]
-sol = fixedpoint(v -> p .+ beta * v, iv)
-fnorm = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $fnorm  in $(sol.iterations) iterations
-  converged = $(sol.f_converged)")
+for (name, alg) in (("Broyden", Broyden(; alpha = -1.0)),
+                    ("NewtonRaphson", NewtonRaphson()))
+    sol = solve(prob, alg; abstol = 1e-8)
+    successful_retcode(sol) || error("Failed to converge")
+    println("$name: u = $(sol.u), " *
+            "|f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
+end
 ```
 
-Note that this completes in `3` iterations vs `176` for the naive fixed point iteration algorithm.
+Naive fixed-point iteration (`algorithm = :Simple`) takes many evaluations, while `Broyden(; alpha = -1.0)` (derivative-free quasi-Newton, initialized so the first step is $f(v_0)$) and `NewtonRaphson()` (derivative-based) converge in just a handful.
 
-Since Anderson iteration is doing more calculations in an iteration,  whether it is faster or not would depend on the complexity of the `f` function.
-
-But this demonstrates the value of keeping the math separate from the algorithm, since by decoupling the mathematical definition of the fixed point from the implementation in {eq}`fixed_point_naive`, we were able to exploit new algorithms for finding a fixed point.
-
-The only other change in this function is the move from directly defining `f(v)` and using an **anonymous** function.
-
-Similar to anonymous functions in MATLAB, and lambda functions in Python, Julia enables the creation of small functions without any names.
-
-The code `v -> p .+ beta * v` defines a function of a dummy argument, `v` with the same body as our `f(x)`.
+We always verify convergence with `successful_retcode(sol)` (imported from `SciMLBase`).
 
 ### Composing Packages
 
@@ -714,20 +704,20 @@ The only change we will need to our model in order to use a different floating p
 
 ```{code-cell} julia
 # use arbitrary precision floating points
-p = 1.0
-beta = 0.9
-iv = [BigFloat(0.8)] # higher precision
+par = (; p = BigFloat("1.0"), beta = BigFloat("0.9"))
+iv = BigFloat("0.8") # higher precision
 
 # otherwise identical
-sol = fixedpoint(v -> p .+ beta * v, iv)
-normdiff = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $normdiff in $(sol.iterations) iterations")
+prob = NonlinearProblem((v, par) -> f(v, par) - v, iv, par)
+sol = solve(prob, Broyden(; alpha = -1.0))
+successful_retcode(sol) || error("Failed to converge")
+println("Fixed point = $(sol.u)
+  |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
-Here, the literal `BigFloat(0.8)` takes the number `0.8` and changes it to an arbitrary precision number.
+Here, the literal `BigFloat("0.8")` creates an arbitrary precision number.
 
-The result is that the residual is now **exactly** `0.0` since it is able to use arbitrary precision in the calculations, and the solution has a finite-precision solution with those parameters.
+The result is that the residual is now **exactly** `0.0` (or at machine precision for `BigFloat`) since it is able to use arbitrary precision in the calculations.
 
 ### Multivariate Fixed Point Maps
 
@@ -746,35 +736,32 @@ println("Fixed point = $(sol.value)
   |f(x) - x| = $(sol.normdiff) in $(sol.iter) iterations")
 ```
 
-This also works without any modifications with the `fixedpoint` library function.
+This also works without any modifications with `NonlinearSolve.jl`.
 
 ```{code-cell} julia
-using NLsolve
-
-p = [1.0, 2.0, 0.1]
-beta = 0.9
+par = (; p = [1.0, 2.0, 0.1], beta = 0.9)
 iv = [0.8, 2.0, 51.0]
-f(v) = p .+ beta * v
+f_vec(v, par) = par.p .+ par.beta * v
 
-sol = fixedpoint(v -> p .+ beta * v, iv)
-normdiff = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $normdiff in $(sol.iterations) iterations")
+prob = NonlinearProblem((v, par) -> f_vec(v, par) - v, iv, par)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+println("Fixed point = $(sol.u)
+  |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
 Finally, to demonstrate the importance of composing different libraries, use a `StaticArrays.jl` type, which provides an efficient implementation for small arrays and matrices.
 
 ```{code-cell} julia
-using NLsolve, StaticArrays
 p = @SVector [1.0, 2.0, 0.1]
-beta = 0.9
-iv = [0.8, 2.0, 51.0]
-f(v) = p .+ beta * v
+par = (; p, beta = 0.9)
+iv = @SVector [0.8, 2.0, 51.0]
 
-sol = fixedpoint(v -> p .+ beta * v, iv)
-normdiff = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $normdiff in $(sol.iterations) iterations")
+prob = NonlinearProblem((v, par) -> f_vec(v, par) - v, iv, par)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+println("Fixed point = $(sol.u)
+  |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
 The `@SVector` in front of the `[1.0, 2.0, 0.1]` is a macro for turning a vector literal into a static vector.

@@ -35,120 +35,109 @@ See {doc}`auto-differentiation <../more_julia/auto_differentiation>` for more on
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "FixedPointAcceleration", "ForwardDiff", "NLsolve", "NonlinearSolve", "Optim", "Optimization", "OptimizationOptimJL", "Roots", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "FixedPointAcceleration", "ForwardDiff", "LinearSolve", "NonlinearSolve", "Optimization", "OptimizationNLopt", "OptimizationOptimJL", "SciMLBase", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, BenchmarkTools
-using ForwardDiff, Optim, Roots, NLsolve
+using ForwardDiff, Enzyme, LinearSolve, StaticArrays
 using FixedPointAcceleration, NonlinearSolve
-using Optimization, OptimizationOptimJL, ForwardDiff, Enzyme
-using Optim: converged, maximum, maximizer, minimizer, iterations #some extra functions
-using StaticArrays
+using Optimization, OptimizationNLopt, OptimizationOptimJL
+using SciMLBase: successful_retcode
 ```
 
-## Optimization
+## Optimization.jl Meta-Package
 
-There are a large number of packages intended to be used for optimization in Julia.
+The [Optimization.jl](https://github.com/SciML/Optimization.jl) package provides a unified SciML interface to a variety of optimization packages in Julia, separating the decision variable `u` from fixed parameters `p` and integrating cleanly with automatic differentiation.
 
-Part of the reason for the diversity of options is that Julia makes it possible to efficiently implement a large number of variations on optimization routines.
+Algorithms require loading one of the [supported solver backends](https://docs.sciml.ai/Optimization/stable/#Overview-of-the-solver-packages-in-alphabetical-order), such as `OptimizationOptimJL.jl` (wrapping `Optim.jl` algorithms) or `OptimizationNLopt.jl` (wrapping `NLopt.jl` algorithms).
 
-The other reason is that different types of optimization problems require different algorithms.
-
-### Optim.jl
-
-A good pure-Julia solution for the (unconstrained or box-bounded) optimization of
-univariate and multivariate functions is the [Optim.jl](https://github.com/JuliaNLSolvers/Optim.jl) package.
-
-By default, the algorithms in `Optim.jl` target minimization rather than
-maximization, so if a function is called `optimize` it will mean minimization.
-
-#### Univariate Functions on Bounded Intervals
-
-[Univariate optimization](http://julianlsolvers.github.io/Optim.jl/stable/user/minimization/#minimizing-a-univariate-function-on-a-bounded-interval)
-defaults to a robust hybrid optimization routine called [Brent's method](https://en.wikipedia.org/wiki/Brent%27s_method).
+We start with derivative-free multivariate optimization of the Rosenbrock function:
 
 ```{code-cell} julia
-using Optim: converged, maximum, maximizer, minimizer, iterations #some extra functions
+rosenbrock(u, p) = (p.a - u[1])^2 + p.b * (u[2] - u[1]^2)^2
+u0 = zeros(2)
+p = (; a = 1.0, b = 100.0)
 
-result = optimize(x -> x^2, -2.0, 1.0)
+prob = OptimizationProblem(rosenbrock, u0, p)
+sol = solve(prob, NelderMead())
+successful_retcode(sol) || error("Failed to converge")
+println("minimum = $(sol.objective) with argmin = $(sol.u)")
+sol.stats
 ```
 
-Always check if the results converged, and throw errors otherwise
+Always check convergence with `successful_retcode(sol)` (imported via `using SciMLBase: successful_retcode`). If the check fails, `||` evaluates the right-hand side and throws an error.
+
+### Gradients and Automatic Differentiation
+
+Derivative-free methods like `NelderMead()` require many function evaluations. For smooth problems, pass an AD backend via `OptimizationFunction` to use gradient-based algorithms such as `LBFGS()` or `BFGS()`.
 
 ```{code-cell} julia
-converged(result) ||
-    error("Failed to converge in $(iterations(result)) iterations")
-xmin = result.minimizer
-result.minimum
+f_fd = OptimizationFunction(rosenbrock, AutoForwardDiff())
+prob_fd = OptimizationProblem(f_fd, u0, p)
+sol_fd = solve(prob_fd, LBFGS())
+successful_retcode(sol_fd) || error("Failed to converge")
+println("minimum = $(sol_fd.objective) with argmin = $(sol_fd.u) " *
+        "in $(sol_fd.stats.iterations) iterations")
 ```
 
-The first line is a logical OR between `converged(result)` and `error("...")`.
-
-If the convergence check passes, the logical sentence is true, and it will proceed to the next line; if not, it will throw the error.
-
-#### Unconstrained Multivariate Optimization
-
-There are a variety of [algorithms and options](http://julianlsolvers.github.io/Optim.jl/stable/user/minimization/#_top) for multivariate optimization.
-
-From the documentation, the simplest version is
+Or use `Enzyme.jl`, which has longer compilation times but scales well to larger decision vectors `u`:
 
 ```{code-cell} julia
-f(x) = (1.0 - x[1])^2 + 100.0 * (x[2] - x[1]^2)^2
-x_iv = [0.0, 0.0]
-results = optimize(f, x_iv) # i.e. optimize(f, x_iv, NelderMead())
+f_enzyme = OptimizationFunction(rosenbrock, AutoEnzyme())
+prob_enzyme = OptimizationProblem(f_enzyme, u0, p)
+sol_enzyme = solve(prob_enzyme, BFGS())
+successful_retcode(sol_enzyme) || error("Failed to converge")
+println("minimum = $(sol_enzyme.objective) with argmin = $(sol_enzyme.u) " *
+        "in $(sol_enzyme.stats.iterations) iterations")
 ```
 
-The default algorithm is `NelderMead`, which is derivative-free and hence requires many function evaluations.
-
-To change the algorithm type to [L-BFGS](http://julianlsolvers.github.io/Optim.jl/stable/algo/lbfgs/)
+You can also supply an analytical in-place gradient `grad!(G, u, p)`:
 
 ```{code-cell} julia
-results = optimize(f, x_iv, LBFGS())
-println("minimum = $(results.minimum) with argmin = $(results.minimizer) in " *
-        "$(results.iterations) iterations")
-```
-
-Note that this has fewer iterations.
-
-As no derivative was given, it used [finite differences](https://en.wikipedia.org/wiki/Finite_difference) to approximate the gradient of `f(x)`.
-
-However, since most of the algorithms require derivatives, you will often want to use automatic differentiation or pass analytical gradients if possible.
-
-```{code-cell} julia
-f(x) = (1.0 - x[1])^2 + 100.0 * (x[2] - x[1]^2)^2
-x_iv = [0.0, 0.0]
-results = optimize(f, x_iv, LBFGS(), autodiff = Optimization.AutoForwardDiff()) # i.e. use ForwardDiff.jl
-println("minimum = $(results.minimum) with argmin = $(results.minimizer) in " *
-        "$(results.iterations) iterations")
-```
-
-Note that we did not need to use `ForwardDiff.jl` directly, as long as our `f(x)` function was written to be generic (see the {doc}`generic programming lecture <../more_julia/generic_programming>` ).
-
-Alternatively, with an analytical gradient
-
-```{code-cell} julia
-f(x) = (1.0 - x[1])^2 + 100.0 * (x[2] - x[1]^2)^2
-x_iv = [0.0, 0.0]
-function g!(G, x)
-    G[1] = -2.0 * (1.0 - x[1]) - 400.0 * (x[2] - x[1]^2) * x[1]
-    G[2] = 200.0 * (x[2] - x[1]^2)
+function rosenbrock_grad!(G, u, p)
+    G[1] = -2.0 * (p.a - u[1]) - 4.0 * p.b * (u[2] - u[1]^2) * u[1]
+    G[2] = 2.0 * p.b * (u[2] - u[1]^2)
+    return nothing
 end
 
-results = optimize(f, g!, x_iv, LBFGS()) # or ConjugateGradient()
-println("minimum = $(results.minimum) with argmin = $(results.minimizer) in " *
-        "$(results.iterations) iterations")
+f_grad = OptimizationFunction(rosenbrock; grad = rosenbrock_grad!)
+prob_grad = OptimizationProblem(f_grad, u0, p)
+sol_grad = solve(prob_grad, LBFGS())
+successful_retcode(sol_grad) || error("Failed to converge")
+println("minimum = $(sol_grad.objective) with argmin = $(sol_grad.u) " *
+        "in $(sol_grad.stats.iterations) iterations")
 ```
 
-For derivative-free methods, you can change the algorithm -- and have no need to provide a gradient
+For non-smooth or multimodal problems, `OptimizationOptimJL` also exposes stochastic global methods such as `SimulatedAnnealing()` and `ParticleSwarm()` (though these typically require many more iterations to converge).
+
+### Box-Constrained and Univariate Optimization
+
+Pass box bounds via `lb` and `ub` in `OptimizationProblem`, and set `sense = MaxSense` to maximize an objective directly rather than passing its negation to a minimizer. For derivative-free bounded problems (including 1D objectives), `NLopt.LN_BOBYQA()` from `OptimizationNLopt.jl` is fast and robust; pass `xtol_rel` when tight precision in `u` is required.
 
 ```{code-cell} julia
-f(x) = (1.0 - x[1])^2 + 100.0 * (x[2] - x[1]^2)^2
-x_iv = [0.0, 0.0]
-results = optimize(f, x_iv, SimulatedAnnealing()) # or ParticleSwarm() or NelderMead()
+f_1d(u, p) = (u[1] - p.a)^2
+p_1d = (; a = 0.25, b = 1.0)
+
+prob_min = OptimizationProblem(f_1d, [0.0], p_1d; lb = [-2.0], ub = [1.0])
+sol_min = solve(prob_min, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+successful_retcode(sol_min) || error("Failed to converge")
+xmin = sol_min.u[1]
+fmin = sol_min.objective
 ```
 
-However, you will note that this did not converge, as stochastic methods typically require many more iterations as a tradeoff for their global convergence properties.
+```{code-cell} julia
+g_1d(u, p) = p.b - (u[1] - p.a)^2
+prob_max = OptimizationProblem(g_1d, [0.0], p_1d;
+                               lb = [-2.0], ub = [1.0], sense = MaxSense)
+sol_max = solve(prob_max, NLopt.LN_BOBYQA(); xtol_rel = 1e-10)
+successful_retcode(sol_max) || error("Failed to converge")
+xmax = sol_max.u[1]
+fmax = sol_max.objective
+```
 
-See the [maximum likelihood](http://julianlsolvers.github.io/Optim.jl/stable/examples/generated/maxlikenlm/)
-example and the accompanying [Jupyter notebook](https://nbviewer.jupyter.org/github/JuliaNLSolvers/Optim.jl/blob/gh-pages/v0.15.3/examples/generated/maxlikenlm.ipynb).
+See the [Optimization.jl documentation](https://docs.sciml.ai/Optimization/stable/) for additional solvers and general equality/inequality constraints.
+
+```{note}
+Standalone packages such as [Optim.jl](https://github.com/JuliaNLSolvers/Optim.jl) (for univariate and multivariate optimization) and [BlackBoxOptim.jl](https://github.com/robertfeldt/BlackBoxOptim.jl) (for derivative-free global optimization) also exist as direct alternatives.  We standardize on `Optimization.jl` across these lectures, wrapping backends via `OptimizationOptimJL.jl`, `OptimizationNLopt.jl` (for `NLopt.jl`), and `OptimizationBBO.jl`.
+```
 
 ### JuMP.jl
 
@@ -212,49 +201,6 @@ println("x = ", value(x), " y = ", value(y))
 JuMP.optimize!(m)
 println("x = ", value(x), " y = ", value(y))
 ```
-
-### BlackBoxOptim.jl
-
-Another package for doing global optimization without derivatives is [BlackBoxOptim.jl](https://github.com/robertfeldt/BlackBoxOptim.jl).
-
-
-An example for [parallel execution](https://github.com/robertfeldt/BlackBoxOptim.jl/blob/master/examples/rosenbrock_parallel.jl) of the objective is provided.
-
-## Optimization.jl Meta-Package
-The [Optimization.jl](https://github.com/SciML/Optimization.jl) package provides a common interface to a variety of optimization packages in Julia.  As part of the [SciML](https://sciml.ai/) ecosystem, it is designed to work seamlessly with other SciML tools, and to provide differentiable optimization routines that can be used in conjunction with automatic differentiation packages.
-
-Algorithms require loading additional packages for one of the [supported optimizers](https://docs.sciml.ai/Optimization/stable/#Overview-of-the-solver-packages-in-alphabetical-order), such as `OptimizationOptimJL.jl`, which wraps the `Optim.jl` package.
-
-From the [documentation](https://docs.sciml.ai/Optimization/stable/getting_started/):
-
-```{code-cell} julia
-rosenbrock(u, p) = (p[1] - u[1])^2 + p[2] * (u[2] - u[1]^2)^2
-u0 = zeros(2)
-p = [1.0, 100.0]
-prob = OptimizationProblem(rosenbrock, u0, p)
-sol = solve(prob, NelderMead())
-sol
-```
-
-The separation of the argument, `u`, and the parameters, `p`, is common in SciML and provides methods to cleanly handle parameterized problems.
-
-Function wrappers also provide easy integration with automatic differentiation such as `ForwardDiff.jl`.
-
-```{code-cell} julia
-f_fd = OptimizationFunction(rosenbrock, Optimization.AutoForwardDiff())
-prob = OptimizationProblem(f_fd, u0, p)
-sol = solve(prob, BFGS())
-```
-
-Or with `Enzyme.jl`, which has slower compilation times but provides another AD backend
-
-```{code-cell} julia
-f_enzyme = OptimizationFunction(rosenbrock, Optimization.AutoEnzyme())
-prob = OptimizationProblem(f_enzyme, u0, p)
-sol = solve(prob, BFGS())
-```
-
-Finally, [the documentation](https://docs.sciml.ai/Optimization/stable/) for a variety of other examples and features, such as constrained optimization.
 
 
 ## NonlinearSolve.jl Meta-Package
@@ -376,33 +322,40 @@ Depending on your system, you may find this is 100 to 1000x faster than the orig
 In principle it should be equivalent to use our previous `f` instead of `f_SA`, but depending on package and compiler versions it may not achieve the full 0 allocations.  Regardless, try the generic function first before porting over to a new function.  The `SimpleNewtonRaphson()` function is also specialized to avoid any internal allocations for small systems, but you will even see some benefits with `NewtonRaphson()`.
 ```
 
-### Using Other Solvers
+### Using Other Solvers and Fixed Points
 While it has some pre-built solvers, as we used above, it is primarily intended as a meta-package.  To use one of the many [external solver packages](https://docs.sciml.ai/NonlinearSolve/stable/solvers/nonlinear_system_solvers/) you simply need to ensure the package is in your Project file and then include it.
 
-For example, we can use the Anderson Acceleration in [FixedPointAcceleration.jl's wrapper](https://docs.sciml.ai/NonlinearSolve/stable/api/fixedpointacceleration/)
+For fixed-point problems $T(u, p) = u$, pass the residual $g(u, p) = T(u, p) - u$ to `NonlinearProblem`.  Using `T(u, p) - u` lets derivative-free quasi-Newton, fixed-point acceleration, and derivative-based solvers run on the exact same problem:
+
+* **`Broyden(; alpha = -1.0)`**: default derivative-free solver for small to medium fixed points (setting `alpha = -1.0` matches the negative diagonal of $J_{T-I}$ and makes the first step $u_1 = T(u_0)$).
+* **`FixedPointAccelerationJL(; m = 5)`** (from [FixedPointAcceleration.jl](https://github.com/s-baumann/FixedPointAcceleration.jl)): Anderson acceleration for large derivative-free grids; pass `algorithm = :Simple` for naive iteration $u_{k+1} = u_k + g(u_k, p)$.
+* **`NewtonRaphson()`** / **`NewtonRaphson(; linsolve = KrylovJL_GMRES())`**: `ForwardDiff`-based dense or matrix-free Newton-Krylov (via `LinearSolve.jl`) for differentiable operators.
 
 ```{code-cell} julia
-using FixedPointAcceleration
-prob = NonlinearProblem(f, u0, p)
 f_fp(u, p) = -0.25 .* (u .* u .- p)
 prob_fp = NonlinearProblem(f_fp, u0, p)
-@btime solve($prob_fp, FixedPointAccelerationJL())
-@btime solve($prob_fp, FixedPointAccelerationJL(; algorithm = :Simple))
+
+for (name, alg) in (("Broyden", Broyden(; alpha = -1.0)),
+                    ("Simple", FixedPointAccelerationJL(; algorithm = :Simple)),
+                    ("Anderson", FixedPointAccelerationJL(; m = 5)),
+                    ("NewtonRaphson", NewtonRaphson()),
+                    ("Newton-Krylov",
+                     NewtonRaphson(; linsolve = KrylovJL_GMRES())))
+    sol = solve(prob_fp, alg; abstol = 1e-8)
+    successful_retcode(sol) || error("Failed to converge")
+    println("$name: u = $(round.(sol.u; digits = 6)), " *
+            "|r| = $(round(norm(sol.resid); sigdigits = 2)), " *
+            "nf = $(sol.stats.nf)")
+end
 ```
 
-The default algorithm in this case is `:Anderson`, but we can also use `:Simple` fixed-point iteration.  Because `FixedPointAccelerationJL` iterates $g(u) = u + f(u, p)$, `:Simple` requires a contractive residual such as `f_fp` (whereas `:Anderson` also converges on `prob` directly).
-
-In this case, the fixed-point iteration algorithm is slower than the gradient-based Newton-Raphson, but shows the flexibility in cases where gradients are not available.
-
-```{note}
-While there is a [NLsolve.jl wrapper](https://docs.sciml.ai/NonlinearSolve/stable/api/nlsolve/), it seems to have a less robust implementation of Anderson than some of the other packages.
-```
+As above, check convergence with `successful_retcode(sol)`.
 
 ### Bracketing Solvers and Rootfinding Problems
 
 The `NonlinearProblem` type is intended for algorithms which use an initial condition (and may or may not use derivatives).
 
-For some one-dimensional problems it is more convenient to use one of the [bracketing methods](https://docs.sciml.ai/NonlinearSolve/stable/solvers/bracketing_solvers/#bracketing)
+For one-dimensional problems on a sign-changing interval $[a, b]$, use an `IntervalNonlinearProblem` with [bracketing methods](https://docs.sciml.ai/NonlinearSolve/stable/solvers/bracketing_solvers/#bracketing).
 
 For example, from the [documentation](https://docs.sciml.ai/NonlinearSolve/stable/tutorials/getting_started/#Problem-Type-2:-Solving-Interval-Rootfinding-Problems-with-Bracketing-Methods),
 
@@ -412,21 +365,11 @@ uspan = (1.0, 2.0) # brackets
 p = 2.0
 prob = IntervalNonlinearProblem(f_bracketed, uspan, p)
 sol = solve(prob)
+successful_retcode(sol) || error("Failed to converge")
+sol.u
 ```
 
-In general, this should be preferred to using the `Roots.jl` package below, as it may provide a more consistent interface.
-
-
-## Systems of Equations and Fixed Points
-
-Julia has a variety of packages you can directly use for solving systems of equations and finding fixed points.  Many of these packages can also be used as backends for the `NonlinearSolve.jl` meta-package described above.
-
-
-### Roots.jl
-
-A root of a real function $f$ on $[a,b]$ is an $x \in [a, b]$ such that $f(x)=0$.
-
-For example, if we plot the function
+Or to find the root of
 
 ```{math}
 :label: root_f
@@ -434,58 +377,20 @@ For example, if we plot the function
 f(x) = \sin(4 (x - 1/4)) + x + x^{20} - 1
 ```
 
-with $x \in [0,1]$ we get
+on $[0, 1]$ (which is approximately `0.408`),
 
 ```{figure} /_static/figures/sine-screenshot-2.png
 
 ```
 
-The unique root is approximately 0.408.
-
-The [Roots.jl](https://github.com/JuliaLang/Roots.jl) package offers `fzero()` to find roots
-
 ```{code-cell} julia
-using Roots
-f(x) = sin(4 * (x - 1 / 4)) + x + x^20 - 1
-fzero(f, 0, 1)
+f_sine(x, p) = sin(4 * (x - 1 / 4)) + x + x^20 - 1
+prob = IntervalNonlinearProblem(f_sine, (0.0, 1.0))
+sol = solve(prob)
+successful_retcode(sol) || error("Failed to converge")
+sol.u
 ```
 
-### NLsolve.jl
-
-The [NLsolve.jl](https://github.com/JuliaNLSolvers/NLsolve.jl/) package provides functions to solve for multivariate systems of equations and fixed points.
-
-From the documentation, to solve for a system of equations without providing a Jacobian
-
-```{code-cell} julia
-using NLsolve
-
-f(x) = [(x[1] + 3) * (x[2]^3 - 7) + 18
-        sin(x[2] * exp(x[1]) - 1)] # returns an array
-
-results = nlsolve(f, [0.1; 1.2])
-```
-
-In the above case, the algorithm used finite differences to calculate the Jacobian.
-
-Alternatively, if `f(x)` is written generically, you can use auto-differentiation with a single setting.
-
-```{code-cell} julia
-results = nlsolve(f, [0.1; 1.2], autodiff = Optimization.AutoForwardDiff())
-
-println("converged=$(NLsolve.converged(results)) at root=$(results.zero) in " *
-        "$(results.iterations) iterations and $(results.f_calls) function calls")
-```
-
-Providing a function which operates inplace (i.e., modifies an argument) may help performance for large systems of equations (and hurt it for small ones).
-
-```{code-cell} julia
-function f!(F, x) # modifies the first argument
-    F[1] = (x[1] + 3) * (x[2]^3 - 7) + 18
-    F[2] = sin(x[2] * exp(x[1]) - 1)
-end
-
-results = nlsolve(f!, [0.1; 1.2], autodiff = Optimization.AutoForwardDiff())
-
-println("converged=$(NLsolve.converged(results)) at root=$(results.zero) in " *
-        "$(results.iterations) iterations and $(results.f_calls) function calls")
+```{note}
+Standalone packages such as [Roots.jl](https://github.com/JuliaMath/Roots.jl) (for 1D root-finding) and [NLsolve.jl](https://github.com/JuliaNLSolvers/NLsolve.jl) (for nonlinear systems and fixed points) also exist as older alternatives.  We standardize on `NonlinearSolve.jl` across these lectures for its unified `Problem`/`solve` interface, automatic differentiation integration, and solver ecosystem.
 ```
