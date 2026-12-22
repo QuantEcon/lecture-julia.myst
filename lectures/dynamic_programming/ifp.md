@@ -756,7 +756,7 @@ end
 
 ```{code-cell} julia
 function compute_asset_series(cp, T = 500_000; verbose = false)
-    (; Pi, z_vals, R) = cp  # simplify names
+    (; Pi, z_vals, R, b) = cp  # simplify names
     z_idx = 1:length(z_vals)
     v_init, c_init = initialize(cp)
 
@@ -786,7 +786,7 @@ function compute_asset_series(cp, T = 500_000; verbose = false)
     z_seq = vec(simulate_markov_chain(Pi, [1], T))
     for t in 1:T
         i_z = z_seq[t]
-        a[t + 1] = R * a[t] + z_vals[i_z] - cf(a[t], i_z)
+        a[t + 1] = max(R * a[t] + z_vals[i_z] - cf(a[t], i_z), -b)
     end
     return a
 end
