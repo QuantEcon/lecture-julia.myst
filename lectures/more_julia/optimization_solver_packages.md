@@ -35,9 +35,10 @@ See {doc}`auto-differentiation <../more_julia/auto_differentiation>` for more on
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "FixedPointAcceleration", "ForwardDiff", "LinearSolve", "NonlinearSolve", "Optimization", "OptimizationNLopt", "OptimizationOptimJL", "SciMLBase", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["BenchmarkTools", "DifferentiationInterface", "Enzyme", "FixedPointAcceleration", "ForwardDiff", "LinearSolve", "NonlinearSolve", "Optimization", "OptimizationNLopt", "OptimizationOptimJL", "SciMLBase", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, BenchmarkTools
-using ForwardDiff, Enzyme, LinearSolve, StaticArrays
+using DifferentiationInterface, LinearSolve, StaticArrays
+import Enzyme, ForwardDiff
 using FixedPointAcceleration, NonlinearSolve
 using Optimization, OptimizationNLopt, OptimizationOptimJL
 using SciMLBase: successful_retcode
@@ -414,9 +415,9 @@ Standalone packages such as [Roots.jl](https://github.com/JuliaMath/Roots.jl) (f
 
 ## Differentiable Solvers
 
-Passing model parameters explicitly through `p` lets SciML differentiate through `solve` with respect to `p`, yielding derivatives of both the optimal value (`sol.objective`) and the solution (`sol.u`).
+Passing model parameters explicitly through `p` lets SciML differentiate through `solve` with respect to `p`, yielding derivatives of both the optimal value (`sol.objective`) and the solution (`sol.u`). We use [DifferentiationInterface.jl](https://juliadiff.org/DifferentiationInterface.jl/DifferentiationInterface/stable/) (`derivative`, `gradient`, and `jacobian`, wrapping fixed inputs in `Constant`) so the AD backend is swappable; see {doc}`auto-differentiation <../more_julia/auto_differentiation>` for more details.
 
-For fixed points and nonlinear systems, `ForwardDiff.derivative` differentiates the solution across every state on the grid at once with respect to $\beta$, even when solved with derivative-free `Broyden`:
+For fixed points and nonlinear systems, `derivative` differentiates the solution across every state on the grid at once with respect to $\beta$, even when solved with derivative-free `Broyden`:
 
 ```{code-cell} julia
 T_asset(v, p) = p.d .+ p.beta .* (p.P * v)
@@ -434,8 +435,9 @@ p_asset = (; beta = 0.95,
            P = [0.7 0.2 0.1; 0.1 0.8 0.1; 0.1 0.2 0.7],
            d = [1.0, 2.0, 3.0])
 v_star = asset_price(p_asset)
-dv_dbeta = ForwardDiff.derivative(
-    beta -> asset_price((; p_asset..., beta)), p_asset.beta)
+backend = AutoForwardDiff()
+dv_dbeta = derivative((beta, p) -> asset_price((; p..., beta)),
+                      backend, p_asset.beta, Constant(p_asset))
 @show v_star
 @show dv_dbeta;
 ```
@@ -464,15 +466,18 @@ p_demand = (; prices = [1.0, 1.5], alpha = [0.6, 0.4],
 demand = solve_demand(p_demand)
 
 # Envelope condition: ∇_prices V*(prices, α) = -x*(prices, α)
-dV_dprices = ForwardDiff.gradient(
-    prices -> solve_demand((; p_demand..., prices)).value, p_demand.prices)
+dV_dprices = gradient(
+    (prices, p) -> solve_demand((; p..., prices)).value,
+    backend, p_demand.prices, Constant(p_demand))
 @show demand.x, -dV_dprices
 
 # Jacobians of the optimal bundle x* wrt prices and preference weights α
-dx_dprices = ForwardDiff.jacobian(
-    prices -> solve_demand((; p_demand..., prices)).x, p_demand.prices)
-dx_dalpha = ForwardDiff.jacobian(
-    alpha -> solve_demand((; p_demand..., alpha)).x, p_demand.alpha)
+dx_dprices = jacobian(
+    (prices, p) -> solve_demand((; p..., prices)).x,
+    backend, p_demand.prices, Constant(p_demand))
+dx_dalpha = jacobian(
+    (alpha, p) -> solve_demand((; p..., alpha)).x,
+    backend, p_demand.alpha, Constant(p_demand))
 @show dx_dprices
 @show dx_dalpha;
 ```
