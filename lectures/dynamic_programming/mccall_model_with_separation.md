@@ -46,9 +46,10 @@ Once separation enters the picture, the agent comes to view
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using Distributions, LaTeXStrings, NLsolve, Plots
+using Distributions, LaTeXStrings, NonlinearSolve, Plots
+using SciMLBase: successful_retcode
 ```
 
 ## The Model
@@ -201,12 +202,15 @@ U_{n+1} = u(c) +
 
 starting from some initial conditions $U_0, V_0$.
 
-Formally, we can define a "Bellman operator" T which maps:
+Formally, we can define a "Bellman operator" $T$ on $(V, U)$ which maps:
 
 ```{math}
 :label: bellman_operator
 
-TV(\cdot) = u(\cdot) + \beta  (1-\alpha)V(\cdot) + \alpha U
+\begin{aligned}
+    (TV)(w) &= u(w) + \beta [(1-\alpha)V(w) + \alpha U] \\
+    TU &= u(c) + \beta (1 - \gamma) U + \beta \gamma \sum_i \max \{ U, V(w_i) \} p_i
+\end{aligned}
 ```
 
 In which case we are searching for a fixed point
@@ -214,7 +218,7 @@ In which case we are searching for a fixed point
 ```{math}
 :label: bellman_operator_fp
 
-TV^{*} = V^*
+T(V^*, U^*) = (V^*, U^*)
 ```
 
 As before, the system always converges to the true solutions---in this case,
@@ -224,7 +228,7 @@ A proof can be obtained via the Banach contraction mapping theorem.
 
 ## Implementation
 
-Let's implement this iterative process
+Let's implement the Bellman operator and solve for its fixed point:
 
 ```{code-cell} julia
 ---
@@ -234,43 +238,42 @@ using Test
 ```
 
 ```{code-cell} julia
-using Distributions, LinearAlgebra, NLsolve, Plots
+
+# Bellman operator: TV(w) = u(w) + β[(1 - α)V(w) + α U],
+#                   TU    = u(c) + β(1 - γ)U + β γ ∑_i max(U, V(w_i)) p_i
+function T(x, params)
+    (; alpha, beta, gamma, u_w, u_c, p) = params
+    V = @view x[1:(end - 1)]
+    U = x[end]
+    V_p = u_w .+ beta .* ((1 - alpha) .* V .+ alpha * U)
+    U_p = u_c + beta * (1 - gamma) * U + beta * gamma * dot(max.(U, V), p)
+    return [V_p; U_p]
+end
 
 function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
-                            tol = 1e-5,
-                            iter = 2_000)
-    (; alpha, beta, sigma, c, gamma, w, dist, u, p) = mcm
+                            alg = NewtonRaphson(), abstol = 1e-10,
+                            maxiters = 500)
+    (; alpha, beta, c, gamma, w, u, p) = mcm
 
     # parameter validation
     @assert c > 0.0
     @assert minimum(w) > 0.0 # perhaps not strictly necessary, but useful here
 
-    # necessary objects
-    u_w = mcm.u.(w, sigma)
-    u_c = mcm.u(c, sigma)
-
-    # Bellman operator T. Fixed point is x* s.t. T(x*) = x*
-    function T(x)
-        V = x[1:(end - 1)]
-        U = x[end]
-        V_p = u_w + beta * ((1 - alpha) * V .+ alpha * U)
-        U_p = u_c + beta * (1 - gamma) * U +
-              beta * gamma * sum(max(U, V[i]) * p[i] for i in 1:length(w))
-        return [V_p; U_p]
-    end
-
-    # value function iteration
-    x_iv = [V_iv; U_iv] # initial x val
-    xstar = fixedpoint(T, x_iv, iterations = iter, xtol = tol, m = 0).zero
-    V = xstar[1:(end - 1)]
-    U = xstar[end]
+    # solve fixed point T(x, params) = x
+    params = (; alpha, beta, gamma, u_w = u.(w), u_c = u(c), p)
+    prob = NonlinearProblem((x, params) -> T(x, params) .- x,
+                            [V_iv; U_iv], params)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    V = sol.u[1:(end - 1)]
+    U = sol.u[end]
 
     # compute the reservation wage
-    wbarindex = searchsortedfirst(V .- U, 0.0)
-    if wbarindex >= length(w) # if this is true, you never want to accept
+    w_bar_index = searchsortedfirst(V .- U, 0.0)
+    if w_bar_index > length(w) # if this is true, you never want to accept
         w_bar = Inf
     else
-        w_bar = w[wbarindex] # otherwise, return the number
+        w_bar = w[w_bar_index] # otherwise, return the number
     end
 
     # return a NamedTuple, so we can select values by name
@@ -278,23 +281,23 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
 end
 ```
 
-The approach is to iterate until successive iterates are closer together than some small tolerance level.
-
-We then return the current iterate as an approximate solution.
+Rather than iterating $T$ directly, `solve_mccall_model` finds the fixed point by solving $T(x) - x = 0$ with `NonlinearSolve.jl`.
 
 Let's plot the approximate solutions $U$ and $V$ to see what they look like.
 
 We'll use the default parameterizations found in the code above.
 
 ```{code-cell} julia
-function mcall_model(; alpha = 0.2,
-                     beta = 0.98, # discount rate
-                     gamma = 0.7,
-                     c = 6.0, # unemployment compensation
-                     sigma = 2.0,
-                     u = (c, sigma) -> (c^(1 - sigma) - 1) / (1 - sigma),
-                     w = range(10, 20, length = 60), # wage values
-                     dist = BetaBinomial(59, 600, 400)) # distribution over wage values
+u_crra(c, sigma) = (c^(1 - sigma) - 1) / (1 - sigma)
+
+function mccall_model(; alpha = 0.2,
+                      beta = 0.98, # discount rate
+                      gamma = 0.7,
+                      c = 6.0, # unemployment compensation
+                      sigma = 2.0,
+                      u = c -> u_crra(c, sigma),
+                      w = range(10, 20, length = 60), # wage values
+                      dist = BetaBinomial(59, 600, 400)) # wage distribution
     p = pdf.(dist, support(dist))
     return (; alpha, beta, gamma, c, sigma, u, w, dist, p)
 end
@@ -303,7 +306,7 @@ end
 ```{code-cell} julia
 # plots setting
 
-mcm = mcall_model()
+mcm = mccall_model()
 (; V, U) = solve_mccall_model(mcm)
 U_vec = fill(U, length(mcm.w))
 
@@ -347,7 +350,7 @@ Optimal behavior for the worker is characterized by $\bar w$
 * if the  wage offer $w$ in hand is greater than or equal to $\bar w$, then the worker accepts
 * if the  wage offer $w$ in hand is less than $\bar w$, then the worker rejects
 
-If $V(w) < U$ for all $w$, then the function returns np.inf.
+If $V(w) < U$ for all $w$, then the function returns `Inf`.
 
 Let's use it to look at how the reservation wage varies with parameters.
 
@@ -357,8 +360,8 @@ In each instance below we'll show you a figure and then ask you to reproduce it 
 
 First, let's look at how $\bar w$ varies with unemployment compensation.
 
-In the figure below, we use the default parameters in the mcall_model tuple, apart from
-c (which takes the values given on the horizontal axis)
+In the figure below, we use the default parameters in the `mccall_model` tuple, apart from
+$c$ (which takes the values given on the horizontal axis)
 
 ```{figure} /_static/figures/mccall_resw_c.png
 :width: 100%
@@ -370,7 +373,7 @@ In effect, the cost of continuing job search is reduced.
 
 ### The Reservation Wage and Discounting
 
-Next let's investigate how $\bar w$ varies with the discount rate.
+Next let's investigate how $\bar w$ varies with the discount factor.
 
 The next figure plots the reservation wage associated with different values of
 $\beta$
@@ -426,7 +429,7 @@ $\beta$ and $\alpha$ and plot the results like so
 ```{code-cell} julia
 c_vals = range(2, 12, length = 25)
 
-models = [mcall_model(c = cval) for cval in c_vals]
+models = [mccall_model(c = cval) for cval in c_vals]
 sols = solve_mccall_model.(models)
 w_bar_vals = [sol.w_bar for sol in sols]
 
@@ -442,7 +445,7 @@ plot(c_vals,
 Note that we could've done the above in one pass (which would be important if, for example, the parameter space was quite large).
 
 ```{code-cell} julia
-w_bar_vals = [solve_mccall_model(mcall_model(c = cval)).w_bar
+w_bar_vals = [solve_mccall_model(mccall_model(c = cval)).w_bar
               for cval in c_vals];
 # doesn't allocate new arrays for models and solutions
 ```
@@ -459,6 +462,28 @@ tags: [remove-cell]
 end
 ```
 
+```{code-cell} julia
+beta_vals = range(0.8, 0.99, length = 25)
+w_bar_beta = [solve_mccall_model(mccall_model(beta = bval)).w_bar
+              for bval in beta_vals]
+
+plot(beta_vals, w_bar_beta, lw = 2, alpha = 0.7,
+     xlabel = "discount factor", ylabel = "reservation wage",
+     label = L"$\overline{w}$ as a function of $\beta$",
+     legend = :topleft)
+```
+
+```{code-cell} julia
+alpha_vals = range(0.05, 0.5, length = 25)
+w_bar_alpha = [solve_mccall_model(mccall_model(alpha = aval)).w_bar
+               for aval in alpha_vals]
+
+plot(alpha_vals, w_bar_alpha, lw = 2, alpha = 0.7,
+     xlabel = "job separation rate", ylabel = "reservation wage",
+     label = L"$\overline{w}$ as a function of $\alpha$",
+     legend = :topright)
+```
+
 ### Exercise 2
 
 Similar to above, we can plot $\bar w$ against $\gamma$ as follows
@@ -466,7 +491,7 @@ Similar to above, we can plot $\bar w$ against $\gamma$ as follows
 ```{code-cell} julia
 gamma_vals = range(0.05, 0.95, length = 25)
 
-models = [mcall_model(gamma = gammaval) for gammaval in gamma_vals]
+models = [mccall_model(gamma = gammaval) for gammaval in gamma_vals]
 sols = solve_mccall_model.(models)
 w_bar_vals = [sol.w_bar for sol in sols]
 

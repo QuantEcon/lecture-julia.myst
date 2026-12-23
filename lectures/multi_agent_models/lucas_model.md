@@ -39,7 +39,7 @@ While we mentioned some consequences of Lucas' model {ref}`earlier <mass_pra>`, 
 
 A side benefit of studying Lucas' model is that it provides a beautiful illustration of model building in general and equilibrium pricing in competitive models in particular.
 
-Another difference to our {doc}`first asset pricing lecture <../multi_agent_models/markov_asset>` is that the state space and shock will be continous rather than discrete.
+Another difference to our {doc}`first asset pricing lecture <../multi_agent_models/markov_asset>` is that the state space and shock will be continuous rather than discrete.
 
 ## The Lucas Model
 
@@ -154,9 +154,9 @@ This leads us to guess an equilibrium where price is a function $p$ of $y$.
 
 Remarks on the solution method
 
-* Since this is a competitive (read: price taking) model, the consumer will take this function $p$ as .
+* Since this is a competitive (read: price taking) model, the consumer will take this function $p$ as given.
 * In this way we determine consumer behavior given $p$ and then use equilibrium conditions to recover $p$.
-* This is the standard way to solve competitive equilibrum models.
+* This is the standard way to solve competitive equilibrium models.
 
 Using the assumption that price is a given function $p$ of $y$, we write the value function and constraint as
 
@@ -390,9 +390,10 @@ using Plots
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "Interpolations", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Random
-using Distributions, Interpolations, LaTeXStrings, Plots, NLsolve
+using Distributions, Interpolations, LaTeXStrings, Plots, NonlinearSolve
+using SciMLBase: successful_retcode
 
 ```
 
@@ -421,30 +422,26 @@ function LucasTree(; gamma = 2.0,
     return (; gamma, beta, alpha, sigma, phi, grid, z, h)
 end
 
+# approximate Lucas operator, which returns the updated function Tf on the grid
+function T(f, p)
+    (; grid, alpha, beta, h, z) = p
+    Af = LinearInterpolation(grid, f; extrapolation_bc = Line())
+    # Using z for monte-carlo integration
+    return [h[i] + beta * mean(Af.(grid[i]^alpha .* z))
+            for i in eachindex(grid)]
+end
+
 # get equilibrium price for Lucas tree
-function solve_lucas_model(lt; ftol = 1e-8, iterations = 500)
-    (; grid, gamma, alpha, beta, h, z) = lt
-
-    # approximate Lucas operator, which returns the updated function Tf on the grid
-    function T(f)
-        Af = linear_interpolation(grid, f, extrapolation_bc = Line())
-        # Using z for monte-carlo integration
-        Tf = [h[i] + beta * mean(Af.(grid[i]^alpha .* z))
-              for i in 1:length(grid)]
-        return Tf
-    end
-
-    sol = fixedpoint(T, zero(grid); ftol, iterations)
-    converged(sol) || error("Failed to converge in $(sol.iterations) iter")
-    f = sol.zero
-
-    price = f .* grid .^ gamma # f(y)*y^gamma
-
-    return price
+function solve_lucas_model(lt; alg = Broyden(; alpha = -1.0),
+                           abstol = 1e-8, maxiters = 500)
+    prob = NonlinearProblem((f, p) -> T(f, p) .- f, zero(lt.grid), lt)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u .* lt.grid .^ lt.gamma # f(y)*y^gamma
 end
 ```
 
-An example of usage is given in the docstring and repeated here
+Here is an example of usage
 
 ```{code-cell} julia
 Random.seed!(42) # For reproducible results.
@@ -482,7 +479,7 @@ The price must therefore rise to induce the household to consume the entire endo
 
 What happens with a more patient consumer?
 
-Here the orange line corresponds to the previous parameters and the green line is price when $\beta = 0.98$.
+Here the blue line corresponds to the previous parameters and the orange line is the price when $\beta = 0.98$.
 
 (mass_lt_cb)=
 ```{figure} /_static/figures/solution_mass_ex2.png
@@ -498,7 +495,7 @@ Exercise 1 asks you to replicate this figure.
 (lucas_asset_ex1)=
 ### Exercise 1
 
-Replicate {ref}`the figure <mass_lt_cb>` to show how discount rates affect prices.
+Replicate {ref}`the figure <mass_lt_cb>` to show how discount factors affect prices.
 
 ## Solutions
 

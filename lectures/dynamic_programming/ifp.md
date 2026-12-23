@@ -42,8 +42,8 @@ For example, the choice problem for the agent includes an additive income term t
 Our presentation of the model will be relatively brief.
 
 ```{only} html
-<a href=/_static/pdfs/pi2.pdf download></a>* For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of all mathematical results stated below can be found in this paper
+* For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
+* Proofs of all mathematical results stated below can be found in <a href="/_static/pdfs/pi2.pdf" download>this paper</a>
 ```
 
 ```{only} latex
@@ -346,7 +346,7 @@ $T$) in this setting because $u$ is not assumed to be bounded
 
 * In fact typically unbounded both above and below --- e.g. $u(c) = \log c$.
 * In which case, the standard DP theory does not apply.
-* $T^n v$ is not guaranteed to converge to the value function for arbitrary continous bounded $v$.
+* $T^n v$ is not guaranteed to converge to the value function for arbitrary continuous bounded $v$.
 
 Nonetheless, we can always try the popular strategy "iterate and hope".
 
@@ -378,11 +378,11 @@ using Test
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Distributions", "Interpolations", "LaTeXStrings", "NLsolve", "Optim", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Interpolations, NLsolve
-using BenchmarkTools, LaTeXStrings, Optim, Random
+using Pkg; pkgs = ["BenchmarkTools", "Distributions", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Optimization", "OptimizationNLopt", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Statistics, Interpolations, NonlinearSolve
+using SciMLBase: successful_retcode
+using BenchmarkTools, LaTeXStrings, Optimization, OptimizationNLopt, Random
 using Distributions
-using Optim: converged, maximum, maximizer, minimizer, iterations
 using Plots
 
 ```
@@ -406,46 +406,62 @@ function consumer_problem(; r = 0.01,
     return (; r, R, beta, b, Pi, z_vals, asset_grid)
 end
 
-function T!(cp, V, out; ret_policy = false)
+function bellman_objective(c, p)
+    (; R, a, z, i_z, beta, Pi, z_idx, vf) = p
+    # EV = E[v(R*a + z - c, z') | z] = ∑_{z'} v(R*a + z - c, z') Π[z, z']
+    EV = dot(vf.(R * a + z - c[1], z_idx), @view(Pi[i_z, :]))
+    return u(c[1]) + beta * EV
+end
 
+function T(v, p; opt_lb = 1e-8, xtol_rel = 1e-8)
     # unpack input, set up arrays
-    (; R, Pi, beta, b, asset_grid, z_vals) = cp
+    (; R, Pi, beta, b, asset_grid, z_vals) = p
     z_idx = 1:length(z_vals)
 
     # value function when the shock index is z_i
-    vf = LinearInterpolation((asset_grid, z_idx), V;
+    vf = LinearInterpolation((asset_grid, z_idx), v;
                              extrapolation_bc = Interpolations.Flat())
-    opt_lb = 1e-8
+    # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
+    opt = Opt(:LN_BOBYQA, 1)
+    opt.xtol_rel = xtol_rel
+    new_v = similar(v)
+    policy = similar(v)
 
     # solve for RHS of Bellman equation
     for (i_z, z) in enumerate(z_vals)
         for (i_a, a) in enumerate(asset_grid)
-            function obj(c)
-                EV = dot(vf.(R * a + z - c, z_idx), Pi[i_z, :]) # compute expectation
-                return u(c) + beta * EV
-            end
-            res = maximize(obj, opt_lb, R .* a .+ z .+ b)
-            converged(res) || error("Didn't converge") # important to check
-
-            if ret_policy
-                out[i_a, i_z] = maximizer(res)
+            c_max = R * a + z + b
+            p_bellman = (; R, a, z, i_z, beta, Pi, z_idx, vf)
+            if c_max <= opt_lb
+                new_v[i_a, i_z] = bellman_objective([opt_lb], p_bellman)
+                policy[i_a, i_z] = opt_lb
             else
-                out[i_a, i_z] = maximum(res)
+                prob = OptimizationProblem(bellman_objective,
+                                           [0.5 * (opt_lb + c_max)], p_bellman;
+                                           lb = [opt_lb], ub = [c_max],
+                                           sense = MaxSense)
+                sol = solve(prob, opt)
+                successful_retcode(sol) || error("Failed to converge")
+
+                new_v[i_a, i_z] = sol.objective
+                policy[i_a, i_z] = sol.u[1]
             end
         end
     end
-    return out
+    return (; v = new_v, c = policy)
 end
 
-T(cp, V; ret_policy = false) = T!(cp, V, similar(V); ret_policy = ret_policy)
+function euler_diff(t, p)
+    (; R, a, z, i_z, gam, Pi, z_idx, cf) = p
+    # u'(t) - γ E[u'(c(R*a + z - t, z')) | z], where γ = β R
+    cps = cf.(R * a + z - t, z_idx) # c' for each z'
+    expectation = dot(du.(cps), @view(Pi[i_z, :]))
+    return du(t) - gam * expectation
+end
 
-get_greedy!(cp, V, out) = T!(cp, V, out, ret_policy = true)
-
-get_greedy(cp, V) = T(cp, V, ret_policy = true)
-
-function K!(cp, c, out)
+function K(c, p; opt_lb = 1e-8, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
     # simplify names, set up arrays
-    (; R, Pi, beta, b, asset_grid, z_vals) = cp
+    (; R, Pi, beta, b, asset_grid, z_vals) = p
     z_idx = 1:length(z_vals)
     gam = R * beta
 
@@ -453,43 +469,42 @@ function K!(cp, c, out)
     cf = LinearInterpolation((asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())
 
-    # compute lower_bound for optimization
-    opt_lb = 1e-8
+    out = similar(c)
 
     for (i_z, z) in enumerate(z_vals)
         for (i_a, a) in enumerate(asset_grid)
-            function h(t)
-                cps = cf.(R * a + z - t, z_idx) # c' for each z'
-                expectation = dot(du.(cps), Pi[i_z, :])
-                return abs(du(t) - max(gam * expectation, du(R * a + z + b)))
+            c_max = R * a + z + b
+            p_euler = (; R, a, z, i_z, gam, Pi, z_idx, cf)
+            if c_max <= opt_lb || euler_diff(c_max, p_euler) >= 0
+                out[i_a, i_z] = c_max
+            else
+                prob = IntervalNonlinearProblem(euler_diff,
+                                                (opt_lb, c_max), p_euler)
+                sol = solve(prob, alg; abstol, maxiters)
+                successful_retcode(sol) || error("Failed to converge")
+                out[i_a, i_z] = sol.u
             end
-            opt_ub = R * a + z + b  # addresses issue #8 on github
-            res = optimize(h, min(opt_lb, opt_ub - 1e-2), opt_ub,
-                           method = Optim.Brent())
-            out[i_a, i_z] = minimizer(res)
         end
     end
     return out
 end
 
-K(cp, c) = K!(cp, c, similar(c))
-
-function initialize(cp)
+function initialize(p)
     # simplify names, set up arrays
-    (; R, beta, b, asset_grid, z_vals) = cp
+    (; R, beta, b, asset_grid, z_vals) = p
     shape = length(asset_grid), length(z_vals)
-    V, c = zeros(shape...), zeros(shape...)
+    v, c = zeros(shape...), zeros(shape...)
 
-    # populate V and c
+    # populate v and c
     for (i_z, z) in enumerate(z_vals)
         for (i_a, a) in enumerate(asset_grid)
             c_max = R * a + z + b
             c[i_a, i_z] = c_max
-            V[i_a, i_z] = u(c_max) / (1 - beta)
+            v[i_a, i_z] = u(c_max) / (1 - beta)
         end
     end
 
-    return V, c
+    return v, c
 end
 ```
 
@@ -546,11 +561,11 @@ end
 ```
 
 ```{code-cell} julia
-@btime T(cp, v);
+@btime T($v, $cp);
 ```
 
 ```{code-cell} julia
-@btime K(cp, c);
+@btime K($c, $cp);
 ```
 
 (ifp_ex2)=
@@ -575,7 +590,7 @@ The figure shows that higher interest rates boost savings and hence suppress con
 
 Now let's consider the long run asset levels held by households.
 
-We'll take r = 0.03 and otherwise use default parameters.
+We'll take `r = 0.03` and `grid_max = 4`, and otherwise use default parameters.
 
 The following figure is a 45 degree diagram showing the law of motion for assets when consumption is optimal
 
@@ -584,20 +599,20 @@ The following figure is a 45 degree diagram showing the law of motion for assets
 m = consumer_problem(r = 0.03, grid_max = 4)
 v_init, c_init = initialize(m)
 
-sol = fixedpoint(c -> K(m, c), c_init)
-c = sol.zero
+prob = NonlinearProblem((c, p) -> K(c, p) .- c, c_init, m)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+c = sol.u
 
 a = m.asset_grid
 R, z_vals = m.R, m.z_vals
 
 # generate savings plot
 plot(a, R * a .+ z_vals[1] - c[:, 1], label = "Low income")
-plot!(xlabel = "Current assets", ylabel = "Next period assets")
 plot!(a, R * a .+ z_vals[2] - c[:, 2], label = "High income")
-plot!(xlabel = "Current assets", ylabel = "Next period assets")
 plot!(a, a, linestyle = :dash, color = "black", label = "")
-plot!(xlabel = "Current assets", ylabel = "Next period assets")
-plot!(legend = :topleft)
+plot!(xlabel = "Current assets", ylabel = "Next period assets",
+      legend = :topleft)
 ```
 
 ```{code-cell} julia
@@ -617,7 +632,7 @@ $$
 a' = h(a, z) := R a + z - c^*(a, z)
 $$
 
-when income $z$ takes its high and low values respectively.
+when income $z$ takes its low and high values respectively.
 
 The dashed line is the 45 degree line.
 
@@ -668,8 +683,8 @@ The horizontal axis is aggregate capital computed as the mean of the stationary 
 
 Exercise 4 is to replicate the figure, making use of code from previous exercises.
 
-Try to explain why the measure of aggregate capital is equal to $-b$
-when $r=0$ for both cases shown here.
+Try to explain why the measure of aggregate capital is close to, but slightly
+above, $-b$ (by roughly the same amount) when $r=0$ for both cases shown here.
 
 ## Solutions
 
@@ -679,17 +694,17 @@ when $r=0$ for both cases shown here.
 cp = consumer_problem()
 N = 80
 
-V, c = initialize(cp)
+v, c = initialize(cp)
 println("Starting value function iteration")
 for i in 1:N
-    V = T(cp, V)
+    v = T(v, cp).v
 end
-c1 = T(cp, V, ret_policy = true)
+c1 = T(v, cp).c
 
-V2, c2 = initialize(cp)
+v2, c2 = initialize(cp)
 println("Starting policy function iteration")
 for i in 1:N
-    c2 = K(cp, c2)
+    c2 = K(c2, cp)
 end
 
 plot(cp.asset_grid, c1[:, 1], label = "value function iteration")
@@ -713,20 +728,23 @@ end
 
 ```{code-cell} julia
 r_vals = range(0, 0.04, length = 4)
-traces = []
-legends = []
+traces = Vector{Float64}[]
+legends = LaTeXString[]
 
 for r_val in r_vals
     cp = consumer_problem(r = r_val)
     v_init, c_init = initialize(cp)
-    sol = fixedpoint(x -> K(cp, x), c_init)
-    c = sol.zero
+    prob = NonlinearProblem((c, p) -> K(c, p) .- c, c_init, cp)
+    sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+    successful_retcode(sol) || error("Failed to converge")
+    c = sol.u
 
-    traces = push!(traces, c[:, 1])
-    legends = push!(legends, L"r = %$(round(r_val, digits = 3))")
+    push!(traces, c[:, 1])
+    push!(legends, L"r = %$(round(r_val, digits = 3))")
 end
 
-plot(traces, label = reshape(legends, 1, length(legends)))
+plot(consumer_problem().asset_grid, traces,
+     label = reshape(legends, 1, length(legends)))
 plot!(xlabel = "asset level", ylabel = "Consumption (low income)")
 plot!(legend = :topleft)
 ```
@@ -744,13 +762,16 @@ end
 ### Exercise 3
 
 ```{code-cell} julia
-function compute_asset_series(cp, T = 500_000; verbose = false)
-    (; Pi, z_vals, R) = cp  # simplify names
+function compute_asset_series(cp, T = 500_000; alg = Broyden(; alpha = -1.0),
+                              abstol = 1e-8, maxiters = 1000)
+    (; Pi, z_vals, R, b) = cp  # simplify names
     z_idx = 1:length(z_vals)
     v_init, c_init = initialize(cp)
 
-    sol = fixedpoint(x -> K(cp, x), c_init)
-    c = sol.zero
+    prob = NonlinearProblem((c, p) -> K(c, p) .- c, c_init, cp)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    c = sol.u
 
     cf = LinearInterpolation((cp.asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())
@@ -773,7 +794,8 @@ function compute_asset_series(cp, T = 500_000; verbose = false)
     z_seq = vec(simulate_markov_chain(Pi, [1], T))
     for t in 1:T
         i_z = z_seq[t]
-        a[t + 1] = R * a[t] + z_vals[i_z] - cf(a[t], i_z)
+        # clamp floating-point roundoff (~1e-16) at borrowing limit -b
+        a[t + 1] = max(R * a[t] + z_vals[i_z] - cf(a[t], i_z), -b)
     end
     return a
 end
@@ -797,9 +819,9 @@ Random.seed!(42);  # for reproducibility
 M = 25
 r_vals = range(0, 0.04, length = M)
 
-xs = []
-ys = []
-legends = []
+xs = Vector{Float64}[]
+ys = typeof(r_vals)[]
+legends = LaTeXString[]
 for b in [1.0, 3.0]
     asset_mean = zeros(M)
     for (i, r_val) in enumerate(r_vals)
@@ -807,13 +829,13 @@ for b in [1.0, 3.0]
         the_mean = mean(compute_asset_series(cp, 250_000))
         asset_mean[i] = the_mean
     end
-    xs = push!(xs, asset_mean)
-    ys = push!(ys, r_vals)
-    legends = push!(legends, L"b = %$b")
+    push!(xs, asset_mean)
+    push!(ys, r_vals)
+    push!(legends, L"b = %$b")
     println("Finished iteration b = $b")
 end
 plot(xs, ys, label = reshape(legends, 1, length(legends)))
-plot!(xlabel = "capital", ylabel = "interest rate", yticks = ([0, 0.045]))
+plot!(xlabel = "capital", ylabel = "interest rate", yticks = 0.0:0.01:0.04)
 plot!(legend = :bottomright)
 ```
 

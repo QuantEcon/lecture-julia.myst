@@ -375,10 +375,11 @@ Here's some code that implements the Coleman operator.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Interpolations", "LaTeXStrings", "Optim", "Plots", "Roots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["BenchmarkTools", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Optimization", "OptimizationNLopt", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using Statistics
-using BenchmarkTools, Interpolations, LaTeXStrings, Plots, Roots
-using Optim, Random
+using BenchmarkTools, Interpolations, LaTeXStrings, Plots, NonlinearSolve
+using SciMLBase: successful_retcode
+using Optimization, OptimizationNLopt, Random
 ```
 
 ```{code-cell} julia
@@ -389,29 +390,27 @@ using Test
 ```
 
 ```{code-cell} julia
-using BenchmarkTools, Interpolations, Plots, Roots
-```
+function euler_residual(c, p)
+    (; y, beta, u_prime, f, f_prime, shocks, g_func) = p
+    vals = u_prime.(g_func.(f(y - c) * shocks)) .* f_prime(y - c) .* shocks
+    return u_prime(c) - beta * mean(vals)
+end
 
-```{code-cell} julia
-function K!(Kg, g, grid, beta, u_prime, f, f_prime, shocks)
-    # This function requires the container of the output value as argument Kg
+function K(g, grid, beta, u_prime, f, f_prime, shocks;
+           opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
     g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
+    Kg = similar(g)
 
     # solve for updated consumption value
     for (i, y) in enumerate(grid)
-        function h(c)
-            vals = u_prime.(g_func.(f(y - c) * shocks)) .* f_prime(y - c) .*
-                   shocks
-            return u_prime(c) - beta * mean(vals)
-        end
-        Kg[i] = find_zero(h, (1e-10, y - 1e-10), Roots.Brent())
+        p = (; y, beta, u_prime, f, f_prime, shocks, g_func)
+        prob = IntervalNonlinearProblem(euler_residual,
+                                        (opt_lb, y - opt_lb), p)
+        sol = solve(prob, alg; abstol, maxiters)
+        successful_retcode(sol) || error("Failed to converge")
+        Kg[i] = sol.u
     end
     return Kg
-end
-
-# The following function does NOT require the container of the output value
-function K(g, grid, beta, u_prime, f, f_prime, shocks)
-    K!(similar(g), g, grid, beta, u_prime, f, f_prime, shocks)
 end
 ```
 
@@ -422,20 +421,31 @@ For example, it evaluates integrals by Monte Carlo and approximates functions us
 Here's that Bellman operator code again, which needs to be executed because we'll use it in some tests below
 
 ```{code-cell} julia
-using Optim
+function bellman_objective(c, p)
+    (; y, beta, u, f, shocks, w_func) = p
+    return u(c[1]) + beta * mean(w_func.(f(y - c[1]) .* shocks))
+end
 
-function T(w, grid, beta, u, f, shocks)
+function T(w, grid, beta, u, f, shocks; opt_lb = 1e-10, xtol_rel = 1e-8)
     # apply linear interpolation to w
     w_func = LinearInterpolation(grid, w, extrapolation_bc = Line())
     Tw = similar(w)
     sigma = similar(w)
 
+    # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
+    opt = Opt(:LN_BOBYQA, 1)
+    opt.xtol_rel = xtol_rel
+
     # set Tw[i] = max_c { u(c) + beta E w(f(y - c) z)}
     for (i, y) in enumerate(grid)
-        objective(c) = u(c) + beta * mean(w_func.(f(y - c) .* shocks))
-        res = maximize(objective, 1e-10, y)
-        sigma[i] = Optim.maximizer(res)
-        Tw[i] = Optim.maximum(res)
+        p = (; y, beta, u, f, shocks, w_func)
+        prob = OptimizationProblem(bellman_objective, [0.5 * y], p;
+                                   lb = [opt_lb], ub = [y - opt_lb],
+                                   sense = MaxSense)
+        sol = solve(prob, opt)
+        successful_retcode(sol) || error("Failed to converge")
+        sigma[i] = sol.u[1]
+        Tw[i] = sol.objective
     end
     return (; w = Tw, sigma)
 end
@@ -812,7 +822,7 @@ Because exogenous-grid time iteration requires numerical root-finding at every g
 tags: [remove-cell]
 ---
 @testset "Exercise Coleman CRRA Canary" begin
-    # canary: 20-step CRRA policy depends on all prior K! iterations
+    # canary: 20-step CRRA policy depends on all prior K iterations
     g_ex = coleman(m_ex, shocks)
     @test g_ex[100] ≈ 0.5975132315136478
     @test g_ex[200] ≈ 1.0678117763817763

@@ -53,9 +53,10 @@ We assume familiarity with Julia's array operations and the distinction between 
 ---
 tags: [remove-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "EnzymeTestUtils", "Optimization", "OptimizationOptimJL", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["BenchmarkTools", "Enzyme", "EnzymeTestUtils", "Optimization", "OptimizationOptimJL", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Random, Test, Enzyme, Statistics
 using Optimization, OptimizationOptimJL, EnzymeTestUtils
+using SciMLBase: successful_retcode
 using BenchmarkTools
 using Plots
 ```
@@ -265,6 +266,7 @@ u_0 = [0.8]
 optf = OptimizationFunction(loss, AutoEnzyme())
 prob = OptimizationProblem(optf, u_0, p)
 sol = solve(prob, OptimizationOptimJL.LBFGS())
+successful_retcode(sol) || error("Failed to converge")
 (; a = sol.u[1], initial_loss = loss(u_0, p), final_loss = sol.objective)
 ```
 

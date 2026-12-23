@@ -50,7 +50,7 @@ The "flows" between the lakes are caused by
 For the first part of this lecture, the parameters governing transitions into
 and out of unemployment and employment are exogenous.
 
-Later, we'll determine some of these transition rates endogenously using the {doc}`McCall search model <../dynamic_programming/mccall_model>`.
+Later, we'll determine some of these transition rates endogenously using the {doc}`McCall model with separation <../dynamic_programming/mccall_model_with_separation>`.
 
 We'll also use some nifty concepts like ergodicity, which provides a fundamental link between *cross-sectional* and *long run time series* distributions.
 
@@ -91,7 +91,7 @@ We also want to know the values of the following objects
 * The employment rate $e_t := E_t/N_t$.
 * The unemployment rate $u_t := U_t/N_t$.
 
-(Here and below, capital letters represent stocks and lowercase letters represent flows)
+(Here and below, capital letters represent stocks and lowercase letters represent rates)
 
 ### Laws of Motion for Stock Variables
 
@@ -196,9 +196,10 @@ Here's the code:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "NLsolve", "Plots", "Roots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Distributions
-using NLsolve, Roots, Random
+using NonlinearSolve, Random
+using SciMLBase: successful_retcode
 using Plots
 ```
 
@@ -221,10 +222,15 @@ function simulate_linear(A, x_0, T)
     return X
 end
 
-function linear_steady_state(A, x_0 = ones(size(A, 1)) / size(A, 1))
-    sol = fixedpoint(x -> A * x, x_0)
-    converged(sol) || error("Failed to converge in $(sol.iterations) iter")
-    return sol.zero
+# A - I is singular; fixed-point updates preserve sum(x) == sum(x_0)
+function linear_steady_state(A, x_0 = ones(size(A, 1)) / size(A, 1);
+                             alg = Broyden(; alpha = -1.0), abstol = 1e-8,
+                             maxiters = 500)
+    prob = NonlinearProblem((x, A) -> A * x .- x, x_0, A)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    @assert sum(sol.u) ≈ sum(x_0)
+    return sol.u
 end
 ```
 
@@ -270,7 +276,7 @@ tags: [remove-cell]
 ---
 @testset begin
     @test lm.alpha ≈ 0.2
-    @test lm.A[1][1] ≈ 0.7235062600000001
+    @test lm.A[1, 1] ≈ 0.7235062600000001
 end
 ```
 
@@ -422,7 +428,7 @@ $$
 $$
 
 Not surprisingly, probability mass on the unemployment state increases with
-the dismissal rate and falls with the job finding rate rate.
+the dismissal rate and falls with the job finding rate.
 
 ### Ergodicity
 
@@ -538,7 +544,7 @@ We now make the hiring rate endogenous.
 
 The transition rate from unemployment to employment will be determined by the McCall search model {cite}`McCall1970`.
 
-All details relevant to the following discussion can be found in {doc}`our treatment <../dynamic_programming/mccall_model>` of that model.
+All details relevant to the following discussion can be found in {doc}`our treatment <../dynamic_programming/mccall_model_with_separation>` of that model.
 
 ### Reservation Wage
 
@@ -548,7 +554,7 @@ are characterized by a reservation wage $\bar w$.
 * If the wage offer $w$ in hand is greater than or equal to $\bar w$, then the worker accepts.
 * Otherwise, the worker rejects.
 
-As we saw in {doc}`our discussion of the model <../dynamic_programming/mccall_model>`, the reservation wage depends on the wage offer distribution and the parameters
+As we saw in {doc}`our discussion of the model <../dynamic_programming/mccall_model_with_separation>`, the reservation wage depends on the wage offer distribution and the parameters
 
 * $\alpha$, the separation rate
 * $\beta$, the discount factor
@@ -611,7 +617,7 @@ $$
 W := e \,  {\mathbb E} [V \, | \,  \text{employed}] + u \,  U
 $$
 
-where the notation $V$ and $U$ is as defined in the {doc}`McCall search model lecture <../dynamic_programming/mccall_model>`.
+where the notation $V$ and $U$ is as defined in the {doc}`McCall model with separation lecture <../dynamic_programming/mccall_model_with_separation>`.
 
 The wage offer distribution will be a discretized version of the lognormal distribution $LN(\log(20),1)$, as shown in the next figure
 
@@ -621,7 +627,7 @@ The wage offer distribution will be a discretized version of the lognormal distr
 
 We take a period to be a month.
 
-We set $b$ and $d$ to match monthly [birth](http://www.cdc.gov/nchs/fastats/births.htm) and [death rates](http://www.cdc.gov/nchs/fastats/deaths.htm), respectively, in the U.S. population
+We set $b$ and $d$ to match monthly [birth](https://www.cdc.gov/nchs/fastats/births.htm) and [death rates](https://www.cdc.gov/nchs/fastats/deaths.htm), respectively, in the U.S. population
 
 * $b = 0.0124$
 * $d = 0.00822$
@@ -632,39 +638,59 @@ Following {cite}`davis2006flow`, we set $\alpha$, the hazard rate of leaving emp
 
 ### Fiscal Policy Code
 
-We will make use of (with some tweaks) the code we wrote in the {doc}`McCall model lecture <../dynamic_programming/mccall_model>`, embedded below for convenience.
+We will make use of (with some tweaks) the code we wrote in the {doc}`McCall model with separation lecture <../dynamic_programming/mccall_model_with_separation>`, embedded below for convenience.
 
 ```{code-cell} julia
+# Bellman operator: TV = u(w) + β[(1 - α)V + α U],
+#                   TU = u(c) + β(1 - γ)U + β γ E[max(U, V)]
+function T_mccall(x, params)
+    (; alpha, beta, gamma, w_probs, p_infeasible, u_w, u_c) = params
+    V = @view x[1:(end - 1)]
+    U = x[end]
+    V_p = u_w .+ beta .* ((1 - alpha) .* V .+ alpha * U)
+    U_p = u_c + beta * (1 - gamma) * U +
+          beta * gamma * (dot(max.(U, V), w_probs) + p_infeasible * U)
+    return [V_p; U_p]
+end
+
 function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
-                            tol = 1e-5, iter = 2_000)
-    (; alpha, beta, sigma, c, gamma, w, u, w_probs) = mcm
+                            alg = NewtonRaphson(), abstol = 1e-10,
+                            maxiters = 500)
+    (; alpha, beta, c, gamma, w, u, w_probs) = mcm
 
     @assert c > 0.0
-    u_w = mcm.u.(w)
-    u_c = mcm.u(c)
-    # Bellman operator T. Fixed point is x* s.t. T(x*) = x*
-    function T(x)
-        V = x[1:(end - 1)]
-        U = x[end]
-        V_p = u_w + beta * ((1 - alpha) * V .+ alpha * U)
-        U_p = u_c + beta * (1 - gamma) * U +
-              beta * gamma * sum(max(U, V[i]) * w_probs[i] for i in 1:length(w))
-        # return [u_w + beta * ((1 - alpha) * V .+ alpha * U); u_c + beta * (1 - gamma) * U + beta * gamma * dot(w_probs, max.(U, V))]
-        return [V_p; U_p]
+    feasible = w .> 0.0
+    if !any(feasible)
+        return (; V = fill(-Inf, length(w)), U = u(c) / (1 - beta),
+                w_bar = Inf)
     end
+    w_probs_pos = w_probs[feasible]
+    p_infeasible = 1.0 - sum(w_probs_pos)
+    params = (; alpha, beta, gamma, w_probs = w_probs_pos, p_infeasible,
+              u_w = u.(w[feasible]), u_c = u(c))
 
-    # value function iteration
-    x_iv = [V_iv; U_iv] # initial x val
-    xstar = fixedpoint(T, x_iv, iterations = iter, xtol = tol, m = 0).zero
-    V = xstar[1:(end - 1)]
-    U = xstar[end]
+    # solve fixed point T_mccall(x, params) = x on feasible wages
+    x_iv = [V_iv[feasible]; U_iv]
+    prob = NonlinearProblem((x, params) -> T_mccall(x, params) .- x,
+                            x_iv, params)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    V = fill(-Inf, length(w))
+    V[feasible] .= sol.u[1:(end - 1)]
+    U = sol.u[end]
 
-    # compute the reservation wage
+    # compute the reservation wage (interpolating across the marginal bin)
     w_bar_index = searchsortedfirst(V .- U, 0.0)
-    if w_bar_index >= length(w) # if this is true, you never want to accept
+    if w_bar_index > length(w) # if this is true, you never want to accept
         w_bar = Inf
+    elseif w_bar_index == 1
+        w_bar = -Inf
+    elseif !isfinite(V[w_bar_index - 1])
+        w_bar = w[w_bar_index]
     else
-        w_bar = w[w_bar_index] # otherwise, return the number
+        i = w_bar_index
+        frac = (U - V[i - 1]) / (V[i] - V[i - 1])
+        w_bar = w[i - 1] + frac * (w[i] - w[i - 1])
     end
 
     # return a NamedTuple, so we can select values by name
@@ -675,7 +701,7 @@ end
 And the McCall object
 
 ```{code-cell} julia
-u_crra(c, sigma) = c > 0 ? (c^(1 - sigma) - 1) / (1 - sigma) : -10e-6
+u_crra(c, sigma) = (c^(1 - sigma) - 1) / (1 - sigma)
 
 function mccall_model(; alpha, beta, gamma, c, sigma, w, w_probs,
                       u = c -> u_crra(c, sigma))
@@ -687,13 +713,19 @@ Now let's compute and plot welfare, employment, unemployment, and tax revenue as
 function of the unemployment compensation rate
 
 ```{code-cell} julia
+# fraction of each uniform wage bin [w_i - dw/2, w_i + dw/2] with w >= w_bar
+function acceptance_weights(w, w_bar)
+    dw = w[2] - w[1]
+    return [clamp((w_i + dw / 2 - w_bar) / dw, 0.0, 1.0) for w_i in w]
+end
+
 function compute_optimal_quantities(c_pretax, tau; w_probs, sigma, gamma, beta,
                                     alpha, w_pretax)
     mcm = mccall_model(; alpha, beta, gamma, sigma, w_probs, c = c_pretax - tau,
                        w = w_pretax .- tau)
     w_probs = mcm.w_probs
     (; V, U, w_bar) = solve_mccall_model(mcm)
-    accept_wage = w_pretax .- tau .> w_bar
+    accept_wage = acceptance_weights(w_pretax .- tau, w_bar)
 
     # sum up proportion accepting the wages
     lambda = gamma * dot(w_probs, accept_wage)
@@ -711,24 +743,33 @@ function compute_steady_state_quantities(c_pretax, tau; w_probs, sigma, gamma,
     u_rate, e_rate = lm.x_bar
 
     # compute steady state welfare
-    accept_wage = w_pretax .- tau .> w_bar
-    w = (dot(w_probs, V .* accept_wage)) / dot(w_probs, accept_wage)
-    welfare = e_rate .* w + u_rate .* U
+    accept_wage = acceptance_weights(w_pretax .- tau, w_bar)
+    accept_prob = dot(w_probs, accept_wage)
+    w = accept_prob > 0 ?
+        dot(w_probs, max.(V, U) .* accept_wage) / accept_prob : 0.0
+    welfare = e_rate * w + u_rate * U
 
     return u_rate, e_rate, welfare
 end
 
-function find_balanced_budget_tax(c_pretax; w_probs, sigma, gamma, beta, alpha,
-                                  w_pretax, b, d)
-    function steady_state_budget(t)
-        u_rate, e_rate,
-        w = compute_steady_state_quantities(c_pretax, t; w_probs, sigma, gamma,
-                                            beta, alpha, w_pretax, b, d)
-        return t - u_rate * c_pretax
-    end
+function steady_state_budget(t, p)
+    (; c_pretax, w_probs, sigma, gamma, beta, alpha, w_pretax, b, d) = p
+    u_rate, e_rate,
+    w = compute_steady_state_quantities(c_pretax, t; w_probs, sigma, gamma,
+                                        beta, alpha, w_pretax, b, d)
+    return t - u_rate * c_pretax
+end
 
-    tau = find_zero(steady_state_budget, (0.0, 0.9 * c_pretax))
-    return tau
+function find_balanced_budget_tax(c_pretax; w_probs, sigma, gamma, beta, alpha,
+                                  w_pretax, b, d, alg = ModAB(), abstol = 1e-8,
+                                  maxiters = 500)
+    p = (; c_pretax, w_probs, sigma, gamma, beta, alpha, w_pretax, b, d)
+    prob = IntervalNonlinearProblem(steady_state_budget,
+                                    (0.0, 0.9 * c_pretax), p)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    @assert abs(sol.resid) < max(1e-6, 10 * abstol)
+    return sol.u
 end
 ```
 
@@ -761,8 +802,7 @@ end
 Parameters for our experiment
 
 ```{code-cell} julia
-alpha_base = 0.013
-alpha = (1 - (1 - alpha_base)^3)
+alpha = 0.013
 b = 0.0124
 d = 0.00822
 beta = 0.98
@@ -786,30 +826,30 @@ welfare_vec = calculate_equilibriums(c_pretax; w_probs, sigma, gamma, beta,
 
 # plots
 plt_unemp = plot(title = "Unemployment", c_pretax, u_vec, color = :blue,
-                 lw = 2, alpha = 0.7, label = "", grid = true)
+                 lw = 2, alpha = 0.7, xlabel = "c", label = "", grid = true)
 plt_tax = plot(title = "Tax", c_pretax, tau_vec, color = :blue, lw = 2,
-               alpha = 0.7, label = "", grid = true)
+               alpha = 0.7, xlabel = "c", label = "", grid = true)
 plt_emp = plot(title = "Employment", c_pretax, e_vec, color = :blue, lw = 2,
-               alpha = 0.7, label = "", grid = true)
+               alpha = 0.7, xlabel = "c", label = "", grid = true)
 plt_welf = plot(title = "Welfare", c_pretax, welfare_vec, color = :blue, lw = 2,
-                alpha = 0.7, label = "", grid = true)
+                alpha = 0.7, xlabel = "c", label = "", grid = true)
 
 plot(plt_unemp, plt_emp, plt_tax, plt_welf, layout = (2, 2), size = (800, 700))
 ```
 
 Welfare first increases and then decreases as unemployment benefits rise.
 
-The level that maximizes steady state welfare is approximately 62.
+The level that maximizes steady state welfare is approximately 69.
 
 ```{code-cell} julia
 ---
 tags: [remove-cell]
 ---
 @testset begin
-    @test tau_vec[2] ≈ 0.859664806251665
-    @test u_vec[10] ≈ 0.22587607040020583
-    @test e_vec[4] ≈ 0.8527180941230578
-    @test welfare_vec[30] ≈ 49.07402077476878  # canary: mid-range welfare from McCall + lake + budget solver chain
+    @test tau_vec[2] ≈ 0.555273350453529
+    @test u_vec[10] ≈ 0.15281510502928003
+    @test e_vec[4] ≈ 0.9024119511834225
+    @test welfare_vec[30] ≈ 49.32762895574068  # canary: mid-range welfare from McCall + lake + budget solver chain
 end
 ```
 
@@ -835,14 +875,14 @@ Plot the transition dynamics for the rates.
 
 How long does the economy take to converge to its new steady state?
 
-What is the new steady state level of employment?
+What is the new steady state rate of employment?
 
 ### Exercise 2
 
 Consider an economy with initial stock  of workers $N_0 = 100$ at the
 steady state level of employment in the baseline parameterization.
 
-Suppose that for 20 periods the birth rate was temporarily high ($b = 0.0025$) and then returned to its original level.
+Suppose that for 20 periods the birth rate was temporarily high ($b = 0.025$) and then returned to its original level.
 
 Plot the transition dynamics of the unemployment and employment stocks for 50 periods.
 
@@ -934,7 +974,7 @@ tags: [remove-cell]
 end
 ```
 
-We see that it takes 20 periods for the economy to converge to it's new
+We see that it takes 20 periods for the economy to converge to its new
 steady state levels.
 
 ### Exercise 2
@@ -964,7 +1004,7 @@ end
 Here are the other parameters:
 
 ```{code-cell} julia
-b_hat = 0.003
+b_hat = 0.025
 T_hat = 20
 ```
 
@@ -982,15 +1022,15 @@ additional 30 periods
 
 ```{code-cell} julia
 lm = lake_model(; b = 0.0124)
-X_path2 = simulate_linear(lm.A, X_path1[:, end - 1], T - T_hat)
-x_path2 = simulate_linear(lm.A_hat, x_path1[:, end - 1], T - T_hat)
+X_path2 = simulate_linear(lm.A, X_path1[:, end], T - T_hat)
+x_path2 = simulate_linear(lm.A_hat, x_path1[:, end], T - T_hat)
 ```
 
 Finally we combine these two paths and plot
 
 ```{code-cell} julia
-x_path = hcat(x_path1, x_path2[:, 2:end])  # note [2:] to avoid doubling period 20
-X_path = hcat(X_path1, X_path2[:, 2:end])
+x_path = [x_path1 x_path2[:, 2:end]]  # note 2:end to avoid doubling period 20
+X_path = [X_path1 X_path2[:, 2:end]]
 ```
 
 ```{code-cell} julia
@@ -1017,9 +1057,9 @@ plot(plt_unemp, plt_emp, plt_labor, layout = (3, 1), size = (800, 600))
 tags: [remove-cell]
 ---
 @testset begin
-    @test x1[1] ≈ 8.266626766923284
-    @test x2[2] ≈ 92.11681873319097
-    @test x3[3] ≈ 98.95872483999996
+    @test x1[1] ≈ 8.266626766923274
+    @test x2[2] ≈ 92.116818733191
+    @test x3[3] ≈ 103.38415684000002
 end
 ```
 
@@ -1043,7 +1083,7 @@ plot(plt_unemp, plt_emp, layout = (2, 1), size = (800, 600))
 tags: [remove-cell]
 ---
 @testset begin
-    @test x_path[1,3] ≈ 0.06791408368459205
-    @test x_path[2,7] ≈ 0.9429334437639298
+    @test x_path[1,3] ≈ 0.1018399841321787
+    @test x_path[2,7] ≈ 0.8848554254728829
 end
 ```

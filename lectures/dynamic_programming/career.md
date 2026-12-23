@@ -46,8 +46,9 @@ This exposition draws on the presentation in {cite}`Ljungqvist2012`, section 6.5
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, NLsolve
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "LinearSolve", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Statistics, LinearSolve, NonlinearSolve
+using SciMLBase: successful_retcode
 using Distributions, LaTeXStrings, Plots, Random
 ```
 
@@ -120,13 +121,13 @@ Evidently $I$, $II$ and $III$ correspond to "stay put", "new job" and "new life"
 
 As in {cite}`Ljungqvist2012`, section 6.5, we will focus on a discrete version of the model, parameterized as follows:
 
-* both $\theta$ and $\epsilon$ take values in the set `linspace(0, B, N)` --- an even grid of $N$ points between $0$ and $B$ inclusive
+* both $\theta$ and $\epsilon$ take values in the set `range(0, B, length = N)` --- an even grid of $N$ points between $0$ and $B$ inclusive
 * $N = 50$
 * $B = 5$
 * $\beta = 0.95$
 
 The distributions $F$ and $G$ are discrete distributions
-generating draws from the grid points `linspace(0, B, N)`.
+generating draws from the grid points `range(0, B, length = N)`.
 
 A very useful family of discrete distributions is the Beta-binomial family,
 with probability mass function
@@ -159,8 +160,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using LaTeXStrings, Plots, Distributions, Random
-
 n = 50
 a_vals = [0.5, 1, 100]
 b_vals = [0.5, 1, 100]
@@ -204,56 +203,30 @@ function CareerWorkerProblem(; beta = 0.95,
     return (; beta, N, B, theta, epsilon, F_probs, G_probs, F_mean, G_mean)
 end
 
-function update_bellman!(cp, v, out; ret_policy = false)
+function T(v, p)
+    (; beta, N, theta, epsilon, F_probs, G_probs, F_mean, G_mean) = p
+    v3 = G_mean + F_mean + beta * dot(F_probs, v, G_probs)
+    EV_G = [dot(@view(v[i, :]), G_probs) for i in 1:N]
+    new_v = similar(v)
+    policy = similar(v, Int)
 
-    # new life. This is a function of the distribution parameters and is
-    # always constant. No need to recompute it in the loop
-    v3 = (cp.G_mean + cp.F_mean .+ cp.beta .* cp.F_probs' * v * cp.G_probs)[1] # do not need 1 element array
-
-    for j in 1:(cp.N)
-        for i in 1:(cp.N)
-            # stay put
-            v1 = cp.theta[i] + cp.epsilon[j] + cp.beta * v[i, j]
-
-            # new job
-            v2 = (cp.theta[i] .+ cp.G_mean .+ cp.beta .* v[i, :]' * cp.G_probs)[1] # do not need a single element array
-
-            if ret_policy
-                if v1 > max(v2, v3)
-                    action = 1
-                elseif v2 > max(v1, v3)
-                    action = 2
-                else
-                    action = 3
-                end
-                out[i, j] = action
-            else
-                out[i, j] = max(v1, v2, v3)
-            end
+    @inbounds for j in 1:N
+        for i in 1:N
+            v1 = theta[i] + epsilon[j] + beta * v[i, j]
+            v2 = theta[i] + G_mean + beta * EV_G[i]
+            v_max, action = findmax((v1, v2, v3))
+            new_v[i, j] = v_max
+            policy[i, j] = action
         end
     end
-end
-
-function update_bellman(cp, v; ret_policy = false)
-    out = similar(v)
-    update_bellman!(cp, v, out, ret_policy = ret_policy)
-    return out
-end
-
-function get_greedy!(cp, v, out)
-    update_bellman!(cp, v, out, ret_policy = true)
-end
-
-function get_greedy(cp, v)
-    update_bellman(cp, v, ret_policy = true)
+    return (; v = new_v, policy)
 end
 ```
 
 The code defines
 
-* a named tuple `CareerWorkerProblem` that
-    * encapsulates all the details of a particular parameterization
-    * implements the Bellman operator $T$
+* a function `CareerWorkerProblem` that returns a named tuple encapsulating all the details of a particular parameterization
+* the Bellman operator `T(v, p)`
 
 In this model, $T$ is defined by $Tv(\theta, \epsilon) = \max\{I, II, III\}$, where
 $I$, $II$ and $III$ are as given in {eq}`eyes`, replacing $V$ with $v$.
@@ -270,9 +243,10 @@ Here's the value function
 ```{code-cell} julia
 wp = CareerWorkerProblem()
 v_init = fill(100.0, wp.N, wp.N)
-func(x) = update_bellman(wp, x)
-sol = fixedpoint(func, v_init)
-v = sol.zero
+prob = NonlinearProblem((v, p) -> T(v, p).v .- v, v_init, wp)
+sol = solve(prob, NewtonRaphson(; linsolve = KrylovJL_GMRES()); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+v = sol.u
 
 plot(linetype = :surface, wp.theta, wp.epsilon, transpose(v),
      xlabel = L"\theta",
@@ -348,7 +322,7 @@ Repeat the exercise with $\beta=0.99$ and interpret the change.
 
 As best you can, reproduce {ref}`the figure showing the optimal policy <career_opt_pol>`.
 
-Hint: The `get_greedy()` method returns a representation of the optimal
+Hint: The `policy` field returned by `T(v, wp)` gives a representation of the optimal
 policy where values 1, 2 and 3 correspond to "stay put", "new job" and "new life" respectively. Use this and the plots functions (e.g., `contour, contour!`) to produce the different shadings.
 
 Now set `G_a = G_b = 100` and generate a new figure with these parameters.  Interpret.
@@ -360,13 +334,14 @@ Now set `G_a = G_b = 100` and generate a new figure with these parameters.  Inte
 ```{code-cell} julia
 wp = CareerWorkerProblem()
 
-function solve_wp(wp)
-    v_init = fill(100.0, wp.N, wp.N)
-    func(x) = update_bellman(wp, x)
-    sol = fixedpoint(func, v_init)
-    v = sol.zero
-    optimal_policy = get_greedy(wp, v)
-    return v, optimal_policy
+function solve_wp(p; v_init = fill(100.0, p.N, p.N),
+                  alg = NewtonRaphson(; linsolve = KrylovJL_GMRES()),
+                  abstol = 1e-8, maxiters = 500)
+    prob = NonlinearProblem((v, p) -> T(v, p).v .- v, v_init, p)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    (; policy) = T(sol.u, p)
+    return sol.u, policy
 end
 
 v, optimal_policy = solve_wp(wp)
@@ -430,9 +405,9 @@ function gen_first_passage_time(optimal_policy)
         if optimal_policy[i, j] == 1 # Stay put
             return t
         elseif optimal_policy[i, j] == 2 # New job
-            j = rand(G)[1]
+            j = rand(G)
         else # New life
-            i, j = rand(F)[1], rand(G)[1]
+            i, j = rand(F), rand(G)
         end
         t += 1
     end
@@ -500,7 +475,7 @@ contour(x_grid, y_grid, optimal_policy', fill = true, levels = lvls,
 contour!(xlabel = L"\theta", ylabel = L"\epsilon")
 annotate!([(1.8, 2.5, text("new life", 14, :white, :center))])
 annotate!([(4.5, 2.5, text("new job", 14, :center))])
-annotate!([(4.0, 4.5, text("stay put", 14, :center))])
+annotate!([(4.4, 4.55, text("stay put", 14, :center))])
 ```
 
 Now, we need only swap out for the new parameters

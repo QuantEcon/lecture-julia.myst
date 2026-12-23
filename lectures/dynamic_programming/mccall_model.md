@@ -66,9 +66,11 @@ Here $p_i$ is the probability of observing wage offer $W_t = w_i$ in the set $w_
 
 The worker is infinitely lived and aims to maximize the expected discounted sum of earnings.
 
-$$
+```{math}
+:label: mccall_objective
+
 \mathbb{E} \sum_{t=0}^{\infty} \beta^t Y_t
-$$
+```
 
 The constant $\beta$ lies in $(0, 1)$ and is called a **discount factor**.
 
@@ -106,7 +108,7 @@ To weigh these two aspects of the decision problem, we need to assign *values* t
 
 To this end, let $V(w)$ be the total lifetime *value* accruing to an unemployed worker who enters the current period unemployed but with wage offer $w$ in hand.
 
-More precisely, $V(w)$ denotes the value of the objective function {eq}`objective` when an agent in this situation makes *optimal* decisions now and at all future points in time.
+More precisely, $V(w)$ denotes the value of the objective function {eq}`mccall_objective` when an agent in this situation makes *optimal* decisions now and at all future points in time.
 
 Of course $V(w)$ is not trivial to calculate because we don't yet know what decisions are optimal and what aren't!
 
@@ -207,7 +209,7 @@ In view of {eq}`odu_pv`, this vector satisfies the nonlinear system of equations
 
 v_i
 = \max \left\{
-        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{i=1}^n v_i p_i
+        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{j=1}^n v_j p_j
     \right\}
 \quad
 \text{for } i = 1, \ldots, n
@@ -229,7 +231,7 @@ Step 2: compute a new vector $v' \in \mathbb R^n$ via
 
 v'_i
 = \max \left\{
-        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{i=1}^n v_i p_i
+        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{j=1}^n v_j p_j
     \right\}
 \quad
 \text{for } i = 1, \ldots, n
@@ -259,7 +261,7 @@ itself via
 
 Tv_i
 = \max \left\{
-        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{i=1}^n v_i p_i
+        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{j=1}^n v_j p_j
     \right\}
 \quad
 \text{for } i = 1, \ldots, n
@@ -290,10 +292,11 @@ generates a sequence that converges to the fixed point.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NLsolve", "Roots", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "SciMLBase", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
 using Distributions, LaTeXStrings
-using NLsolve, Roots, Random
+using NonlinearSolve, Random
+using SciMLBase: successful_retcode
 using StatsPlots
 ```
 
@@ -364,17 +367,18 @@ for col in 2:num_plots
     v_last = vs[:, col - 1]
     vs[:, col] .= T(v_last)  # apply operator
 end
-plot(vs)
+plot(w, vs, xlabel = "wages", ylabel = "value",
+     label = ["v_$i" for i in (1:num_plots)'])
 ```
 
-One approach to solving the model is to directly implement this sort of iteration, and continues until measured deviation
-between successive iterates is below tol
+One approach to solving the model is to directly implement this sort of iteration, continuing until the measured deviation between successive iterates is below `tol`
 
 ```{code-cell} julia
 function compute_reservation_wage_direct(params;
-                                         v_iv = collect(w ./ (1 - beta)),
+                                         v_iv = collect(params.w ./
+                                                        (1 - params.beta)),
                                          max_iter = 500, tol = 1e-6)
-    (; c, beta, w) = params
+    (; c, beta, w, p) = params
 
     # create a closure for the T operator
     T(v) = max.(w / (1 - beta), c + beta * dot(v, p)) # (5) fixing the parameter values
@@ -394,47 +398,52 @@ function compute_reservation_wage_direct(params;
 end
 ```
 
-In the above, we use `v = copy(v_iv)` rather than just `v_iv = v`.
+In the above, we use `v = copy(v_iv)` rather than just `v = v_iv`.
 
 To understand why, first recall that `v_iv` is a function argument -- either defaulting to the given value, or passed into the function
 
 * If we had gone `v = v_iv` instead, then it would have simply created a new name `v` which binds to whatever is located at `v_iv`.
-* Since we later use `v .= v_next` later in the algorithm, the values in it would be modified.
+* Since we use `v .= v_next` later in the algorithm, the values in it would be modified.
 * Hence, we would be modifying the `v_iv` vector we were passed in, which may not be what the caller of the function wanted.
 * The big issue this creates are "side-effects" where you can call a function and strange things can happen outside of the function that you didn't expect.
 * If you intended for the modification to potentially occur, then the Julia style guide says that we should call the function `compute_reservation_wage_direct!` to make the possible side-effects clear.
 
 > 
 
-As usual, we are better off using a package, which may give a better algorithm and is likely to less error prone.
+As usual, we are better off using a package, which may give a better algorithm and is likely to be less error prone.
 
-In this case, we can use the `fixedpoint` algorithm discussed in {doc}`our Julia by Example lecture <../getting_started_julia/julia_by_example>`  to find the fixed point of the $T$ operator.  Note that below we set the parameter `m=1` for Anderson iteration rather than leaving as the default value - which fails to converge in this case.  This is still almost 10x faster than the `m=0` case, which corresponds to naive fixed-point iteration.
+In this case, we can use `NonlinearProblem` and `solve` from `NonlinearSolve.jl`, as discussed in {doc}`our Julia by Example lecture <../getting_started_julia/julia_by_example>`, to find the fixed point of the $T$ operator.
 
 ```{code-cell} julia
-function compute_reservation_wage(params; v_iv = collect(w ./ (1 - beta)),
-                                  iterations = 500, ftol = 1e-6, m = 1)
-    (; c, beta, w) = params
-    T(v) = max.(w / (1 - beta), c + beta * dot(v, p)) # (5) fixing the parameter values
+T(v, params) = max.(params.w ./ (1 - params.beta),
+                    params.c + params.beta * dot(v, params.p))
 
-    sol = fixedpoint(T, v_iv; iterations, ftol, m) # (5)
-    sol.f_converged || error("Failed to converge")
-    v_star = sol.zero
-    return (1 - beta) * (c + beta * dot(v_star, p)) # (3)
+function compute_reservation_wage(params;
+                                  v_iv = collect(params.w ./ (1 - params.beta)),
+                                  alg = Broyden(; alpha = -1.0),
+                                  abstol = 1e-10, maxiters = 500)
+    (; c, beta, p) = params
+    prob = NonlinearProblem((v, params) -> T(v, params) .- v, v_iv, params)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return (1 - beta) * (c + beta * dot(sol.u, p)) # (3)
 end
 ```
 
-Note that this checks the convergence (i.e, the `sol.f_converged`) from the fixedpoint iteration and throws an error if it fails.
+Note that this checks convergence with `successful_retcode(sol)` and throws an error if it fails.
 
-This coding pattern, where `expression || error("failure)` first checks the expression is true and then moves to the right hand side of the `||` or operator if it is false, is a common pattern in Julia.
+This coding pattern, where `expression || error("failure")` first checks the expression is true and then moves to the right hand side of the `||` or operator if it is false, is a common pattern in Julia.
 
 Let's compute the reservation wage at the default parameters
 
 ```{code-cell} julia
-function mcall_model(; c = 25.0, beta = 0.99, w = range(10.0, 60.0, length = n + 1))
-    (; c, beta, w)
+function mccall_model(; c = 25.0, beta = 0.99,
+                      w = range(10.0, 60.0, length = n + 1),
+                      p = pdf.(dist, support(dist)))
+    (; c, beta, w, p)
 end
 
-compute_reservation_wage(mcall_model()) # call with default parameters
+compute_reservation_wage(mccall_model()) # call with default parameters
 ```
 
 ```{code-cell} julia
@@ -442,8 +451,8 @@ compute_reservation_wage(mcall_model()) # call with default parameters
 tags: [remove-cell]
 ---
 @testset "Reservation Wage Tests" begin
-    @test compute_reservation_wage(mcall_model()) ≈ 47.316499766546215
-    @test compute_reservation_wage_direct(mcall_model()) ≈ 47.31649975736077
+    @test compute_reservation_wage(mccall_model()) ≈ 47.316499766546215
+    @test compute_reservation_wage_direct(mccall_model()) ≈ 47.31649975736077
 end
 ```
 
@@ -464,14 +473,12 @@ beta_vals = range(0.9, 0.99, length = grid_size)
 
 for (i, c) in enumerate(c_vals)
     for (j, beta) in enumerate(beta_vals)
-        R[i, j] = compute_reservation_wage(mcall_model(; c, beta); m = 0)
+        R[i, j] = compute_reservation_wage(mccall_model(; c, beta))
     end
 end
 ```
 
-Note the above is setting the `m` parameter to `0` to use naive fixed-point iteration.  This is because the Anderson iteration fails to converge in a 2 of the 25^2 cases.
-
-This demonstrates care must be used with advanced algorithms, and checking the return type (i.e., the `sol.f_converged` field) is important.
+Checking the return code via `successful_retcode(sol)` ensures any solver failure is caught immediately.
 
 
 
@@ -579,16 +586,21 @@ The big difference here, however, is that we're iterating on a single number, ra
 Here's an implementation:
 
 ```{code-cell} julia
-function compute_reservation_wage_psi(c, beta; psi_iv = dot(w, p) / (1 - beta),
-                                      iterations = 500, ftol = 1e-5, m = 1)
-    T_psi(psi) = [c + beta * dot(max.((w ./ (1 - beta)), psi[1]), p)] # (7)
-    # using vectors since fixedpoint doesn't support scalar
-    sol = fixedpoint(T_psi, [psi_iv]; iterations, ftol, m)
-    sol.f_converged || error("Failed to converge")
-    psi_star = sol.zero[1]
-    return (1 - beta) * psi_star # (2)
+T_psi(psi, params) = params.c + params.beta * dot(
+    max.(params.w ./ (1 - params.beta), psi), params.p)
+
+function compute_reservation_wage_psi(params;
+                                      psi_iv = dot(params.w, params.p) /
+                                               (1 - params.beta),
+                                      alg = Broyden(; alpha = -1.0),
+                                      abstol = 1e-10, maxiters = 500)
+    prob = NonlinearProblem((psi, params) -> T_psi(psi, params) - psi,
+                            psi_iv, params)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return (1 - params.beta) * sol.u # (2)
 end
-compute_reservation_wage_psi(c, beta)
+compute_reservation_wage_psi(mccall_model())
 ```
 
 You can use this code to solve the exercise below.
@@ -596,13 +608,17 @@ You can use this code to solve the exercise below.
 Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
 
 ```{code-cell} julia
-function compute_reservation_wage_psi2(c, beta; psi_iv = dot(w, p) / (1 - beta),
-                                       maxiters = 500, rtol = 1e-5)
-    root_psi(psi) = c + beta * dot(max.((w ./ (1 - beta)), psi), p) - psi # (7)
-    psi_star = find_zero(root_psi, psi_iv; maxiters, rtol)
-    return (1 - beta) * psi_star # (2)
+function compute_reservation_wage_psi2(params; alg = ModAB(),
+                                       abstol = 1e-10, maxiters = 500)
+    (; c, beta, w) = params
+    span = (min(c, minimum(w)) / (1 - beta), max(c, maximum(w)) / (1 - beta))
+    prob = IntervalNonlinearProblem((psi, params) -> T_psi(psi, params) - psi,
+                                    span, params)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return (1 - beta) * sol.u # (2)
 end
-compute_reservation_wage_psi2(c, beta)
+compute_reservation_wage_psi2(mccall_model())
 ```
 
 ```{code-cell} julia
@@ -610,10 +626,10 @@ compute_reservation_wage_psi2(c, beta)
 tags: [remove-cell]
 ---
 @testset begin
-    mcmp = mcall_model()
+    mcmp = mccall_model()
     @test compute_reservation_wage(mcmp) ≈ 47.316499766546215
-    @test compute_reservation_wage_psi(mcmp.c, mcmp.beta) ≈ 47.31649976654623
-    @test compute_reservation_wage_psi2(mcmp.c, mcmp.beta) ≈ 47.31649976654623
+    @test compute_reservation_wage_psi(mcmp) ≈ 47.31649976654623
+    @test compute_reservation_wage_psi2(mcmp) ≈ 47.31649976654623
 end
 ```
 
@@ -626,7 +642,7 @@ $c$ takes the following values
 
 > `c_vals = range(10, 40, length = 25)`
 
-That is, start the agent off as unemployed, computed their reservation wage
+That is, start the agent off as unemployed, compute their reservation wage
 given the parameters, and then simulate to see how long it takes to accept.
 
 Repeat a large number of times and take the average.
@@ -645,10 +661,10 @@ function compute_stopping_time(w_bar; seed = 1234)
     stopping_time = 0
     t = 1
     # make sure the constraint is sometimes binding
-    @assert length(w) - 1 ∈ support(dist) && w_bar <= w[end]
+    @assert (length(w) - 1 in support(dist)) && (w_bar <= w[end])
     while true
         # Generate a wage draw
-        w_val = w[rand(dist)] # the wage dist set up earlier
+        w_val = wage(rand(dist)) # the wage dist set up earlier
         if w_val >= w_bar
             stopping_time = t
             break
@@ -668,7 +684,7 @@ stop_times = similar(c_vals)
 
 beta = 0.99
 for (i, c) in enumerate(c_vals)
-    w_bar = compute_reservation_wage_psi(c, beta)
+    w_bar = compute_reservation_wage_psi(mccall_model(; c, beta))
     stop_times[i] = compute_mean_stopping_time(w_bar)
 end
 
@@ -681,9 +697,9 @@ plot(c_vals, stop_times, label = "mean unemployment duration",
 tags: [remove-cell]
 ---
 @testset "Stopping Time Tests" begin
-    @test stop_times[4] ≈ 8.215
-    @test stop_times[end] ≈ 25.4813
-    @test stop_times[13] ≈ 13.9394
+    @test stop_times[4] ≈ 5.2819
+    @test stop_times[end] ≈ 13.9394
+    @test stop_times[13] ≈ 8.215
 end
 ```
 

@@ -50,7 +50,7 @@ In this lecture we give more details on
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["MatrixEquations", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["MatrixEquations", "NonlinearSolve", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
 using MatrixEquations, StaticArrays
 ```
@@ -634,7 +634,7 @@ a = [-1, 0, 1]
 @show var(a)      # variance
 @show maximum(a)
 @show minimum(a)
-@show extrema(a)  # (mimimum(a), maximum(a))
+@show extrema(a)  # (minimum(a), maximum(a))
 ```
 
 To sort an array
@@ -909,7 +909,7 @@ Nonetheless the syntax is convenient.
 
 ([See linear algebra documentation](https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/))
 
-Julia provides some a great deal of additional functionality related to linear operations
+Julia provides a great deal of additional functionality related to linear operations
 
 ```{code-cell} julia
 A = [1 2; 3 4]
@@ -940,7 +940,7 @@ a = 10:12        # a range, equivalent to 10:1:12
 @show Vector(a)  # can convert, but shouldn't
 
 b = Diagonal([1.0, 2.0, 3.0])
-b * a .- [1.0; 2.0; 3.0]
+b * a .- [1.0, 2.0, 3.0]
 ```
 
 Ranges can also be created with floating point numbers using the same notation.
@@ -949,7 +949,7 @@ Ranges can also be created with floating point numbers using the same notation.
 a = 0.0:0.1:1.0  # 0.0, 0.1, 0.2, ... 1.0
 ```
 
-But care should be taken if the terminal node is not a multiple of the set sizes.
+But care should be taken if the terminal node is not a multiple of the step size.
 
 ```{code-cell} julia
 maxval = 1.0
@@ -1099,10 +1099,10 @@ y1 = f(x1)
 y2 = f(x2)
 
 # check results with isnothing
-if isnothing(y1)
-    println("f($x2) successful")
-else
+if isnothing(y2)
     println("f($x2) failed")
+else
+    println("f($x2) successful")
 end
 ```
 
@@ -1199,7 +1199,7 @@ While returning a `nothing` can be a good way to deal with functions which may o
 
 Unless you are writing a package, you will rarely want to define and throw your own exceptions, but will need to deal with them from other libraries.
 
-The key distinction for when to use an exceptions vs. return a `nothing` is whether an error is unexpected rather than a normal path of execution.
+The key distinction for when to use an exception vs. return a `nothing` is whether an error is unexpected rather than a normal path of execution.
 
 An example of an exception is a `DomainError`, which signifies that a value passed to a function is invalid.
 
@@ -1229,7 +1229,7 @@ catch err
 end  # catches the exception and prints it.
 ```
 
-If these exceptions are generated from unexpected cases in your code, it may be appropriate simply let them occur and ensure you can read the error.
+If these exceptions are generated from unexpected cases in your code, it may be appropriate to simply let them occur and ensure you can read the error.
 
 Occasionally you will want to catch these errors and try to recover, as we did above in the `try` block.
 
@@ -1392,7 +1392,7 @@ Given these parameters
   i.e. for each $1 \leq \tau \leq T$ plot
 
 $$
-\frac{1}{\tau}\sum_{t=1}^{\tau}y_T
+\frac{1}{\tau}\sum_{t=1}^{\tau}y_t
 $$
 
 * Simulate $N=200$ paths of the stochastic process above to the $T$,
@@ -1423,10 +1423,10 @@ First, let's simulate data we can use to estimate the parameters
 * Draw $N=50$ values for $x_1, x_2$ from iid normal distributions.
 
 Then, simulate with different $w$
-* Draw a $w$ vector for the `N` values and then `y` from this simulated data if the parameters were $a = 0.1, b = 0.2 c = 0.5, d = 1.0, \sigma = 0.1$.
+* Draw a $w$ vector for the `N` values and then `y` from this simulated data if the parameters were $a = 0.1, b = 0.2, c = 0.5, d = 1.0, \sigma = 0.1$.
 * Repeat that so you have `M = 20` different simulations of the `y` for the `N` values.
 
-Finally, calculate order least squares manually (i.e., put the observables
+Finally, calculate ordinary least squares manually (i.e., put the observables
 into matrices and vectors, and directly use the equations for
 [OLS](https://en.wikipedia.org/wiki/Ordinary_least_squares) rather than a package).
 
@@ -1435,11 +1435,9 @@ into matrices and vectors, and directly use the equations for
 
 ### Exercise 4
 
-Redo Exercise 1 using the `fixedpoint` function from `NLsolve` {doc}`this lecture <julia_by_example>`.
+Redo Exercise 1 using `NonlinearProblem` and `solve` from `NonlinearSolve` as in {doc}`this lecture <julia_by_example>`.
 
-Compare the number of iterations of the NLsolve's Anderson Acceleration to the handcoded iteration used in Exercise 1.
-
-Hint: Convert the matrix to a vector to use `fixedpoint`. e.g. `A = [1 2; 3 4]` then `x = reshape(A, 4)` turns it into a vector.  To reverse, `reshape(x, 2, 2)`.
+Compare the number of function evaluations used by `Broyden(; alpha = -1.0)` (or `NewtonRaphson()`) to the handcoded iteration used in Exercise 1.
 
 ## Solutions
 

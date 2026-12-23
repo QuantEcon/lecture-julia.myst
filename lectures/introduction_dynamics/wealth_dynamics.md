@@ -115,7 +115,7 @@ end
 where:
 
 $$
-S = [\sum_{j = 1}^1 v_1, \sum_{j = 1}^2 v_2, \dots, \sum_{j = 1}^n v_n]
+S = [\sum_{j = 1}^1 v_j, \sum_{j = 1}^2 v_j, \dots, \sum_{j = 1}^n v_j]
 $$
 
 $$
@@ -333,7 +333,7 @@ s(w) = s_0 w \cdot \mathbb 1\{w \geq \hat w\}
 where $s_0$ is a positive constant.
 
 Thus, for $w < \hat w$, the household saves nothing. For
-$w \geq \bar w$, the household saves a fraction $s_0$ of
+$w \geq \hat w$, the household saves a fraction $s_0$ of
 their wealth.
 
 We are using something akin to a fixed savings rate model, while
@@ -376,11 +376,11 @@ end
 
 To implement this process, we will write a function which simulates an entire path for an agent or the wealth distribution.
 
-The `p` argument is a named-tuple or struct consist with the `wealth_dynamics_model` function above.
+The `p` argument is a named-tuple or struct consistent with the `wealth_dynamics_model` function above.
 
 ```{code-cell} julia
-function simulate_wealth_dynamics(w_0, z_0, T, params)
-    (; w_hat, s_0, c_y, mu_y, sigma_y, c_r, mu_r, sigma_r, a, b, sigma_z) = params # unpack
+function simulate_wealth_dynamics(w_0, z_0, T, p)
+    (; w_hat, s_0, c_y, mu_y, sigma_y, c_r, mu_r, sigma_r, a, b, sigma_z) = p # unpack
     w = zeros(T + 1)
     z = zeros(T + 1)
     w[1] = w_0
@@ -408,7 +408,7 @@ z_0 = rand(p.z_stationary_dist)
 T = 200
 w, z = simulate_wealth_dynamics(y_0, z_0, T, p)
 
-plot(w, caption = "Wealth simulation", xlabel = "t", label = L"w(t)")
+plot(w, title = "Wealth simulation", xlabel = "t", label = L"w(t)")
 ```
 
 Notice the large spikes in wealth over time.
@@ -481,10 +481,10 @@ function simulate_panel(N, T, p)
 end
 ```
 
-We have used a look with a few modifications to help with efficiency.  To summarize, we have
+We have used a loop with a few modifications to help with efficiency.  To summarize, we have
   - replaced the `if` with the ternary interface
   - preallocated a `zp, wp, R` to store intermediate values for the calculations.
-  - swapped the `w, z` and `wp, zp` to step forward each period rather than savings all of the simulation paths.  This is sufficient since we will only plot statistics of the terminal distribution rather than in the transition.
+  - swapped the `w, z` and `wp, zp` to step forward each period rather than saving all of the simulation paths.  This is sufficient since we will only plot statistics of the terminal distribution rather than in the transition.
   - annotated with the `@turbo` macro  uses a package to speed up the inner loop.  This is discussed in more detail below.
   - replaced the `randn()` at each simulation step with a draw of random values for all agents, i.e. `z_shock, R_shock, w_shock`.  This will make parallelization with `@turbo` possible.
 
@@ -598,7 +598,7 @@ Note that the simulation above is written in a loop rather than vectorized in a 
 
 One advantage of loops in these cases is that it can exploit different sorts of parallelization and is amenable to compiler optimizations.
 
-A common approach to this is to use macros which transform the code into a form more amenable to parallelization before handing the code off to the compiler.  One of the most standard packages for this is [LoopVectorization.jl](https://github.com/JuliaSIMD/LoopVectorization.jl) - a dependency in already included in many high-performance libraries in Julia.
+A common approach to this is to use macros which transform the code into a form more amenable to parallelization before handing the code off to the compiler.  One of the most standard packages for this is [LoopVectorization.jl](https://github.com/JuliaSIMD/LoopVectorization.jl) - a dependency already included in many high-performance libraries in Julia.
 
 
 Note that in the above version with `@turbo` if we instead of using `randn(N)` to preallocate the shocks before the loop, we left in the `randn()`, the code gives the wrong answer.  The details are subtle, but in all likelihood it is because the macro assumes all functions are pure (i.e., that `randn()` would return the same value within the loop and can then be cached and reused).
@@ -653,7 +653,7 @@ function step_wealth_vectorized(w, z, p)
     y = c_y * exp.(zp) .+ exp.(mu_y .+ sigma_y * randn(N))
 
     # return set to zero if no savings, simplifies vectorization
-    R = (w .> w_hat) .* (c_r * exp.(zp) .+ exp.(mu_r .+ sigma_r * randn(N)))
+    R = (w .>= w_hat) .* (c_r * exp.(zp) .+ exp.(mu_r .+ sigma_r * randn(N)))
     wp = y .+ s_0 * R .* w # note R = 0 if not saving since w < w_hat
     return wp, zp
 end

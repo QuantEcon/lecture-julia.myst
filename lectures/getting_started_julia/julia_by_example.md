@@ -68,9 +68,11 @@ After the installation and activation, `using` provides a way to say that a part
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "ForwardDiff", "LaTeXStrings", "NLsolve", "Plots", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "FixedPointAcceleration", "ForwardDiff", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Plots, LaTeXStrings
-using Distributions, ForwardDiff, NLsolve, StaticArrays
+using Distributions, ForwardDiff, StaticArrays
+using FixedPointAcceleration, NonlinearSolve
+using SciMLBase: successful_retcode
 ```
 
 ```{warning}
@@ -104,7 +106,7 @@ The other packages `LinearAlgebra` and `Statistics` are base Julia libraries, bu
 
 The arguments to `plot` are the numbers `1,2, ..., n` for the x-axis, a vector `ep` for the y-axis, and (optional) settings.
 
-The function `randn(n)` returns a column vector `n` random draws from a normal distribution with mean 0 and variance 1.
+The function `randn(n)` returns a column vector of `n` random draws from a normal distribution with mean 0 and variance 1.
 
 ```{note}
 As a language intended for mathematical and scientific computing, Julia has
@@ -261,9 +263,9 @@ Here
 
 * `function` is a Julia keyword that indicates the start of a function definition
 * `generatedata` is an arbitrary name for the function
-* `return` is a keyword indicating the return value, as is often unnecessary
+* `return` is a keyword indicating the return value, as it is often unnecessary
 
-Let us make this example slightly better by "remembering" that `randn` can return a vectors.
+Let us make this example slightly better by "remembering" that `randn` can return a vector.
 
 ```{code-cell} julia
 # still poor style
@@ -457,7 +459,7 @@ v^{n+1} = f(v^n)
 For this exact `f` function,  we can see the convergence to $v = p/(1-\beta)$ when $|\beta| < 1$ by iterating backwards and taking $n\to\infty$
 
 $$
-v^{n+1} = p + \beta v^n = p + \beta p + \beta^2 v^{n-1} = p \sum_{i=0}^{n-1} \beta^i + \beta^n v_0
+v^{n+1} = p + \beta v^n = p + \beta p + \beta^2 v^{n-1} = p + \beta p + \beta^2 p + \cdots + \beta^n p + \beta^{n+1} v^0 = p \sum_{i=0}^{n} \beta^i + \beta^{n+1} v^0
 $$
 
 To implement the iteration in {eq}`fixed_point_naive`, we start by solving this problem with a `while` loop.
@@ -475,8 +477,8 @@ v_iv = 0.8 # initial condition
 # setup the algorithm
 v_old = v_iv
 normdiff = Inf
-iter = 1
-while normdiff > tolerance && iter <= maxiter
+iter = 0
+while normdiff > tolerance && iter < maxiter
     v_new = p + beta * v_old # the f(v) map
     normdiff = norm(v_new - v_old)
 
@@ -500,16 +502,15 @@ An alternative approach is to use a `for` loop, and check for convergence in eac
 # setup the algorithm
 v_old = v_iv
 normdiff = Inf
-iter = 1
+iter = 0
 for i in 1:maxiter
     v_new = p + beta * v_old # the f(v) map
     normdiff = norm(v_new - v_old)
-    if normdiff < tolerance # check convergence
-        iter = i
+    v_old = v_new
+    iter = i
+    if normdiff <= tolerance # check convergence
         break # converged, exit loop
     end
-    # replace and continue
-    v_old = v_new
 end
 println("Fixed point = $v_old
   |f(x) - x| = $normdiff in $iter iterations")
@@ -527,8 +528,8 @@ function v_fp(beta, p, v_iv, tolerance, maxiter)
     # setup the algorithm
     v_old = v_iv
     normdiff = Inf
-    iter = 1
-    while normdiff > tolerance && iter <= maxiter
+    iter = 0
+    while normdiff > tolerance && iter < maxiter
         v_new = p + beta * v_old # the f(v) map
         normdiff = norm(v_new - v_old)
 
@@ -565,8 +566,8 @@ function fixedpointmap(f, iv, tolerance, maxiter)
     # setup the algorithm
     x_old = iv
     normdiff = Inf
-    iter = 1
-    while normdiff > tolerance && iter <= maxiter
+    iter = 0
+    while normdiff > tolerance && iter < maxiter
         x_new = f(x_old) # use the passed in map
         normdiff = norm(x_new - x_old)
         x_old = x_new
@@ -601,8 +602,8 @@ function fixedpointmap(f, iv; tolerance = 1E-7, maxiter = 1000)
     # setup the algorithm
     x_old = iv
     normdiff = Inf
-    iter = 1
-    while normdiff > tolerance && iter <= maxiter
+    iter = 0
+    while normdiff > tolerance && iter < maxiter
         x_new = f(x_old) # use the passed in map
         normdiff = norm(x_new - x_old)
         x_old = x_new
@@ -636,7 +637,7 @@ println("Fixed point = $value
   |f(x) - x| = $normdiff in $iter iterations")
 ```
 
-That is, `(; value, normdiff, iter) = expression` is the same as `exp = expression(); value = exp.value, normdiff = exp.normdiff, iter = exp.iter`.
+That is, `(; value, normdiff, iter) = expression` is the same as `res = expression; value = res.value; normdiff = res.normdiff; iter = res.iter`.
 
 To show the flexibility of this code, we can use it to find a fixed point of the non-linear logistic equation, $x = f(x)$ where $f(x) := r x (1-x)$.
 
@@ -655,52 +656,48 @@ But best of all is to avoid writing code altogether.
 
 ```{code-cell} julia
 # best style
-using NLsolve
+params = (; p = 1.0, beta = 0.9)
+f(v, params) = params.p + params.beta * v
+# solve fixed point f(v) = v as root of f(v) - v = 0
+prob = NonlinearProblem((v, params) -> f(v, params) - v, 0.8, params)
 
-p = 1.0
-beta = 0.9
-f(v) = p .+ beta * v # broadcast the +
-sol = fixedpoint(f, [0.8]; m = 0)
-normdiff = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $normdiff in $(sol.iterations) iterations")
+sol = solve(prob, FixedPointAccelerationJL(; algorithm = :Simple);
+            abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+println("Fixed point = $(sol.u)
+  |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
-The `fixedpoint` function from the `NLsolve.jl` library implements the simple fixed point iteration scheme above.
+To solve the fixed-point problem $f(v) = v$ with `NonlinearSolve.jl`, we pass the residual `f(v, params) - v`, the scalar initial guess `0.8`, and the parameter named tuple `params` into `NonlinearProblem`.  Writing the residual as `f(v, params) - v` lets every solver run on the exact same `prob`.
 
-Since the `NLsolve` library only accepts vector based inputs, we needed to make the `f(v)` function broadcast on the `+` sign, and pass in the initial condition as a vector of length 1 with `[0.8]`.
-
-While a key benefit of using a package is that the code is clearer, and the implementation is tested, by using an orthogonal library we also enable performance improvements.
-
-```{code-cell} julia
-# best style
-p = 1.0
-beta = 0.9
-iv = [0.8]
-sol = fixedpoint(v -> p .+ beta * v, iv)
-fnorm = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $fnorm  in $(sol.iterations) iterations
-  converged = $(sol.f_converged)")
-```
-
-Note that this completes in `3` iterations vs `176` for the naive fixed point iteration algorithm.
-
-Since Anderson iteration is doing more calculations in an iteration,  whether it is faster or not would depend on the complexity of the `f` function.
-
-But this demonstrates the value of keeping the math separate from the algorithm, since by decoupling the mathematical definition of the fixed point from the implementation in {eq}`fixed_point_naive`, we were able to exploit new algorithms for finding a fixed point.
-
-The only other change in this function is the move from directly defining `f(v)` and using an **anonymous** function.
+Notice that instead of defining a separate named function for the residual, we passed an **anonymous** function to `NonlinearProblem`.
 
 Similar to anonymous functions in MATLAB, and lambda functions in Python, Julia enables the creation of small functions without any names.
 
-The code `v -> p .+ beta * v` defines a function of a dummy argument, `v` with the same body as our `f(x)`.
+The code `(v, params) -> f(v, params) - v` defines a function of dummy arguments `v` and `params` that returns `f(v, params) - v`.
+
+While a key benefit of using a package is that the code is clearer and tested, decoupling the problem from the algorithm also lets us swap in faster solvers:
+
+```{code-cell} julia
+for (name, alg) in (("Broyden", Broyden(; alpha = -1.0)),
+                    ("NewtonRaphson", NewtonRaphson()))
+    sol = solve(prob, alg; abstol = 1e-8)
+    successful_retcode(sol) || error("Failed to converge")
+    println("$name: u = $(sol.u), " *
+            "|f(x) - x| = $(norm(sol.resid)) " *
+            "(function evaluations: $(sol.stats.nf))")
+end
+```
+
+Naive fixed-point iteration (`algorithm = :Simple`) takes many evaluations, while `Broyden(; alpha = -1.0)` (derivative-free quasi-Newton, initialized so the first iterate is $f(v_0)$) and `NewtonRaphson()` (derivative-based) converge in just a handful.
+
+We always verify convergence with `successful_retcode(sol)` (imported from `SciMLBase`).
 
 ### Composing Packages
 
 A key benefit of using Julia is that you can compose various packages, types, and techniques, without making changes to your underlying source.
 
-As an example, consider if we want to solve the model with a higher-precision, as floating points cannot be distinguished beyond the machine epsilon for that type (recall that computers approximate real numbers to the nearest binary  of a given precision; the *machine epsilon* is the smallest nonzero magnitude).
+As an example, consider if we want to solve the model with a higher-precision, as floating points cannot be distinguished beyond the machine epsilon for that type (recall that computers approximate real numbers to the nearest binary value of a given precision; the *machine epsilon* is the smallest nonzero magnitude).
 
 In Julia, this number can be calculated as
 
@@ -710,24 +707,24 @@ eps()
 
 For many cases, this is sufficient precision -- but consider that in iterative algorithms applied millions of times, those small differences can add up.
 
-The only change we will need to our model in order to use a different floating point type is to call the function with an arbitrary precision floating point, `BigFloat`, for the initial value.
+The only change we need in order to use a different floating point type — without modifying `f` — is to pass arbitrary-precision `BigFloat` values for the parameters and initial guess.
 
 ```{code-cell} julia
 # use arbitrary precision floating points
-p = 1.0
-beta = 0.9
-iv = [BigFloat(0.8)] # higher precision
+params = (; p = BigFloat("1.0"), beta = BigFloat("0.9"))
+iv = BigFloat("0.8") # higher precision
 
-# otherwise identical
-sol = fixedpoint(v -> p .+ beta * v, iv)
-normdiff = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $normdiff in $(sol.iterations) iterations")
+# f(v, params) and solver call are unchanged
+prob = NonlinearProblem((v, params) -> f(v, params) - v, iv, params)
+sol = solve(prob, Broyden(; alpha = -1.0))
+successful_retcode(sol) || error("Failed to converge")
+println("Fixed point = $(sol.u)
+  |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
-Here, the literal `BigFloat(0.8)` takes the number `0.8` and changes it to an arbitrary precision number.
+Here, `BigFloat("0.8")` parses the decimal string directly in arbitrary precision (avoiding rounding a `Float64` literal `0.8` first).
 
-The result is that the residual is now **exactly** `0.0` since it is able to use arbitrary precision in the calculations, and the solution has a finite-precision solution with those parameters.
+The result is that the residual is now **exactly** `0.0` (or at machine precision for `BigFloat`) since it is able to use arbitrary precision in the calculations.
 
 ### Multivariate Fixed Point Maps
 
@@ -746,35 +743,32 @@ println("Fixed point = $(sol.value)
   |f(x) - x| = $(sol.normdiff) in $(sol.iter) iterations")
 ```
 
-This also works without any modifications with the `fixedpoint` library function.
+With `.+` for elementwise addition, the same `NonlinearSolve.jl` pattern works for vector maps:
 
 ```{code-cell} julia
-using NLsolve
-
-p = [1.0, 2.0, 0.1]
-beta = 0.9
+params = (; p = [1.0, 2.0, 0.1], beta = 0.9)
 iv = [0.8, 2.0, 51.0]
-f(v) = p .+ beta * v
+f_vec(v, params) = params.p .+ params.beta * v
 
-sol = fixedpoint(v -> p .+ beta * v, iv)
-normdiff = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $normdiff in $(sol.iterations) iterations")
+prob = NonlinearProblem((v, params) -> f_vec(v, params) - v, iv, params)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+println("Fixed point = $(sol.u)
+  |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
 Finally, to demonstrate the importance of composing different libraries, use a `StaticArrays.jl` type, which provides an efficient implementation for small arrays and matrices.
 
 ```{code-cell} julia
-using NLsolve, StaticArrays
 p = @SVector [1.0, 2.0, 0.1]
-beta = 0.9
-iv = [0.8, 2.0, 51.0]
-f(v) = p .+ beta * v
+params = (; p, beta = 0.9)
+iv = @SVector [0.8, 2.0, 51.0]
 
-sol = fixedpoint(v -> p .+ beta * v, iv)
-normdiff = norm(f(sol.zero) - sol.zero)
-println("Fixed point = $(sol.zero)
-  |f(x) - x| = $normdiff in $(sol.iterations) iterations")
+prob = NonlinearProblem((v, params) -> f_vec(v, params) - v, iv, params)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+println("Fixed point = $(sol.u)
+  |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
 The `@SVector` in front of the `[1.0, 2.0, 0.1]` is a macro for turning a vector literal into a static vector.
@@ -869,7 +863,7 @@ x_0 = 1
 \quad \text{and} \quad t = 0,\ldots,t_{\max}
 $$
 
-* Furthermore, assume that the $x_{t_{\max}} = 0$  (i.e. at $t_{\max}$, the value drops to zero, regardless of its current state).
+* Furthermore, assume that $x_{t_{\max}} = 0$  (i.e. at $t_{\max}$, the value drops to zero, regardless of its current state).
 * The sequence of shocks $\{\epsilon_t\}$ is assumed to be iid and standard normal.
 * For a given path $\{x_t\}$ define a **first-passage time** as $T_a = \min\{t\, |\, x_t \leq a\}$, where by the assumption of the process $T_a \leq t_{\max}$.
 
@@ -1031,8 +1025,8 @@ a = 1 > 2 ? "foo" : "bar"
 Using this construction:
 
 ```{code-cell} julia
-payoff = 0.0
-count = 0.0
+payoff = 0
+count = 0
 
 print("Count = ")
 

@@ -43,11 +43,12 @@ kernelspec:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NLsolve", "Plots", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
 using Distributions, Interpolations
 using FastGaussQuadrature, SpecialFunctions
-using LaTeXStrings, Plots, NLsolve, Random
+using LaTeXStrings, Plots, NonlinearSolve, Random
+using SciMLBase: successful_retcode
 
 ```
 
@@ -237,38 +238,32 @@ function jv_worker(; A = 1.4,
               pi_func, F, u, w, epsilon)
 end
 
-function T(jv, V)
-    (; G, pi_func, beta, u, w, choices, x_grid) = jv
+function choice_value(x, s, phi, Vf, p)
+    (; G, pi_func, beta, u, w) = p
+    # x(1 - s - ϕ) + β [(1 - π(s)) V(G(x, ϕ)) + π(s) ∫ V(max(G(x, ϕ), u)) F(du)]
+    g_val = G(x, phi)
+    EV_offer = sum(w[j] * Vf(max(g_val, u[j])) for j in eachindex(u))
+    continuation = (1.0 - pi_func(s)) * Vf(g_val) + pi_func(s) * EV_offer
+    return x * (1.0 - s - phi) + beta * continuation
+end
+
+function T(V, p)
+    (; choices, x_grid) = p
     Vf = LinearInterpolation(x_grid, V, extrapolation_bc = Line())
 
-    # Objective takes a tuple 'c' which contains (s, phi)
-    function objective(x, c)
-        s, phi = c 
-        g_val = G(x, phi)
-        integral = sum(w[j] * Vf(max(g_val, u[j])) for j in eachindex(u))
-        continuation = (1.0 - pi_func(s)) * Vf(g_val) + pi_func(s) * integral
-        return x * (1.0 - s - phi) + beta * continuation
-    end
-
     # Pre-allocate output arrays
-    new_V = similar(x_grid)
+    new_V = similar(V)
     s_policy = similar(x_grid)
     phi_policy = similar(x_grid)
 
     # Loop over states
     for (i, x) in enumerate(x_grid)
-        # Broadcast: evaluate 'objective' for this 'x' across all 'choices'
-        vals = objective.(x, choices)
-        
-        # Find the best value and its index
-        v_max, idx = findmax(vals)
-
-        # Store results
+        v_max, idx = findmax(c -> choice_value(x, c[1], c[2], Vf, p), choices)
         new_V[i] = v_max
-        s_policy[i], phi_policy[i] = choices[idx] # Unpack the tuple
+        s_policy[i], phi_policy[i] = choices[idx]
     end
 
-    return new_V, (s_policy, phi_policy)
+    return (; V = new_V, s_policy, phi_policy)
 end
 ```
 
@@ -290,7 +285,7 @@ w(s, \phi) =
 
 on a coarse feasible grid, taking the maximizer over $s + \phi \leq 1$.
 Expectations are computed with the quadrature nodes `u` and weights `w`.
-The second return value collects the maximizing $s(x)$ and $\phi(x)$ at
+The returned named tuple collects `V`, `s_policy`, and `phi_policy` at
 each state.
 
 (jv_solve)=
@@ -307,19 +302,21 @@ The code is as follows
 wp = jv_worker(; grid_size = 25)
 v_init = collect(wp.x_grid) .* 0.5
 
-V = fixedpoint(v -> T(wp, v)[1], v_init)
-sol_V = V.zero
+prob = NonlinearProblem((V, p) -> T(V, p).V .- V, v_init, wp)
+sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol) || error("Failed to converge")
+sol_V = sol.u
 
-_, (s_policy, phi_policy) = T(wp, sol_V)
+(; s_policy, phi_policy) = T(sol_V, wp)
 
 # plot solution
 p = plot(wp.x_grid, [phi_policy s_policy sol_V],
          title = [L"$\phi$ policy" L"$s$ policy" "value function"],
          color = [:orange :blue :green],
          xaxis = (L"x", (0.0, maximum(wp.x_grid))),
-         yaxis = ((-0.1, 1.1)), size = (800, 800),
+         size = (800, 800),
          legend = false, layout = (3, 1),
-         bottom_margin = Plots.PlotMeasures.Length(:mm, 20))
+         bottom_margin = Plots.PlotMeasures.Length(:mm, 8))
 ```
 
 The horizontal axis is the state $x$, while the vertical axis gives $s(x)$ and $\phi(x)$.
@@ -411,12 +408,13 @@ wp = jv_worker(grid_size = 25)
 (; G, pi_func, F) = wp
 
 v_init = collect(wp.x_grid) * 0.5
-f2(v) = T(wp, v)[1]
-V2 = fixedpoint(f2, v_init)
-sol_V2 = V2.zero
-_, (s_policy, phi_policy) = T(wp, sol_V2)
+prob2 = NonlinearProblem((V, p) -> T(V, p).V .- V, v_init, wp)
+sol2 = solve(prob2, Broyden(; alpha = -1.0); abstol = 1e-8)
+successful_retcode(sol2) || error("Failed to converge")
+sol_V2 = sol2.u
+(; s_policy, phi_policy) = T(sol_V2, wp)
 
-# Turn the policy function arrays into CoordInterpGrid objects for interpolation
+# Turn the policy function arrays into linear interpolants
 s = LinearInterpolation(wp.x_grid, s_policy, extrapolation_bc = Line())
 phi = LinearInterpolation(wp.x_grid, phi_policy, extrapolation_bc = Line())
 
@@ -442,8 +440,8 @@ plot_grid_max, plot_grid_size = 1.2, 100
 plot_grid = range(0, plot_grid_max, length = plot_grid_size)
 ticks = [0.25, 0.5, 0.75, 1.0]
 
-xs = []
-ys = []
+xs = Float64[]
+ys = Float64[]
 for x in plot_grid
     for i in 1:K
         b = rand() < pi_func(s(x)) ? 1 : 0
@@ -498,16 +496,16 @@ xbar(phi) = (wp.A * phi^wp.alpha)^(1.0 / (1.0 - wp.alpha))
 phi_grid = range(0, 1, length = 100)
 
 plot(phi_grid, [xbar(phi) * (1 - phi) for phi in phi_grid], color = :blue,
-     label = L"w^\phi", legendfont = font(12), xlabel = L"\phi",
+     label = L"w^*(\phi)", legendfont = font(12), xlabel = L"\phi",
      guidefont = font(16), grid = false, legend = :topleft)
 ```
 
 Observe that the maximizer is around 0.6.
 
-This this is similar to the long run value for $\phi$ obtained in
+This is similar to the long run value for $\phi$ obtained in
 exercise 1.
 
-Hence the behaviour of the infinitely patent worker is similar to that
+Hence the behaviour of the infinitely patient worker is similar to that
 of the worker with $\beta = 0.96$.
 
 This seems reasonable, and helps us confirm that our dynamic programming

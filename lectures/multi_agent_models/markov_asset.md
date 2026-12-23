@@ -298,9 +298,10 @@ using Plots
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NLsolve", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Random
-using LaTeXStrings, Plots, NLsolve
+using LaTeXStrings, Plots, NonlinearSolve
+using SciMLBase: successful_retcode
 using Distributions
 ```
 
@@ -566,7 +567,7 @@ v = (I - \beta J)^{-1} \beta  J {\mathbb 1}
 We will define a function `tree_price` to solve for $v$ given parameters stored in
 the `asset_price_model` objects
 
-The default Markov Chain for will be a discretized AR(1) with $\rho = 0.9, \sigma = 0.02$ and discretized into 25 states using Tauchen's method.
+The default Markov chain will be a discretized AR(1) with $\rho = 0.9, \sigma = 0.02$ and discretized into 25 states using Tauchen's method.
 
 ```{code-cell} julia
 function asset_price_model(; beta = 0.96, gamma = 2.0, g = exp,
@@ -774,8 +775,13 @@ Start at some initial $w$ and iterate to convergence with $T$, or use a fixed po
 We can find the solution with the following function call_option
 
 ```{code-cell} julia
+# Tw = max(β M w, p - p_S 1), where p is the consol price vector
+T_option(w, params) = max.(params.beta * (params.M * w),
+                           params.p .- params.p_s)
+
 # price of perpetual call on consol bond
-function call_option(ap, zeta, p_s)
+function call_option(ap, zeta, p_s; alg = NewtonRaphson(), abstol = 1e-8,
+                     maxiters = 500)
     (; beta, gamma, P, x, g) = ap
     y = x'
     M = P .* g.(y) .^ (-gamma)
@@ -784,17 +790,17 @@ function call_option(ap, zeta, p_s)
     # Find consol prices
     p = consol_price(ap, zeta)
 
-    # Operator for fixed point, using consol prices
-    T(w) = max.(beta * M * w, p .- p_s)
-
     # Compute option price as fixed point
-    sol = fixedpoint(T, zeros(length(y), 1))
-    converged(sol) || error("Failed to converge in $(sol.iterations) iter")
-    return sol.zero
+    params = (; beta, M, p, p_s)
+    prob = NonlinearProblem((w, params) -> T_option(w, params) .- w,
+                            zero(p), params)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u
 end
 ```
 
-Here's a plot of $w$ compared to the consol price when $P_S = 40$
+Here's a plot of $w$ compared to the consol price when $p_S = 40$
 
 ```{code-cell} julia
 ap = asset_price_model(; beta = 0.9)
@@ -824,7 +830,7 @@ end
 In large states the value of the option is close to zero.
 
 This is despite the fact the Markov chain is irreducible and low states ---
-where the consol prices is high --- will eventually be visited.
+where the consol price is high --- will eventually be visited.
 
 The reason is that $\beta=0.9$, so the future is discounted relatively rapidly
 
@@ -855,7 +861,7 @@ where the $i$-th  element of $m_1$ is the reciprocal of the one-period gross ris
 
 Let $m_j$ be an $n \times 1$ vector whose $i$ th component is the reciprocal of the $j$ -period gross risk-free interest rate in state $x_i$.
 
-Then $m_1 = \beta M$, and $m_{j+1} = M m_j$ for $j \geq 1$.
+Then $m_1 = \beta M {\mathbb 1}$, and $m_{j+1} = \beta M m_j$ for $j \geq 1$.
 
 ## Exercises
 
@@ -871,7 +877,7 @@ one unit of a cum-dividend asset.
 With a constant, non-random dividend stream $d_t = d > 0$, what is the equilibrium
 price of a cum-dividend asset?
 
-With a growing, non-random dividend process $d_t = g d_t$ where $0 < g \beta < 1$,
+With a growing, non-random dividend process $d_{t+1} = g d_t$ where $0 < g \beta < 1$,
 what is the equilibrium price of a cum-dividend asset?
 
 ### Exercise 2
@@ -881,7 +887,7 @@ Consider the following primitives
 ```{code-cell} julia
 n = 5
 P = fill(0.0125, n, n) + (0.95 - 0.0125)I
-s = [1.05, 1.025, 1.0, 0.975, 0.95]
+s = [0.95, 0.975, 1.0, 1.025, 1.05]
 gamma = 2.0
 beta = 0.94
 zeta = 1.0
@@ -934,7 +940,7 @@ $$
 
 Write a function that computes $w_k$ for any given $k$.
 
-Compute the value of the option with `k = 5` and `k = 25` using parameter values as in Exercise 1.
+Compute the value of the option with `k = 5` and `k = 25` using parameter values as in Exercise 2.
 
 Is one higher than the other?  Can you give intuition?
 
@@ -953,7 +959,7 @@ zeta = 1.0
 p_s = 150.0
 ```
 
-Next we'll create an instance of `asset_price_model` (a NamedTuple of parameters) to feed into the functions.
+Next we'll create a parameter NamedTuple (matching `asset_price_model`) to feed into the functions.
 
 ```{code-cell} julia
 ap = (; beta, gamma, g, P, x = s)
@@ -1027,11 +1033,11 @@ end
 ```
 
 ```{code-cell} julia
-p = plot(title = "Value Finite Horizon Call Option", xlabel = L"t",
+p = plot(title = "Value Finite Horizon Call Option", xlabel = L"x",
          ylabel = "value")
 for k in [5, 25]
     w = finite_horizon_call_option(ap, zeta, p_s, k)
-    plot!(w; label = L"k = %$k")
+    plot!(ap.x, vec(w); label = L"k = %$k")
 end
 p
 ```

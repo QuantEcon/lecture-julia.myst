@@ -96,13 +96,13 @@ We'll formulate the problem using dynamic programming.
 ## A dynamic programming approach
 
 The following presentation of the problem closely follows Dmitri
-Berskekas's treatment in **Dynamic Programming and Stochastic Control** {cite}`Bertekas75`.
+Bertsekas's treatment in **Dynamic Programming and Stochastic Control** {cite}`Bertekas75`.
 
 A decision maker observes iid draws of a random variable $z$.
 
 He (or she) wants to know which of two probability distributions $f_0$ or $f_1$ governs $z$.
 
-After a number of draws, also to be determined, he makes a decision as to which of the distributions is generating the draws he observers.
+After a number of draws, also to be determined, he makes a decision as to which of the distributions is generating the draws he observes.
 
 To help formalize the problem, let $x \in \{x_0, x_1\}$ be a hidden state that indexes the two distributions:
 
@@ -164,8 +164,9 @@ The bottom panel presents mixtures of these distributions, with various mixing p
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NLsolve", "SpecialFunctions", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Interpolations, NLsolve
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "LaTeXStrings", "NonlinearSolve", "SciMLBase", "SpecialFunctions", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Statistics, Interpolations, NonlinearSolve
+using SciMLBase: successful_retcode
 using Distributions, LaTeXStrings, Random, FastGaussQuadrature, SpecialFunctions, StatsPlots
 ```
 
@@ -386,18 +387,18 @@ function wf_problem(; d0 = Beta(1, 1), d1 = Beta(9, 9), L0 = 2.0, L1 = 2.0,
             nodes0, weights0, nodes1, weights1)
 end
 
-function posterior_belief(problem, p, z)
-    (; d0, d1) = problem
+function posterior_belief(params, p, z)
+    (; d0, d1) = params
     num = p * pdf(d0, z)
     den = num + (one(p) - p) * pdf(d1, z)
     return den == 0 ? clamp_belief(p) : clamp_belief(num / den)
 end
 
-function continuation_value(problem, p, vf)
-    (; c, nodes0, weights0, nodes1, weights1) = problem
+function continuation_value(params, p, vf)
+    (; c, nodes0, weights0, nodes1, weights1) = params
 
     loss(nodes,
-         weights) = dot(weights, vf.(posterior_belief.(Ref(problem), p, nodes)))
+         weights) = dot(weights, vf.(posterior_belief.(Ref(params), p, nodes)))
 
     return c + p * loss(nodes0, weights0) +
            (one(p) - p) * loss(nodes1, weights1)
@@ -408,38 +409,43 @@ Next we solve a problem by applying value iteration to compute the value
 function and the associated decision rule.
 
 ```{code-cell} julia
-function T(problem, v)
-    (; belief_grid, L0, L1) = problem
+function T(v, params)
+    (; belief_grid, L0, L1) = params
     vf = LinearInterpolation(belief_grid, v, extrapolation_bc = Flat())
     out = similar(v)
 
     for (i, p) in enumerate(belief_grid)
-        cont = continuation_value(problem, p, vf)
+        cont = continuation_value(params, p, vf)
         out[i] = min(accept_x0(p, L0), accept_x1(p, L1), cont)
     end
     return out
 end
 
-function value_iteration(problem; tol = 1e-6, max_iter = 400)
-    (; belief_grid, L0, L1) = problem
+function value_iteration(params; alg = Broyden(; alpha = -1.0),
+                         abstol = 1e-8, maxiters = 400)
+    (; belief_grid, L0, L1) = params
     v0 = [min(accept_x0(p, L0), accept_x1(p, L1)) for p in belief_grid]
-    result = fixedpoint(v -> T(problem, v), v0)
-    return result.zero
+    prob = NonlinearProblem((v, params) -> T(v, params) .- v, v0, params)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u
 end
 
-function decision_rule(problem; tol = 1e-6, max_iter = 400, verbose = false)
-    values = value_iteration(problem; tol = tol, max_iter = max_iter)
-    (; belief_grid, L0, L1) = problem
+function decision_rule(params; alg = Broyden(; alpha = -1.0),
+                       abstol = 1e-8, maxiters = 400, atol = 1e-5,
+                       verbose = false)
+    values = value_iteration(params; alg, abstol, maxiters)
+    (; belief_grid, L0, L1) = params
     vf = LinearInterpolation(belief_grid, values, extrapolation_bc = Flat())
     actions = similar(belief_grid, Int)
 
     for (i, p) in enumerate(belief_grid)
         stop0 = accept_x0(p, L0)
         stop1 = accept_x1(p, L1)
-        cont = continuation_value(problem, p, vf)
+        cont = continuation_value(params, p, vf)
         val = min(stop0, stop1, cont)
-        actions[i] = isapprox(val, stop0; atol = 1e-5, rtol = 0) ? 1 :
-                     isapprox(val, stop1; atol = 1e-5, rtol = 0) ? 2 : 3
+        actions[i] = isapprox(val, stop0; atol, rtol = 0) ? 1 :
+                     isapprox(val, stop1; atol, rtol = 0) ? 2 : 3
     end
 
     beta_idx = findlast(actions .== 2)
@@ -453,23 +459,23 @@ function decision_rule(problem; tol = 1e-6, max_iter = 400, verbose = false)
         println("Accept x0 if p >= $(round(alpha, digits=3))")
     end
 
-    return (; problem, alpha, beta, values, actions, vf)
+    return (; params, alpha, beta, values, actions, vf)
 end
 
 function choice(p, rule)
     p = clamp_belief(p)
-    stop0 = accept_x0(p, rule.problem.L0)
-    stop1 = accept_x1(p, rule.problem.L1)
-    cont = continuation_value(rule.problem, p, rule.vf)
+    stop0 = accept_x0(p, rule.params.L0)
+    stop1 = accept_x1(p, rule.params.L1)
+    cont = continuation_value(rule.params, p, rule.vf)
     vals = (stop0, stop1, cont)
     idx = argmin(vals)
     return idx, vals[idx]
 end
 
-function simulator(problem; n = 100, p0 = 0.5, rng_seed = 0x12345678,
+function simulator(params; n = 100, p0 = 0.5, rng_seed = 0x12345678,
                    summarize = true, return_output = false, rule = nothing)
-    rule = isnothing(rule) ? decision_rule(problem) : rule
-    (; d0, d1, L0, L1, c) = rule.problem
+    rule = isnothing(rule) ? decision_rule(params) : rule
+    (; d0, d1, L0, L1, c) = rule.params
 
     rng = MersenneTwister(rng_seed)
     outcomes = falses(n)
@@ -487,14 +493,14 @@ function simulator(problem; n = 100, p0 = 0.5, rng_seed = 0x12345678,
         decision = 0
 
         while decision == 0
-            draws += 1
-            observation = rand(rng, dist)
-            p_current = posterior_belief(rule.problem, p_current, observation)
-
             if p_current <= rule.beta
                 decision = 2             # choose x1
             elseif p_current >= rule.alpha
                 decision = 1             # choose x0
+            else
+                draws += 1
+                observation = rand(rng, dist)
+                p_current = posterior_belief(rule.params, p_current, observation)
             end
         end
 
@@ -505,8 +511,8 @@ function simulator(problem; n = 100, p0 = 0.5, rng_seed = 0x12345678,
     end
 
     if summarize
-        println("Correct: $(round(mean(outcomes), digits=2)), ",
-                "Average Cost: $(round(mean(costs), digits=2)), ",
+        println("Correct: $(round(mean(outcomes), digits=2)), " *
+                "Average Cost: $(round(mean(costs), digits=2)), " *
                 "Average number of trials: $(round(mean(trials), digits=2))")
     end
 
@@ -538,7 +544,6 @@ end
 ```
 
 ```{code-cell} julia
-Random.seed!(0);
 simulator(wf_problem());
 ```
 
@@ -580,7 +585,6 @@ Before you look, think about what will happen:
 - Will he make decisions sooner or later?
 
 ```{code-cell} julia
-Random.seed!(0);
 simulator(wf_problem(; c = 0.4));
 ```
 
@@ -588,7 +592,7 @@ Notice what happens?
 
 The average number of trials decreased.
 
-Increased cost per draw has induced the decision maker to decide in 0.72 less trials on average.
+Increased cost per draw has induced the decision maker to decide in 0.72 fewer trials on average.
 
 Because he decides with less experience, the percentage of time he is correct drops.
 
@@ -601,12 +605,12 @@ that Navy Captain G. S. Schuyler had been told to use and that led him
 to approach Milton Friedman and Allan Wallis to convey his conjecture
 that superior practical procedures existed.
 
-Evidently, the Navy had told Captail Schuyler to use what it knew to be a
+Evidently, the Navy had told Captain Schuyler to use what it knew to be a
 state-of-the-art Neyman-Pearson test.
 
 We'll rely on Abraham Wald's {cite}`Wald47` elegant summary of Neyman-Pearson theory.
 
-For our purposes, watch for there features of the setup:
+For our purposes, watch for three features of the setup:
 
 - the assumption of a *fixed* sample size $n$
 - the application of laws of large numbers, conditioned on alternative
@@ -657,7 +661,7 @@ To quote Abraham Wald,
   parts, say part 1 and part 2, together with the application of the
   rule that the hypothesis be accepted if the observed sample is
   contained in part 2. Part 1 is also called the critical region. Since
-  part 2 is the totality of all samples of size 2 which are not
+  part 2 is the totality of all samples of size $n$ which are not
   included in part 1, part 2 is uniquely determined by part 1. Thus,
   choosing a test procedure is equivalent to determining a critical
   region.
@@ -703,7 +707,7 @@ interpret $\alpha$ and $\beta$:
   Thus, we can say that in the long run [ here Wald applies a law of
   large numbers by driving $M \rightarrow \infty$ (our comment,
   not Wald's) ] the proportion of wrong statements will be
-  $\alpha$ if $H_0$is true and $\beta$ if
+  $\alpha$ if $H_0$ is true and $\beta$ if
   $H_1$ is true.
 
 The quantity $\alpha$ is called the *size* of the critical region,
@@ -715,7 +719,7 @@ Wald notes that
 - one critical region $W$ is more desirable than another if it
   has smaller values of $\alpha$ and $\beta$. Although
   either $\alpha$ or $\beta$ can be made arbitrarily small
-  by a proper choice of the critical region $W$, it is possible
+  by a proper choice of the critical region $W$, it is not possible
   to make both $\alpha$ and $\beta$ arbitrarily small for a
   fixed value of $n$, i.e., a fixed sample size.
 
@@ -725,7 +729,7 @@ Wald summarizes Neyman and Pearson's setup as follows:
   $(z_1, z_2, \ldots, z_n)$ which satisfy the inequality
   
   $$
-  \frac{ f_1(z_1) \cdots f_1(z_n)}{f_0(z_1) \cdots f_1(z_n)} \geq k
+  \frac{ f_1(z_1) \cdots f_1(z_n)}{f_0(z_1) \cdots f_0(z_n)} \geq k
   $$
   is a most powerful critical region for testing the hypothesis
   $H_0$ against the alternative hypothesis $H_1$. The term

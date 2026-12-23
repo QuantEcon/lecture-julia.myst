@@ -145,9 +145,10 @@ Here's an implementation of $K$ using EGM as described above.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Interpolations", "LaTeXStrings", "Plots", "Roots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["BenchmarkTools", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using Statistics
-using BenchmarkTools, Interpolations, LaTeXStrings, Random, Roots
+using BenchmarkTools, Interpolations, LaTeXStrings, Random, NonlinearSolve
+using SciMLBase: successful_retcode
 using Plots
 ```
 
@@ -188,25 +189,27 @@ Note the lack of any root finding algorithm.
 We'll also run our original implementation, which uses an exogenous grid and requires root finding, so we can perform some comparisons
 
 ```{code-cell} julia
-function K!(Kg, g, grid, beta, u_prime, f, f_prime, shocks)
-    # This function requires the container of the output value as argument Kg
+function euler_residual(c, p)
+    (; y, beta, u_prime, f, f_prime, shocks, g_func) = p
+    vals = u_prime.(g_func.(f(y - c) * shocks)) .* f_prime(y - c) .* shocks
+    return u_prime(c) - beta * mean(vals)
+end
+
+function K(g, grid, beta, u_prime, f, f_prime, shocks;
+           opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
     g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
+    Kg = similar(g)
 
     # solve for updated consumption value
     for (i, y) in enumerate(grid)
-        function h(c)
-            vals = u_prime.(g_func.(f(y - c) * shocks)) .* f_prime(y - c) .*
-                   shocks
-            return u_prime(c) - beta * mean(vals)
-        end
-        Kg[i] = find_zero(h, (1e-10, y - 1e-10), Roots.Brent())
+        p = (; y, beta, u_prime, f, f_prime, shocks, g_func)
+        prob = IntervalNonlinearProblem(euler_residual,
+                                        (opt_lb, y - opt_lb), p)
+        sol = solve(prob, alg; abstol, maxiters)
+        successful_retcode(sol) || error("Failed to converge")
+        Kg[i] = sol.u
     end
     return Kg
-end
-
-# The following function does NOT require the container of the output value
-function K(g, grid, beta, u_prime, f, f_prime, shocks)
-    K!(similar(g), g, grid, beta, u_prime, f, f_prime, shocks)
 end
 ```
 
