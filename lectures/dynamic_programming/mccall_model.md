@@ -373,9 +373,10 @@ between successive iterates is below tol
 
 ```{code-cell} julia
 function compute_reservation_wage_direct(params;
-                                         v_iv = collect(w ./ (1 - beta)),
+                                         v_iv = collect(params.w ./
+                                                        (1 - params.beta)),
                                          max_iter = 500, tol = 1e-6)
-    (; c, beta, w) = params
+    (; c, beta, w, p) = params
 
     # create a closure for the T operator
     T(v) = max.(w / (1 - beta), c + beta * dot(v, p)) # (5) fixing the parameter values

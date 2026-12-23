@@ -829,7 +829,7 @@ for b in [1.0, 3.0]
     println("Finished iteration b = $b")
 end
 plot(xs, ys, label = reshape(legends, 1, length(legends)))
-plot!(xlabel = "capital", ylabel = "interest rate", yticks = ([0, 0.045]))
+plot!(xlabel = "capital", ylabel = "interest rate", yticks = 0.0:0.01:0.04)
 plot!(legend = :bottomright)
 ```
 

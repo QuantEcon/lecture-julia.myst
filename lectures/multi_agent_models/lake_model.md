@@ -640,12 +640,12 @@ We will make use of (with some tweaks) the code we wrote in the {doc}`McCall mod
 
 ```{code-cell} julia
 function T_mccall(x, par)
-    (; alpha, beta, gamma, w_probs, u_w, u_c) = par
+    (; alpha, beta, gamma, w_probs, p_infeasible, u_w, u_c) = par
     V = @view x[1:(end - 1)]
     U = x[end]
     V_p = u_w .+ beta .* ((1 - alpha) .* V .+ alpha * U)
     U_p = u_c + beta * (1 - gamma) * U +
-          beta * gamma * dot(max.(U, V), w_probs)
+          beta * gamma * (dot(max.(U, V), w_probs) + p_infeasible * U)
     return [V_p; U_p]
 end
 
@@ -655,14 +655,23 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
     (; alpha, beta, sigma, c, gamma, w, u, w_probs) = mcm
 
     @assert c > 0.0
-    par = (; alpha, beta, gamma, w_probs, u_w = u.(w), u_c = u(c))
+    feasible = w .> 0.0
+    if !any(feasible)
+        return (; V = fill(-Inf, length(w)), U = u(c) / (1 - beta),
+                w_bar = Inf)
+    end
+    w_probs_pos = w_probs[feasible]
+    p_infeasible = 1.0 - sum(w_probs_pos)
+    par = (; alpha, beta, gamma, w_probs = w_probs_pos, p_infeasible,
+           u_w = u.(w[feasible]), u_c = u(c))
 
-    # solve fixed point T_mccall(x, par) = x
-    x_iv = [V_iv; U_iv] # initial x val
+    # solve fixed point T_mccall(x, par) = x on feasible wages
+    x_iv = [V_iv[feasible]; U_iv]
     prob = NonlinearProblem((x, p) -> T_mccall(x, p) .- x, x_iv, par)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    V = sol.u[1:(end - 1)]
+    V = fill(-Inf, length(w))
+    V[feasible] .= sol.u[1:(end - 1)]
     U = sol.u[end]
 
     # compute the reservation wage (interpolating across the marginal bin)
@@ -671,6 +680,8 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
         w_bar = Inf
     elseif w_bar_index == 1
         w_bar = -Inf
+    elseif !isfinite(V[w_bar_index - 1])
+        w_bar = w[w_bar_index]
     else
         i = w_bar_index
         frac = (U - V[i - 1]) / (V[i] - V[i - 1])
@@ -685,7 +696,7 @@ end
 And the McCall object
 
 ```{code-cell} julia
-u_crra(c, sigma) = c > 0 ? (c^(1 - sigma) - 1) / (1 - sigma) : -10e-6
+u_crra(c, sigma) = (c^(1 - sigma) - 1) / (1 - sigma)
 
 function mccall_model(; alpha, beta, gamma, c, sigma, w, w_probs,
                       u = c -> u_crra(c, sigma))
@@ -785,8 +796,7 @@ end
 Parameters for our experiment
 
 ```{code-cell} julia
-alpha_base = 0.013
-alpha = (1 - (1 - alpha_base)^3)
+alpha = 0.013
 b = 0.0124
 d = 0.00822
 beta = 0.98
@@ -823,17 +833,17 @@ plot(plt_unemp, plt_emp, plt_tax, plt_welf, layout = (2, 2), size = (800, 700))
 
 Welfare first increases and then decreases as unemployment benefits rise.
 
-The level that maximizes steady state welfare is approximately 62.
+The level that maximizes steady state welfare is approximately 69.
 
 ```{code-cell} julia
 ---
 tags: [remove-cell]
 ---
 @testset begin
-    @test tau_vec[2] ≈ 0.8407483758087604
-    @test u_vec[10] ≈ 0.21997091884733075
-    @test e_vec[4] ≈ 0.8553361138910475
-    @test welfare_vec[30] ≈ 49.08349379460962  # canary: mid-range welfare from McCall + lake + budget solver chain
+    @test tau_vec[2] ≈ 0.555273350453529
+    @test u_vec[10] ≈ 0.15281510502928003
+    @test e_vec[4] ≈ 0.9024119511834225
+    @test welfare_vec[30] ≈ 49.32762895574068  # canary: mid-range welfare from McCall + lake + budget solver chain
 end
 ```
 
