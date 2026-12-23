@@ -857,7 +857,7 @@ where the $i$-th  element of $m_1$ is the reciprocal of the one-period gross ris
 
 Let $m_j$ be an $n \times 1$ vector whose $i$ th component is the reciprocal of the $j$ -period gross risk-free interest rate in state $x_i$.
 
-Then $m_1 = \beta M$, and $m_{j+1} = M m_j$ for $j \geq 1$.
+Then $m_1 = \beta M {\mathbb 1}$, and $m_{j+1} = \beta M m_j$ for $j \geq 1$.
 
 ## Exercises
 

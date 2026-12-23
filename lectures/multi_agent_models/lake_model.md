@@ -866,7 +866,7 @@ What is the new steady state level of employment?
 Consider an economy with initial stock  of workers $N_0 = 100$ at the
 steady state level of employment in the baseline parameterization.
 
-Suppose that for 20 periods the birth rate was temporarily high ($b = 0.0025$) and then returned to its original level.
+Suppose that for 20 periods the birth rate was temporarily high ($b = 0.025$) and then returned to its original level.
 
 Plot the transition dynamics of the unemployment and employment stocks for 50 periods.
 
@@ -988,7 +988,7 @@ end
 Here are the other parameters:
 
 ```{code-cell} julia
-b_hat = 0.003
+b_hat = 0.025
 T_hat = 20
 ```
 
@@ -1006,8 +1006,8 @@ additional 30 periods
 
 ```{code-cell} julia
 lm = lake_model(; b = 0.0124)
-X_path2 = simulate_linear(lm.A, X_path1[:, end - 1], T - T_hat)
-x_path2 = simulate_linear(lm.A_hat, x_path1[:, end - 1], T - T_hat)
+X_path2 = simulate_linear(lm.A, X_path1[:, end], T - T_hat)
+x_path2 = simulate_linear(lm.A_hat, x_path1[:, end], T - T_hat)
 ```
 
 Finally we combine these two paths and plot
@@ -1041,9 +1041,9 @@ plot(plt_unemp, plt_emp, plt_labor, layout = (3, 1), size = (800, 600))
 tags: [remove-cell]
 ---
 @testset begin
-    @test x1[1] ≈ 8.266626766923284
-    @test x2[2] ≈ 92.11681873319097
-    @test x3[3] ≈ 98.95872483999996
+    @test x1[1] ≈ 8.266626766923274
+    @test x2[2] ≈ 92.116818733191
+    @test x3[3] ≈ 103.38415684000002
 end
 ```
 
@@ -1067,7 +1067,7 @@ plot(plt_unemp, plt_emp, layout = (2, 1), size = (800, 600))
 tags: [remove-cell]
 ---
 @testset begin
-    @test x_path[1,3] ≈ 0.06791408368459205
-    @test x_path[2,7] ≈ 0.9429334437639298
+    @test x_path[1,3] ≈ 0.1018399841321787
+    @test x_path[2,7] ≈ 0.8848554254728829
 end
 ```

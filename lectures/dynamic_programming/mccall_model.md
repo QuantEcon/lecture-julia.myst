@@ -602,12 +602,12 @@ You can use this code to solve the exercise below.
 Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
 
 ```{code-cell} julia
-function compute_reservation_wage_psi2(c, beta; maxiters = 500, rtol = 1e-5)
+function compute_reservation_wage_psi2(c, beta; abstol = 1e-8, maxiters = 500)
     par = (; c, beta, w, p)
     span = (0.0, (c + maximum(w)) / (1 - beta))
     prob = IntervalNonlinearProblem((psi, par) -> T_psi(psi, par) - psi,
                                     span, par)
-    sol = solve(prob; maxiters, reltol = rtol)
+    sol = solve(prob; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     return (1 - beta) * sol.u # (2)
 end

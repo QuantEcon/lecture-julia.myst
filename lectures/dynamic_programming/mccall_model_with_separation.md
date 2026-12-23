@@ -267,7 +267,7 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
 
     # compute the reservation wage
     wbarindex = searchsortedfirst(V .- U, 0.0)
-    if wbarindex >= length(w) # if this is true, you never want to accept
+    if wbarindex > length(w) # if this is true, you never want to accept
         w_bar = Inf
     else
         w_bar = w[wbarindex] # otherwise, return the number

@@ -793,13 +793,13 @@ function simulate_og(sigma, p, y0, ts_length)
     return y
 end
 
-beta_vals = [0.9 0.94 0.98]
+beta_vals = [0.8, 0.9, 0.98]
 ts_length = 100
 y0 = 0.1
 plt = plot()
 
 for beta in beta_vals
-    p = OptimalGrowthModel(; beta) # change beta from default
+    p = OptimalGrowthModel(; beta, s = 0.05)
     initial_w = 5 * log.(p.y)
     sol = solve_optgrowth(initial_w; p)
     sigma_func = LinearInterpolation(p.y, sol.sigma)
