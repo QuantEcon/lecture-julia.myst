@@ -50,7 +50,7 @@ The "flows" between the lakes are caused by
 For the first part of this lecture, the parameters governing transitions into
 and out of unemployment and employment are exogenous.
 
-Later, we'll determine some of these transition rates endogenously using the {doc}`McCall search model <../dynamic_programming/mccall_model>`.
+Later, we'll determine some of these transition rates endogenously using the {doc}`McCall model with separation <../dynamic_programming/mccall_model_with_separation>`.
 
 We'll also use some nifty concepts like ergodicity, which provides a fundamental link between *cross-sectional* and *long run time series* distributions.
 
@@ -222,10 +222,12 @@ function simulate_linear(A, x_0, T)
     return X
 end
 
+# A - I is singular; fixed-point updates preserve sum(x) == sum(x_0)
 function linear_steady_state(A, x_0 = ones(size(A, 1)) / size(A, 1);
-                             abstol = 1e-8)
+                             alg = Broyden(; alpha = -1.0), abstol = 1e-8,
+                             maxiters = 500)
     prob = NonlinearProblem((x, A) -> A * x .- x, x_0, A)
-    sol = solve(prob, Broyden(; alpha = -1.0); abstol)
+    sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     @assert sum(sol.u) ≈ sum(x_0)
     return sol.u
@@ -542,7 +544,7 @@ We now make the hiring rate endogenous.
 
 The transition rate from unemployment to employment will be determined by the McCall search model {cite}`McCall1970`.
 
-All details relevant to the following discussion can be found in {doc}`our treatment <../dynamic_programming/mccall_model>` of that model.
+All details relevant to the following discussion can be found in {doc}`our treatment <../dynamic_programming/mccall_model_with_separation>` of that model.
 
 ### Reservation Wage
 
@@ -552,7 +554,7 @@ are characterized by a reservation wage $\bar w$.
 * If the wage offer $w$ in hand is greater than or equal to $\bar w$, then the worker accepts.
 * Otherwise, the worker rejects.
 
-As we saw in {doc}`our discussion of the model <../dynamic_programming/mccall_model>`, the reservation wage depends on the wage offer distribution and the parameters
+As we saw in {doc}`our discussion of the model <../dynamic_programming/mccall_model_with_separation>`, the reservation wage depends on the wage offer distribution and the parameters
 
 * $\alpha$, the separation rate
 * $\beta$, the discount factor
@@ -615,7 +617,7 @@ $$
 W := e \,  {\mathbb E} [V \, | \,  \text{employed}] + u \,  U
 $$
 
-where the notation $V$ and $U$ is as defined in the {doc}`McCall search model lecture <../dynamic_programming/mccall_model>`.
+where the notation $V$ and $U$ is as defined in the {doc}`McCall model with separation lecture <../dynamic_programming/mccall_model_with_separation>`.
 
 The wage offer distribution will be a discretized version of the lognormal distribution $LN(\log(20),1)$, as shown in the next figure
 
@@ -636,11 +638,13 @@ Following {cite}`davis2006flow`, we set $\alpha$, the hazard rate of leaving emp
 
 ### Fiscal Policy Code
 
-We will make use of (with some tweaks) the code we wrote in the {doc}`McCall model lecture <../dynamic_programming/mccall_model>`, embedded below for convenience.
+We will make use of (with some tweaks) the code we wrote in the {doc}`McCall model with separation lecture <../dynamic_programming/mccall_model_with_separation>`, embedded below for convenience.
 
 ```{code-cell} julia
-function T_mccall(x, par)
-    (; alpha, beta, gamma, w_probs, p_infeasible, u_w, u_c) = par
+# Bellman operator: TV = u(w) + β[(1 - α)V + α U],
+#                   TU = u(c) + β(1 - γ)U + β γ E[max(U, V)]
+function T_mccall(x, params)
+    (; alpha, beta, gamma, w_probs, p_infeasible, u_w, u_c) = params
     V = @view x[1:(end - 1)]
     U = x[end]
     V_p = u_w .+ beta .* ((1 - alpha) .* V .+ alpha * U)
@@ -652,7 +656,7 @@ end
 function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
                             alg = NewtonRaphson(), abstol = 1e-10,
                             maxiters = 500)
-    (; alpha, beta, sigma, c, gamma, w, u, w_probs) = mcm
+    (; alpha, beta, c, gamma, w, u, w_probs) = mcm
 
     @assert c > 0.0
     feasible = w .> 0.0
@@ -662,12 +666,13 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
     end
     w_probs_pos = w_probs[feasible]
     p_infeasible = 1.0 - sum(w_probs_pos)
-    par = (; alpha, beta, gamma, w_probs = w_probs_pos, p_infeasible,
-           u_w = u.(w[feasible]), u_c = u(c))
+    params = (; alpha, beta, gamma, w_probs = w_probs_pos, p_infeasible,
+              u_w = u.(w[feasible]), u_c = u(c))
 
-    # solve fixed point T_mccall(x, par) = x on feasible wages
+    # solve fixed point T_mccall(x, params) = x on feasible wages
     x_iv = [V_iv[feasible]; U_iv]
-    prob = NonlinearProblem((x, p) -> T_mccall(x, p) .- x, x_iv, par)
+    prob = NonlinearProblem((x, params) -> T_mccall(x, params) .- x,
+                            x_iv, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     V = fill(-Inf, length(w))
@@ -756,13 +761,14 @@ function steady_state_budget(t, p)
 end
 
 function find_balanced_budget_tax(c_pretax; w_probs, sigma, gamma, beta, alpha,
-                                  w_pretax, b, d)
+                                  w_pretax, b, d, alg = ModAB(), abstol = 1e-8,
+                                  maxiters = 500)
     p = (; c_pretax, w_probs, sigma, gamma, beta, alpha, w_pretax, b, d)
     prob = IntervalNonlinearProblem(steady_state_budget,
                                     (0.0, 0.9 * c_pretax), p)
-    sol = solve(prob)
+    sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    @assert abs(sol.resid) < 1e-6
+    @assert abs(sol.resid) < max(1e-6, 10 * abstol)
     return sol.u
 end
 ```

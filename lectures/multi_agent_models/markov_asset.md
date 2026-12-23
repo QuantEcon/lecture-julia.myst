@@ -775,10 +775,13 @@ Start at some initial $w$ and iterate to convergence with $T$, or use a fixed po
 We can find the solution with the following function call_option
 
 ```{code-cell} julia
-T_option(w, par) = max.(par.beta * (par.M * w), par.p .- par.p_s)
+# Tw = max(β M w, p - p_S 1), where p is the consol price vector
+T_option(w, params) = max.(params.beta * (params.M * w),
+                           params.p .- params.p_s)
 
 # price of perpetual call on consol bond
-function call_option(ap, zeta, p_s; alg = NewtonRaphson(), abstol = 1e-8)
+function call_option(ap, zeta, p_s; alg = NewtonRaphson(), abstol = 1e-8,
+                     maxiters = 500)
     (; beta, gamma, P, x, g) = ap
     y = x'
     M = P .* g.(y) .^ (-gamma)
@@ -788,9 +791,10 @@ function call_option(ap, zeta, p_s; alg = NewtonRaphson(), abstol = 1e-8)
     p = consol_price(ap, zeta)
 
     # Compute option price as fixed point
-    par = (; beta, M, p, p_s)
-    prob = NonlinearProblem((w, par) -> T_option(w, par) .- w, zero(p), par)
-    sol = solve(prob, alg; abstol)
+    params = (; beta, M, p, p_s)
+    prob = NonlinearProblem((w, params) -> T_option(w, params) .- w,
+                            zero(p), params)
+    sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     return sol.u
 end

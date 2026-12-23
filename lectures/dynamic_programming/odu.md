@@ -220,7 +220,8 @@ The code is as follows.
 ```{code-cell} julia
 function SearchProblem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
                        G_a = 3, G_b = 1.2, w_max = 2.0,
-                       w_grid_size = 40, pi_grid_size = 40)
+                       w_grid_size = 40, pi_grid_size = 40,
+                       pi_min = 1e-3, quad_size = 21)
     F = Beta(F_a, F_b)
     G = Beta(G_a, G_b)
 
@@ -228,13 +229,12 @@ function SearchProblem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
     f(x) = pdf.(F, x / w_max) / w_max
     g(x) = pdf.(G, x / w_max) / w_max
 
-    pi_min = 1e-3  # avoids instability
     pi_max = 1 - pi_min
 
     w_grid = range(0, w_max, length = w_grid_size)
     pi_grid = range(pi_min, pi_max, length = pi_grid_size)
 
-    s, w = FastGaussQuadrature.gausslegendre(21)
+    s, w = FastGaussQuadrature.gausslegendre(quad_size)
     nodes = 0.5 * w_max .* (s .+ 1)
     weights = 0.5 * w_max .* w
 
@@ -245,15 +245,15 @@ function SearchProblem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
             quad_weights = weights)
 end
 
-function q(sp, w, pi_val)
-    new_pi = 1.0 / (1 + ((1 - pi_val) * sp.g(w)) / (pi_val * sp.f(w)))
+function q(p, w, pi_val)
+    new_pi = 1.0 / (1 + ((1 - pi_val) * p.g(w)) / (pi_val * p.f(w)))
 
     # Return new_pi when in [pi_min, pi_max] and else end points
-    return clamp(new_pi, sp.pi_min, sp.pi_max)
+    return clamp(new_pi, p.pi_min, p.pi_max)
 end
 
-function T(v, sp)
-    (; f, g, beta, c, quad_nodes, quad_weights, w_grid, pi_grid) = sp
+function T(v, p)
+    (; f, g, beta, c, quad_nodes, quad_weights, w_grid, pi_grid) = p
     vf = extrapolate(interpolate((w_grid, pi_grid), v, Gridded(Linear())),
                      Flat())
     new_v = similar(v)
@@ -262,7 +262,7 @@ function T(v, sp)
     for (w_i, w) in enumerate(w_grid)
         v1 = w / (1 - beta)
         for (pi_j, _pi) in enumerate(pi_grid)
-            vals = vf.(quad_nodes, q.(Ref(sp), quad_nodes, _pi))
+            vals = vf.(quad_nodes, q.(Ref(p), quad_nodes, _pi))
             density = _pi * f.(quad_nodes) + (1 - _pi) * g.(quad_nodes)
             v2 = c + beta * dot(quad_weights, vals .* density)
             new_v[w_i, pi_j] = max(v1, v2)
@@ -272,13 +272,13 @@ function T(v, sp)
     return (; v = new_v, policy)
 end
 
-function res_wage_operator(phi, sp)
-    (; f, g, beta, c, pi_grid, quad_nodes, quad_weights) = sp
+function res_wage_operator(phi, p)
+    (; f, g, beta, c, pi_grid, quad_nodes, quad_weights) = p
     phi_f = LinearInterpolation(pi_grid, phi, extrapolation_bc = Line())
     out = similar(phi)
 
     for (i, _pi) in enumerate(pi_grid)
-        vals = max.(quad_nodes, phi_f.(q.(Ref(sp), quad_nodes, _pi)))
+        vals = max.(quad_nodes, phi_f.(q.(Ref(p), quad_nodes, _pi)))
         density = _pi * f.(quad_nodes) + (1 - _pi) * g.(quad_nodes)
         out[i] = (1 - beta) * c + beta * dot(quad_weights, vals .* density)
     end
@@ -288,11 +288,11 @@ end
 
 The type `SearchProblem` is used to store parameters and methods needed to compute optimal actions.
 
-The Bellman operator is implemented as the method `T(v, sp)`, returning `(; v, policy)`.
+The Bellman operator is implemented as the method `T(v, p)`, returning `(; v, policy)`.
 
 We will omit a detailed discussion of the code because there is a more efficient solution method.
 
-These ideas are implemented in the `res_wage_operator(phi, sp)` method.
+These ideas are implemented in the `res_wage_operator(phi, p)` method.
 
 Before explaining it let's look at solutions computed from value function iteration.
 
@@ -522,7 +522,7 @@ Hence
 
 #### Implementation
 
-These ideas are implemented in `res_wage_operator(phi, sp)` above.
+These ideas are implemented in `res_wage_operator(phi, p)` above.
 
 The method corresponds to action of the operator $Q$.
 

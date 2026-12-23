@@ -238,9 +238,10 @@ using Test
 using Distributions, LinearAlgebra, NonlinearSolve, Plots
 using SciMLBase: successful_retcode
 
-# Bellman operator T. Fixed point is x* s.t. T(x*, par) = x*
-function T(x, par)
-    (; alpha, beta, gamma, u_w, u_c, p) = par
+# Bellman operator: TV(w) = u(w) + β[(1 - α)V(w) + α U],
+#                   TU    = u(c) + β(1 - γ)U + β γ ∑_i max(U, V(w_i)) p_i
+function T(x, params)
+    (; alpha, beta, gamma, u_w, u_c, p) = params
     V = @view x[1:(end - 1)]
     U = x[end]
     V_p = u_w .+ beta .* ((1 - alpha) .* V .+ alpha * U)
@@ -249,28 +250,29 @@ function T(x, par)
 end
 
 function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
-                            alg = NewtonRaphson(), abstol = 1e-6,
+                            alg = NewtonRaphson(), abstol = 1e-10,
                             maxiters = 500)
-    (; alpha, beta, sigma, c, gamma, w, u, p) = mcm
+    (; alpha, beta, c, gamma, w, u, p) = mcm
 
     # parameter validation
     @assert c > 0.0
     @assert minimum(w) > 0.0 # perhaps not strictly necessary, but useful here
 
-    # solve fixed point T(x, par) = x
-    par = (; alpha, beta, gamma, u_w = u.(w, sigma), u_c = u(c, sigma), p)
-    prob = NonlinearProblem((x, par) -> T(x, par) .- x, [V_iv; U_iv], par)
+    # solve fixed point T(x, params) = x
+    params = (; alpha, beta, gamma, u_w = u.(w), u_c = u(c), p)
+    prob = NonlinearProblem((x, params) -> T(x, params) .- x,
+                            [V_iv; U_iv], params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     V = sol.u[1:(end - 1)]
     U = sol.u[end]
 
     # compute the reservation wage
-    wbarindex = searchsortedfirst(V .- U, 0.0)
-    if wbarindex > length(w) # if this is true, you never want to accept
+    w_bar_index = searchsortedfirst(V .- U, 0.0)
+    if w_bar_index > length(w) # if this is true, you never want to accept
         w_bar = Inf
     else
-        w_bar = w[wbarindex] # otherwise, return the number
+        w_bar = w[w_bar_index] # otherwise, return the number
     end
 
     # return a NamedTuple, so we can select values by name
@@ -285,14 +287,16 @@ Let's plot the approximate solutions $U$ and $V$ to see what they look like.
 We'll use the default parameterizations found in the code above.
 
 ```{code-cell} julia
-function mcall_model(; alpha = 0.2,
-                     beta = 0.98, # discount rate
-                     gamma = 0.7,
-                     c = 6.0, # unemployment compensation
-                     sigma = 2.0,
-                     u = (c, sigma) -> (c^(1 - sigma) - 1) / (1 - sigma),
-                     w = range(10, 20, length = 60), # wage values
-                     dist = BetaBinomial(59, 600, 400)) # distribution over wage values
+u_crra(c, sigma) = (c^(1 - sigma) - 1) / (1 - sigma)
+
+function mccall_model(; alpha = 0.2,
+                      beta = 0.98, # discount rate
+                      gamma = 0.7,
+                      c = 6.0, # unemployment compensation
+                      sigma = 2.0,
+                      u = c -> u_crra(c, sigma),
+                      w = range(10, 20, length = 60), # wage values
+                      dist = BetaBinomial(59, 600, 400)) # wage distribution
     p = pdf.(dist, support(dist))
     return (; alpha, beta, gamma, c, sigma, u, w, dist, p)
 end
@@ -301,7 +305,7 @@ end
 ```{code-cell} julia
 # plots setting
 
-mcm = mcall_model()
+mcm = mccall_model()
 (; V, U) = solve_mccall_model(mcm)
 U_vec = fill(U, length(mcm.w))
 
@@ -355,7 +359,7 @@ In each instance below we'll show you a figure and then ask you to reproduce it 
 
 First, let's look at how $\bar w$ varies with unemployment compensation.
 
-In the figure below, we use the default parameters in the mcall_model tuple, apart from
+In the figure below, we use the default parameters in the `mccall_model` tuple, apart from
 c (which takes the values given on the horizontal axis)
 
 ```{figure} /_static/figures/mccall_resw_c.png
@@ -424,7 +428,7 @@ $\beta$ and $\alpha$ and plot the results like so
 ```{code-cell} julia
 c_vals = range(2, 12, length = 25)
 
-models = [mcall_model(c = cval) for cval in c_vals]
+models = [mccall_model(c = cval) for cval in c_vals]
 sols = solve_mccall_model.(models)
 w_bar_vals = [sol.w_bar for sol in sols]
 
@@ -440,7 +444,7 @@ plot(c_vals,
 Note that we could've done the above in one pass (which would be important if, for example, the parameter space was quite large).
 
 ```{code-cell} julia
-w_bar_vals = [solve_mccall_model(mcall_model(c = cval)).w_bar
+w_bar_vals = [solve_mccall_model(mccall_model(c = cval)).w_bar
               for cval in c_vals];
 # doesn't allocate new arrays for models and solutions
 ```
@@ -464,7 +468,7 @@ Similar to above, we can plot $\bar w$ against $\gamma$ as follows
 ```{code-cell} julia
 gamma_vals = range(0.05, 0.95, length = 25)
 
-models = [mcall_model(gamma = gammaval) for gammaval in gamma_vals]
+models = [mccall_model(gamma = gammaval) for gammaval in gamma_vals]
 sols = solve_mccall_model.(models)
 w_bar_vals = [sol.w_bar for sol in sols]
 

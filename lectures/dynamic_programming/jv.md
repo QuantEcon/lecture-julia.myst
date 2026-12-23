@@ -240,9 +240,10 @@ end
 
 function choice_value(x, s, phi, Vf, p)
     (; G, pi_func, beta, u, w) = p
+    # x(1 - s - ϕ) + β [(1 - π(s)) V(G(x, ϕ)) + π(s) ∫ V(max(G(x, ϕ), u)) F(du)]
     g_val = G(x, phi)
-    integral = sum(w[j] * Vf(max(g_val, u[j])) for j in eachindex(u))
-    continuation = (1.0 - pi_func(s)) * Vf(g_val) + pi_func(s) * integral
+    EV_offer = sum(w[j] * Vf(max(g_val, u[j])) for j in eachindex(u))
+    continuation = (1.0 - pi_func(s)) * Vf(g_val) + pi_func(s) * EV_offer
     return x * (1.0 - s - phi) + beta * continuation
 end
 

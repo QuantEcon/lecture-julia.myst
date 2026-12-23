@@ -423,7 +423,7 @@ function compute_reservation_wage(params;
                                   alg = Broyden(; alpha = -1.0),
                                   abstol = 1e-10, maxiters = 500)
     (; c, beta, p) = params
-    prob = NonlinearProblem((v, par) -> T(v, par) .- v, v_iv, params)
+    prob = NonlinearProblem((v, params) -> T(v, params) .- v, v_iv, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     return (1 - beta) * (c + beta * dot(sol.u, p)) # (3)
@@ -437,13 +437,13 @@ This coding pattern, where `expression || error("failure")` first checks the exp
 Let's compute the reservation wage at the default parameters
 
 ```{code-cell} julia
-function mcall_model(; c = 25.0, beta = 0.99,
-                     w = range(10.0, 60.0, length = n + 1),
-                     p = pdf.(dist, support(dist)))
+function mccall_model(; c = 25.0, beta = 0.99,
+                      w = range(10.0, 60.0, length = n + 1),
+                      p = pdf.(dist, support(dist)))
     (; c, beta, w, p)
 end
 
-compute_reservation_wage(mcall_model()) # call with default parameters
+compute_reservation_wage(mccall_model()) # call with default parameters
 ```
 
 ```{code-cell} julia
@@ -451,8 +451,8 @@ compute_reservation_wage(mcall_model()) # call with default parameters
 tags: [remove-cell]
 ---
 @testset "Reservation Wage Tests" begin
-    @test compute_reservation_wage(mcall_model()) ≈ 47.316499766546215
-    @test compute_reservation_wage_direct(mcall_model()) ≈ 47.31649975736077
+    @test compute_reservation_wage(mccall_model()) ≈ 47.316499766546215
+    @test compute_reservation_wage_direct(mccall_model()) ≈ 47.31649975736077
 end
 ```
 
@@ -473,7 +473,7 @@ beta_vals = range(0.9, 0.99, length = grid_size)
 
 for (i, c) in enumerate(c_vals)
     for (j, beta) in enumerate(beta_vals)
-        R[i, j] = compute_reservation_wage(mcall_model(; c, beta))
+        R[i, j] = compute_reservation_wage(mccall_model(; c, beta))
     end
 end
 ```
@@ -586,13 +586,15 @@ The big difference here, however, is that we're iterating on a single number, ra
 Here's an implementation:
 
 ```{code-cell} julia
-T_psi(psi, par) = par.c + par.beta * dot(max.(par.w ./ (1 - par.beta), psi), par.p)
+T_psi(psi, params) = params.c + params.beta * dot(
+    max.(params.w ./ (1 - params.beta), psi), params.p)
 
 function compute_reservation_wage_psi(c, beta; psi_iv = dot(w, p) / (1 - beta),
                                       alg = Broyden(; alpha = -1.0),
                                       abstol = 1e-5, maxiters = 500)
-    par = (; c, beta, w, p)
-    prob = NonlinearProblem((psi, par) -> T_psi(psi, par) - psi, psi_iv, par)
+    params = (; c, beta, w, p)
+    prob = NonlinearProblem((psi, params) -> T_psi(psi, params) - psi,
+                            psi_iv, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     return (1 - beta) * sol.u # (2)
@@ -605,12 +607,13 @@ You can use this code to solve the exercise below.
 Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
 
 ```{code-cell} julia
-function compute_reservation_wage_psi2(c, beta; abstol = 1e-8, maxiters = 500)
-    par = (; c, beta, w, p)
+function compute_reservation_wage_psi2(c, beta; alg = ModAB(),
+                                       abstol = 1e-8, maxiters = 500)
+    params = (; c, beta, w, p)
     span = (min(c, minimum(w)) / (1 - beta), max(c, maximum(w)) / (1 - beta))
-    prob = IntervalNonlinearProblem((psi, par) -> T_psi(psi, par) - psi,
-                                    span, par)
-    sol = solve(prob; abstol, maxiters)
+    prob = IntervalNonlinearProblem((psi, params) -> T_psi(psi, params) - psi,
+                                    span, params)
+    sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     return (1 - beta) * sol.u # (2)
 end
@@ -622,7 +625,7 @@ compute_reservation_wage_psi2(c, beta)
 tags: [remove-cell]
 ---
 @testset begin
-    mcmp = mcall_model()
+    mcmp = mccall_model()
     @test compute_reservation_wage(mcmp) ≈ 47.316499766546215
     @test compute_reservation_wage_psi(mcmp.c, mcmp.beta) ≈ 47.31649976654623
     @test compute_reservation_wage_psi2(mcmp.c, mcmp.beta) ≈ 47.31649976654623

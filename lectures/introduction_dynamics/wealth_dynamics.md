@@ -376,11 +376,11 @@ end
 
 To implement this process, we will write a function which simulates an entire path for an agent or the wealth distribution.
 
-The `p` argument is a named-tuple or struct consist with the `wealth_dynamics_model` function above.
+The `p` argument is a named-tuple or struct consistent with the `wealth_dynamics_model` function above.
 
 ```{code-cell} julia
-function simulate_wealth_dynamics(w_0, z_0, T, params)
-    (; w_hat, s_0, c_y, mu_y, sigma_y, c_r, mu_r, sigma_r, a, b, sigma_z) = params # unpack
+function simulate_wealth_dynamics(w_0, z_0, T, p)
+    (; w_hat, s_0, c_y, mu_y, sigma_y, c_r, mu_r, sigma_r, a, b, sigma_z) = p # unpack
     w = zeros(T + 1)
     z = zeros(T + 1)
     w[1] = w_0

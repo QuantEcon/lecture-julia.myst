@@ -503,24 +503,25 @@ Another advantage of piecewise linear interpolation is that it preserves useful 
 Here's a function that implements the Bellman operator using linear interpolation
 
 ```{code-cell} julia
-function bellman_objective(c, par)
-    (; y_val, p, w_func) = par
+function bellman_objective(c, params)
+    (; y_val, p, w_func) = params
     return p.u(c[1]; p) +
            p.beta * mean(w_func.(p.f(y_val - c[1]; p) .* p.Xi))
 end
 
-function T(w, p; tol = 1e-10)
+function T(w, p; opt_lb = 1e-10, xtol_rel = 1e-8)
     (; y) = p # unpack parameters
     w_func = LinearInterpolation(y, w; extrapolation_bc = Line())
 
+    # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
     opt = Opt(:LN_BOBYQA, 1)
-    opt.xtol_rel = 1e-8
+    opt.xtol_rel = xtol_rel
     Tw = similar(w)
     sigma = similar(w)
     for (i, y_val) in enumerate(y)
-        par = (; y_val, p, w_func)
-        prob = OptimizationProblem(bellman_objective, [0.5 * y_val], par;
-                                   lb = [tol], ub = [y_val - tol],
+        params = (; y_val, p, w_func)
+        prob = OptimizationProblem(bellman_objective, [0.5 * y_val], params;
+                                   lb = [opt_lb], ub = [y_val - opt_lb],
                                    sense = MaxSense)
         sol = solve(prob, opt)
         successful_retcode(sol) || error("Failed to converge")

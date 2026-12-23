@@ -406,55 +406,57 @@ function consumer_problem(; r = 0.01,
     return (; r, R, beta, b, Pi, z_vals, asset_grid)
 end
 
-function bellman_objective(c, par)
-    (; R, a, z, i_z, beta, Pi, z_idx, vf) = par
+function bellman_objective(c, p)
+    (; R, a, z, i_z, beta, Pi, z_idx, vf) = p
+    # EV = E[v(R*a + z - c, z') | z] = ∑_{z'} v(R*a + z - c, z') Π[z, z']
     EV = dot(vf.(R * a + z - c[1], z_idx), @view(Pi[i_z, :]))
     return u(c[1]) + beta * EV
 end
 
-function T(V, cp)
+function T(v, p; opt_lb = 1e-8, xtol_rel = 1e-8)
     # unpack input, set up arrays
-    (; R, Pi, beta, b, asset_grid, z_vals) = cp
+    (; R, Pi, beta, b, asset_grid, z_vals) = p
     z_idx = 1:length(z_vals)
 
     # value function when the shock index is z_i
-    vf = LinearInterpolation((asset_grid, z_idx), V;
+    vf = LinearInterpolation((asset_grid, z_idx), v;
                              extrapolation_bc = Interpolations.Flat())
-    opt_lb = 1e-8
+    # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
     opt = Opt(:LN_BOBYQA, 1)
-    opt.xtol_rel = 1e-8
-    new_V = similar(V)
-    policy = similar(V)
+    opt.xtol_rel = xtol_rel
+    new_v = similar(v)
+    policy = similar(v)
 
     # solve for RHS of Bellman equation
     for (i_z, z) in enumerate(z_vals)
         for (i_a, a) in enumerate(asset_grid)
             c_max = R * a + z + b
-            par = (; R, a, z, i_z, beta, Pi, z_idx, vf)
+            p_bellman = (; R, a, z, i_z, beta, Pi, z_idx, vf)
             prob = OptimizationProblem(bellman_objective,
-                                       [0.5 * (opt_lb + c_max)], par;
+                                       [0.5 * (opt_lb + c_max)], p_bellman;
                                        lb = [opt_lb], ub = [c_max],
                                        sense = MaxSense)
             sol = solve(prob, opt)
             successful_retcode(sol) || error("Failed to converge")
 
-            new_V[i_a, i_z] = sol.objective
+            new_v[i_a, i_z] = sol.objective
             policy[i_a, i_z] = sol.u[1]
         end
     end
-    return (; V = new_V, c = policy)
+    return (; v = new_v, c = policy)
 end
 
-function euler_diff(t, par)
-    (; R, a, z, i_z, gam, Pi, z_idx, cf) = par
+function euler_diff(t, p)
+    (; R, a, z, i_z, gam, Pi, z_idx, cf) = p
+    # u'(t) - γ E[u'(c(R*a + z - t, z')) | z], where γ = β R
     cps = cf.(R * a + z - t, z_idx) # c' for each z'
     expectation = dot(du.(cps), @view(Pi[i_z, :]))
     return du(t) - gam * expectation
 end
 
-function K(c, cp)
+function K(c, p; opt_lb = 1e-8, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
     # simplify names, set up arrays
-    (; R, Pi, beta, b, asset_grid, z_vals) = cp
+    (; R, Pi, beta, b, asset_grid, z_vals) = p
     z_idx = 1:length(z_vals)
     gam = R * beta
 
@@ -462,19 +464,18 @@ function K(c, cp)
     cf = LinearInterpolation((asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())
 
-    opt_lb = 1e-8
     out = similar(c)
 
     for (i_z, z) in enumerate(z_vals)
         for (i_a, a) in enumerate(asset_grid)
             c_max = R * a + z + b
-            par = (; R, a, z, i_z, gam, Pi, z_idx, cf)
-            if c_max <= opt_lb || euler_diff(c_max, par) >= 0
+            p_euler = (; R, a, z, i_z, gam, Pi, z_idx, cf)
+            if c_max <= opt_lb || euler_diff(c_max, p_euler) >= 0
                 out[i_a, i_z] = c_max
             else
                 prob = IntervalNonlinearProblem(euler_diff,
-                                                (opt_lb, c_max), par)
-                sol = solve(prob)
+                                                (opt_lb, c_max), p_euler)
+                sol = solve(prob, alg; abstol, maxiters)
                 successful_retcode(sol) || error("Failed to converge")
                 out[i_a, i_z] = sol.u
             end
@@ -483,22 +484,22 @@ function K(c, cp)
     return out
 end
 
-function initialize(cp)
+function initialize(p)
     # simplify names, set up arrays
-    (; R, beta, b, asset_grid, z_vals) = cp
+    (; R, beta, b, asset_grid, z_vals) = p
     shape = length(asset_grid), length(z_vals)
-    V, c = zeros(shape...), zeros(shape...)
+    v, c = zeros(shape...), zeros(shape...)
 
-    # populate V and c
+    # populate v and c
     for (i_z, z) in enumerate(z_vals)
         for (i_a, a) in enumerate(asset_grid)
             c_max = R * a + z + b
             c[i_a, i_z] = c_max
-            V[i_a, i_z] = u(c_max) / (1 - beta)
+            v[i_a, i_z] = u(c_max) / (1 - beta)
         end
     end
 
-    return V, c
+    return v, c
 end
 ```
 
@@ -593,7 +594,7 @@ The following figure is a 45 degree diagram showing the law of motion for assets
 m = consumer_problem(r = 0.03, grid_max = 4)
 v_init, c_init = initialize(m)
 
-prob = NonlinearProblem((c, cp) -> K(c, cp) .- c, c_init, m)
+prob = NonlinearProblem((c, p) -> K(c, p) .- c, c_init, m)
 sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
 successful_retcode(sol) || error("Failed to converge")
 c = sol.u
@@ -690,14 +691,14 @@ above, $-b$ (by roughly the same amount) when $r=0$ for both cases shown here.
 cp = consumer_problem()
 N = 80
 
-V, c = initialize(cp)
+v, c = initialize(cp)
 println("Starting value function iteration")
 for i in 1:N
-    V = T(V, cp).V
+    v = T(v, cp).v
 end
-c1 = T(V, cp).c
+c1 = T(v, cp).c
 
-V2, c2 = initialize(cp)
+v2, c2 = initialize(cp)
 println("Starting policy function iteration")
 for i in 1:N
     c2 = K(c2, cp)
@@ -730,7 +731,7 @@ legends = []
 for r_val in r_vals
     cp = consumer_problem(r = r_val)
     v_init, c_init = initialize(cp)
-    prob = NonlinearProblem((c, cp) -> K(c, cp) .- c, c_init, cp)
+    prob = NonlinearProblem((c, p) -> K(c, p) .- c, c_init, cp)
     sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
     successful_retcode(sol) || error("Failed to converge")
     c = sol.u
@@ -758,13 +759,14 @@ end
 ### Exercise 3
 
 ```{code-cell} julia
-function compute_asset_series(cp, T = 500_000; verbose = false)
+function compute_asset_series(cp, T = 500_000; alg = Broyden(; alpha = -1.0),
+                              abstol = 1e-8, maxiters = 1000, verbose = false)
     (; Pi, z_vals, R, b) = cp  # simplify names
     z_idx = 1:length(z_vals)
     v_init, c_init = initialize(cp)
 
-    prob = NonlinearProblem((c, cp) -> K(c, cp) .- c, c_init, cp)
-    sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
+    prob = NonlinearProblem((c, p) -> K(c, p) .- c, c_init, cp)
+    sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     c = sol.u
 
@@ -789,6 +791,7 @@ function compute_asset_series(cp, T = 500_000; verbose = false)
     z_seq = vec(simulate_markov_chain(Pi, [1], T))
     for t in 1:T
         i_z = z_seq[t]
+        # clamp floating-point roundoff (~1e-16) at borrowing limit -b
         a[t + 1] = max(R * a[t] + z_vals[i_z] - cf(a[t], i_z), -b)
     end
     return a

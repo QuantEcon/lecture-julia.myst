@@ -400,7 +400,8 @@ function euler_residual(c, p)
     return u_prime(c) - beta * mean(vals)
 end
 
-function K(g, grid, beta, u_prime, f, f_prime, shocks)
+function K(g, grid, beta, u_prime, f, f_prime, shocks;
+           opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
     g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
     Kg = similar(g)
 
@@ -408,8 +409,8 @@ function K(g, grid, beta, u_prime, f, f_prime, shocks)
     for (i, y) in enumerate(grid)
         p = (; y, beta, u_prime, f, f_prime, shocks, g_func)
         prob = IntervalNonlinearProblem(euler_residual,
-                                        (1e-10, y - 1e-10), p)
-        sol = solve(prob)
+                                        (opt_lb, y - opt_lb), p)
+        sol = solve(prob, alg; abstol, maxiters)
         successful_retcode(sol) || error("Failed to converge")
         Kg[i] = sol.u
     end
@@ -431,20 +432,21 @@ function bellman_objective(c, p)
     return u(c[1]) + beta * mean(w_func.(f(y - c[1]) .* shocks))
 end
 
-function T(w, grid, beta, u, f, shocks)
+function T(w, grid, beta, u, f, shocks; opt_lb = 1e-10, xtol_rel = 1e-8)
     # apply linear interpolation to w
     w_func = LinearInterpolation(grid, w, extrapolation_bc = Line())
     Tw = similar(w)
     sigma = similar(w)
 
+    # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
     opt = Opt(:LN_BOBYQA, 1)
-    opt.xtol_rel = 1e-8
+    opt.xtol_rel = xtol_rel
 
     # set Tw[i] = max_c { u(c) + beta E w(f(y - c) z)}
     for (i, y) in enumerate(grid)
         p = (; y, beta, u, f, shocks, w_func)
         prob = OptimizationProblem(bellman_objective, [0.5 * y], p;
-                                   lb = [1e-10], ub = [y - 1e-10],
+                                   lb = [opt_lb], ub = [y - opt_lb],
                                    sense = MaxSense)
         sol = solve(prob, opt)
         successful_retcode(sol) || error("Failed to converge")

@@ -423,9 +423,9 @@ function LucasTree(; gamma = 2.0,
 end
 
 # approximate Lucas operator, which returns the updated function Tf on the grid
-function T(f, lt)
-    (; grid, alpha, beta, h, z) = lt
-    Af = linear_interpolation(grid, f, extrapolation_bc = Line())
+function T(f, p)
+    (; grid, alpha, beta, h, z) = p
+    Af = LinearInterpolation(grid, f; extrapolation_bc = Line())
     # Using z for monte-carlo integration
     return [h[i] + beta * mean(Af.(grid[i]^alpha .* z))
             for i in eachindex(grid)]

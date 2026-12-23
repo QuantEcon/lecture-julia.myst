@@ -195,7 +195,8 @@ function euler_residual(c, p)
     return u_prime(c) - beta * mean(vals)
 end
 
-function K(g, grid, beta, u_prime, f, f_prime, shocks)
+function K(g, grid, beta, u_prime, f, f_prime, shocks;
+           opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
     g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
     Kg = similar(g)
 
@@ -203,8 +204,8 @@ function K(g, grid, beta, u_prime, f, f_prime, shocks)
     for (i, y) in enumerate(grid)
         p = (; y, beta, u_prime, f, f_prime, shocks, g_func)
         prob = IntervalNonlinearProblem(euler_residual,
-                                        (1e-10, y - 1e-10), p)
-        sol = solve(prob)
+                                        (opt_lb, y - opt_lb), p)
+        sol = solve(prob, alg; abstol, maxiters)
         successful_retcode(sol) || error("Failed to converge")
         Kg[i] = sol.u
     end

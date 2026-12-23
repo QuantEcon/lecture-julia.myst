@@ -205,8 +205,8 @@ function CareerWorkerProblem(; beta = 0.95,
     return (; beta, N, B, theta, epsilon, F_probs, G_probs, F_mean, G_mean)
 end
 
-function T(v, cp)
-    (; beta, N, theta, epsilon, F_probs, G_probs, F_mean, G_mean) = cp
+function T(v, p)
+    (; beta, N, theta, epsilon, F_probs, G_probs, F_mean, G_mean) = p
     v3 = G_mean + F_mean + beta * dot(F_probs, v, G_probs)
     new_v = similar(v)
     policy = similar(v, Int)
@@ -336,13 +336,13 @@ Now set `G_a = G_b = 100` and generate a new figure with these parameters.  Inte
 ```{code-cell} julia
 wp = CareerWorkerProblem()
 
-function solve_wp(wp; alg = NewtonRaphson(; linsolve = KrylovJL_GMRES()),
-                  abstol = 1e-8)
-    v_init = fill(100.0, wp.N, wp.N)
-    prob = NonlinearProblem((v, p) -> T(v, p).v .- v, v_init, wp)
-    sol = solve(prob, alg; abstol)
+function solve_wp(p; v_init = fill(100.0, p.N, p.N),
+                  alg = NewtonRaphson(; linsolve = KrylovJL_GMRES()),
+                  abstol = 1e-8, maxiters = 500)
+    prob = NonlinearProblem((v, p) -> T(v, p).v .- v, v_init, p)
+    sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    (; policy) = T(sol.u, wp)
+    (; policy) = T(sol.u, p)
     return sol.u, policy
 end
 

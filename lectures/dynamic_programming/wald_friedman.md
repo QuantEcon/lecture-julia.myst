@@ -387,18 +387,18 @@ function wf_problem(; d0 = Beta(1, 1), d1 = Beta(9, 9), L0 = 2.0, L1 = 2.0,
             nodes0, weights0, nodes1, weights1)
 end
 
-function posterior_belief(problem, p, z)
-    (; d0, d1) = problem
+function posterior_belief(params, p, z)
+    (; d0, d1) = params
     num = p * pdf(d0, z)
     den = num + (one(p) - p) * pdf(d1, z)
     return den == 0 ? clamp_belief(p) : clamp_belief(num / den)
 end
 
-function continuation_value(problem, p, vf)
-    (; c, nodes0, weights0, nodes1, weights1) = problem
+function continuation_value(params, p, vf)
+    (; c, nodes0, weights0, nodes1, weights1) = params
 
     loss(nodes,
-         weights) = dot(weights, vf.(posterior_belief.(Ref(problem), p, nodes)))
+         weights) = dot(weights, vf.(posterior_belief.(Ref(params), p, nodes)))
 
     return c + p * loss(nodes0, weights0) +
            (one(p) - p) * loss(nodes1, weights1)
@@ -409,41 +409,43 @@ Next we solve a problem by applying value iteration to compute the value
 function and the associated decision rule.
 
 ```{code-cell} julia
-function T(v, problem)
-    (; belief_grid, L0, L1) = problem
+function T(v, params)
+    (; belief_grid, L0, L1) = params
     vf = LinearInterpolation(belief_grid, v, extrapolation_bc = Flat())
     out = similar(v)
 
     for (i, p) in enumerate(belief_grid)
-        cont = continuation_value(problem, p, vf)
+        cont = continuation_value(params, p, vf)
         out[i] = min(accept_x0(p, L0), accept_x1(p, L1), cont)
     end
     return out
 end
 
-function value_iteration(problem; alg = Broyden(; alpha = -1.0),
-                         tol = 1e-8, max_iter = 400)
-    (; belief_grid, L0, L1) = problem
+function value_iteration(params; alg = Broyden(; alpha = -1.0),
+                         abstol = 1e-8, maxiters = 400)
+    (; belief_grid, L0, L1) = params
     v0 = [min(accept_x0(p, L0), accept_x1(p, L1)) for p in belief_grid]
-    prob = NonlinearProblem((v, p) -> T(v, p) .- v, v0, problem)
-    sol = solve(prob, alg; abstol = tol, maxiters = max_iter)
+    prob = NonlinearProblem((v, params) -> T(v, params) .- v, v0, params)
+    sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
     return sol.u
 end
 
-function decision_rule(problem; tol = 1e-8, max_iter = 400, verbose = false)
-    values = value_iteration(problem; tol = tol, max_iter = max_iter)
-    (; belief_grid, L0, L1) = problem
+function decision_rule(params; alg = Broyden(; alpha = -1.0),
+                       abstol = 1e-8, maxiters = 400, atol = 1e-5,
+                       verbose = false)
+    values = value_iteration(params; alg, abstol, maxiters)
+    (; belief_grid, L0, L1) = params
     vf = LinearInterpolation(belief_grid, values, extrapolation_bc = Flat())
     actions = similar(belief_grid, Int)
 
     for (i, p) in enumerate(belief_grid)
         stop0 = accept_x0(p, L0)
         stop1 = accept_x1(p, L1)
-        cont = continuation_value(problem, p, vf)
+        cont = continuation_value(params, p, vf)
         val = min(stop0, stop1, cont)
-        actions[i] = isapprox(val, stop0; atol = 1e-5, rtol = 0) ? 1 :
-                     isapprox(val, stop1; atol = 1e-5, rtol = 0) ? 2 : 3
+        actions[i] = isapprox(val, stop0; atol, rtol = 0) ? 1 :
+                     isapprox(val, stop1; atol, rtol = 0) ? 2 : 3
     end
 
     beta_idx = findlast(actions .== 2)
@@ -457,23 +459,23 @@ function decision_rule(problem; tol = 1e-8, max_iter = 400, verbose = false)
         println("Accept x0 if p >= $(round(alpha, digits=3))")
     end
 
-    return (; problem, alpha, beta, values, actions, vf)
+    return (; params, alpha, beta, values, actions, vf)
 end
 
 function choice(p, rule)
     p = clamp_belief(p)
-    stop0 = accept_x0(p, rule.problem.L0)
-    stop1 = accept_x1(p, rule.problem.L1)
-    cont = continuation_value(rule.problem, p, rule.vf)
+    stop0 = accept_x0(p, rule.params.L0)
+    stop1 = accept_x1(p, rule.params.L1)
+    cont = continuation_value(rule.params, p, rule.vf)
     vals = (stop0, stop1, cont)
     idx = argmin(vals)
     return idx, vals[idx]
 end
 
-function simulator(problem; n = 100, p0 = 0.5, rng_seed = 0x12345678,
+function simulator(params; n = 100, p0 = 0.5, rng_seed = 0x12345678,
                    summarize = true, return_output = false, rule = nothing)
-    rule = isnothing(rule) ? decision_rule(problem) : rule
-    (; d0, d1, L0, L1, c) = rule.problem
+    rule = isnothing(rule) ? decision_rule(params) : rule
+    (; d0, d1, L0, L1, c) = rule.params
 
     rng = MersenneTwister(rng_seed)
     outcomes = falses(n)
@@ -498,7 +500,7 @@ function simulator(problem; n = 100, p0 = 0.5, rng_seed = 0x12345678,
             else
                 draws += 1
                 observation = rand(rng, dist)
-                p_current = posterior_belief(rule.problem, p_current, observation)
+                p_current = posterior_belief(rule.params, p_current, observation)
             end
         end
 

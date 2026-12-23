@@ -459,7 +459,7 @@ v^{n+1} = f(v^n)
 For this exact `f` function,  we can see the convergence to $v = p/(1-\beta)$ when $|\beta| < 1$ by iterating backwards and taking $n\to\infty$
 
 $$
-v^{n+1} = p + \beta v^n = p + \beta p + \beta^2 v^{n-1} = \cdots = p \sum_{i=0}^{n} \beta^i + \beta^{n+1} v^0
+v^{n+1} = p + \beta v^n = p + \beta p + \beta^2 v^{n-1} = p + \beta p + \beta^2 p + \cdots + \beta^n p + \beta^{n+1} v^0 = p \sum_{i=0}^{n} \beta^i + \beta^{n+1} v^0
 $$
 
 To implement the iteration in {eq}`fixed_point_naive`, we start by solving this problem with a `while` loop.
@@ -656,9 +656,10 @@ But best of all is to avoid writing code altogether.
 
 ```{code-cell} julia
 # best style
-par = (; p = 1.0, beta = 0.9)
-f(v, par) = par.p + par.beta * v
-prob = NonlinearProblem((v, par) -> f(v, par) - v, 0.8, par)
+params = (; p = 1.0, beta = 0.9)
+f(v, params) = params.p + params.beta * v
+# solve fixed point f(v) = v as root of f(v) - v = 0
+prob = NonlinearProblem((v, params) -> f(v, params) - v, 0.8, params)
 
 sol = solve(prob, FixedPointAccelerationJL(; algorithm = :Simple);
             abstol = 1e-8)
@@ -667,13 +668,13 @@ println("Fixed point = $(sol.u)
   |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
-To solve the fixed-point problem $f(v, p) = v$ with `NonlinearSolve.jl`, we pass the residual `f(v, par) - v`, the scalar initial guess `0.8`, and the parameter named tuple `par` into `NonlinearProblem`.  Writing the residual as `f(v, par) - v` lets every solver run on the exact same `prob`.
+To solve the fixed-point problem $f(v) = v$ with `NonlinearSolve.jl`, we pass the residual `f(v, params) - v`, the scalar initial guess `0.8`, and the parameter named tuple `params` into `NonlinearProblem`.  Writing the residual as `f(v, params) - v` lets every solver run on the exact same `prob`.
 
 Notice that instead of defining a separate named function for the residual, we passed an **anonymous** function to `NonlinearProblem`.
 
 Similar to anonymous functions in MATLAB, and lambda functions in Python, Julia enables the creation of small functions without any names.
 
-The code `(v, par) -> f(v, par) - v` defines a function of dummy arguments `v` and `par` that returns `f(v, par) - v`.
+The code `(v, params) -> f(v, params) - v` defines a function of dummy arguments `v` and `params` that returns `f(v, params) - v`.
 
 While a key benefit of using a package is that the code is clearer and tested, decoupling the problem from the algorithm also lets us swap in faster solvers:
 
@@ -709,18 +710,18 @@ The only change we need in order to use a different floating point type — with
 
 ```{code-cell} julia
 # use arbitrary precision floating points
-par = (; p = BigFloat("1.0"), beta = BigFloat("0.9"))
+params = (; p = BigFloat("1.0"), beta = BigFloat("0.9"))
 iv = BigFloat("0.8") # higher precision
 
-# f(v, par) and solver call are unchanged
-prob = NonlinearProblem((v, par) -> f(v, par) - v, iv, par)
+# f(v, params) and solver call are unchanged
+prob = NonlinearProblem((v, params) -> f(v, params) - v, iv, params)
 sol = solve(prob, Broyden(; alpha = -1.0))
 successful_retcode(sol) || error("Failed to converge")
 println("Fixed point = $(sol.u)
   |f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
 ```
 
-Here, the literal `BigFloat("0.8")` creates an arbitrary precision number.
+Here, `BigFloat("0.8")` parses the decimal string directly in arbitrary precision (avoiding rounding a `Float64` literal `0.8` first).
 
 The result is that the residual is now **exactly** `0.0` (or at machine precision for `BigFloat`) since it is able to use arbitrary precision in the calculations.
 
@@ -744,11 +745,11 @@ println("Fixed point = $(sol.value)
 With `.+` for elementwise addition, the same `NonlinearSolve.jl` pattern works for vector maps:
 
 ```{code-cell} julia
-par = (; p = [1.0, 2.0, 0.1], beta = 0.9)
+params = (; p = [1.0, 2.0, 0.1], beta = 0.9)
 iv = [0.8, 2.0, 51.0]
-f_vec(v, par) = par.p .+ par.beta * v
+f_vec(v, params) = params.p .+ params.beta * v
 
-prob = NonlinearProblem((v, par) -> f_vec(v, par) - v, iv, par)
+prob = NonlinearProblem((v, params) -> f_vec(v, params) - v, iv, params)
 sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
 successful_retcode(sol) || error("Failed to converge")
 println("Fixed point = $(sol.u)
@@ -759,10 +760,10 @@ Finally, to demonstrate the importance of composing different libraries, use a `
 
 ```{code-cell} julia
 p = @SVector [1.0, 2.0, 0.1]
-par = (; p, beta = 0.9)
+params = (; p, beta = 0.9)
 iv = @SVector [0.8, 2.0, 51.0]
 
-prob = NonlinearProblem((v, par) -> f_vec(v, par) - v, iv, par)
+prob = NonlinearProblem((v, params) -> f_vec(v, params) - v, iv, params)
 sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-8)
 successful_retcode(sol) || error("Failed to converge")
 println("Fixed point = $(sol.u)

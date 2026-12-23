@@ -95,7 +95,7 @@ function f(p)
 end
 f(param)
 ```
-- **Prefer SciML `(u, p)` parameter passing over closures** when passing functions to solvers or optimizers.  Pass parameters `p` (typically a named tuple) explicitly as the second argument rather than capturing them in inner functions, keeping code out-of-place unless vectors are very large:
+- **Prefer SciML `(u, p)` parameter passing over closures** when passing functions to solvers or optimizers.  Pass parameters `p` (typically a named tuple) explicitly as the second argument rather than capturing them in inner functions, keeping code out-of-place unless vectors are very large.  Use `p` whenever it is free; when `p` conflicts with a model symbol (such as prices, probabilities, or beliefs), use `params` consistently (avoid `par` or `problem`):
 ```julia
 # BAD: captures params in closure
 f(u) = max.(w ./ (1 - beta), c + beta * dot(u, probs))
@@ -430,6 +430,15 @@ prob = NonlinearProblem((x, p) -> T(x, p) .- x, x_iv, p)
 sol = solve(prob, Broyden(; alpha = -1.0)) # J0 = -I so first iterate is T(x_iv)
 successful_retcode(sol) || error("Failed to converge")
 xstar = sol.u
+
+# GOOD: wrapper function exposing alg and exact SciML solve kwargs
+function solve_model(p; x_iv = [1.0], alg = Broyden(; alpha = -1.0),
+                     abstol = 1e-8, maxiters = 500)
+    prob = NonlinearProblem((x, p) -> T(x, p) .- x, x_iv, p)
+    sol = solve(prob, alg; abstol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u
+end
 ```
 - **Handle errors by returning nothing**.  But if you won't handle, prefer to throw errors.
 ```julia
@@ -474,11 +483,25 @@ fmin = sol.objective
 g(u, p) = p.b - (u[1] - p.a)^2
 prob_max = OptimizationProblem(g, [0.0], p;
                                lb = [-2.0], ub = [1.0], sense = MaxSense)
-# use opt = Opt(:LN_BOBYQA, 1); opt.xtol_rel = 1e-8 for tolerance on u
-sol_max = solve(prob_max, NLopt.LN_BOBYQA())
+# OptimizationNLopt maps abstol/reltol to objective tolerances and ignores
+# xtol_rel as a solve kwarg; set argument tolerances on Opt instead:
+opt = Opt(:LN_BOBYQA, 1)
+opt.xtol_rel = 1e-8
+sol_max = solve(prob_max, opt)
 successful_retcode(sol_max) || error("Failed to converge")
 xmax = sol_max.u[1]
 fmax = sol_max.objective
+
+# GOOD: wrapper function exposing alg and exact SciML solve kwargs
+function solve_opt(p; u0 = [0.0], lb = [-2.0], ub = [1.0],
+                   alg = LBFGS(), abstol = 1e-8, reltol = 1e-8,
+                   maxiters = 500)
+    optf = OptimizationFunction(f, AutoForwardDiff())
+    prob = OptimizationProblem(optf, u0, p; lb, ub)
+    sol = solve(prob, alg; abstol, reltol, maxiters)
+    successful_retcode(sol) || error("Failed to converge")
+    return (; u = sol.u, value = sol.objective)
+end
 ```
 
 
