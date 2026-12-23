@@ -96,13 +96,13 @@ We'll formulate the problem using dynamic programming.
 ## A dynamic programming approach
 
 The following presentation of the problem closely follows Dmitri
-Berskekas's treatment in **Dynamic Programming and Stochastic Control** {cite}`Bertekas75`.
+Bertsekas's treatment in **Dynamic Programming and Stochastic Control** {cite}`Bertekas75`.
 
 A decision maker observes iid draws of a random variable $z$.
 
 He (or she) wants to know which of two probability distributions $f_0$ or $f_1$ governs $z$.
 
-After a number of draws, also to be determined, he makes a decision as to which of the distributions is generating the draws he observers.
+After a number of draws, also to be determined, he makes a decision as to which of the distributions is generating the draws he observes.
 
 To help formalize the problem, let $x \in \{x_0, x_1\}$ be a hidden state that indexes the two distributions:
 
@@ -511,8 +511,8 @@ function simulator(params; n = 100, p0 = 0.5, rng_seed = 0x12345678,
     end
 
     if summarize
-        println("Correct: $(round(mean(outcomes), digits=2)), ",
-                "Average Cost: $(round(mean(costs), digits=2)), ",
+        println("Correct: $(round(mean(outcomes), digits=2)), " *
+                "Average Cost: $(round(mean(costs), digits=2)), " *
                 "Average number of trials: $(round(mean(trials), digits=2))")
     end
 
@@ -544,7 +544,6 @@ end
 ```
 
 ```{code-cell} julia
-Random.seed!(0);
 simulator(wf_problem());
 ```
 
@@ -586,7 +585,6 @@ Before you look, think about what will happen:
 - Will he make decisions sooner or later?
 
 ```{code-cell} julia
-Random.seed!(0);
 simulator(wf_problem(; c = 0.4));
 ```
 
@@ -594,7 +592,7 @@ Notice what happens?
 
 The average number of trials decreased.
 
-Increased cost per draw has induced the decision maker to decide in 0.72 less trials on average.
+Increased cost per draw has induced the decision maker to decide in 0.72 fewer trials on average.
 
 Because he decides with less experience, the percentage of time he is correct drops.
 
@@ -607,12 +605,12 @@ that Navy Captain G. S. Schuyler had been told to use and that led him
 to approach Milton Friedman and Allan Wallis to convey his conjecture
 that superior practical procedures existed.
 
-Evidently, the Navy had told Captail Schuyler to use what it knew to be a
+Evidently, the Navy had told Captain Schuyler to use what it knew to be a
 state-of-the-art Neyman-Pearson test.
 
 We'll rely on Abraham Wald's {cite}`Wald47` elegant summary of Neyman-Pearson theory.
 
-For our purposes, watch for there features of the setup:
+For our purposes, watch for three features of the setup:
 
 - the assumption of a *fixed* sample size $n$
 - the application of laws of large numbers, conditioned on alternative
@@ -709,7 +707,7 @@ interpret $\alpha$ and $\beta$:
   Thus, we can say that in the long run [ here Wald applies a law of
   large numbers by driving $M \rightarrow \infty$ (our comment,
   not Wald's) ] the proportion of wrong statements will be
-  $\alpha$ if $H_0$is true and $\beta$ if
+  $\alpha$ if $H_0$ is true and $\beta$ if
   $H_1$ is true.
 
 The quantity $\alpha$ is called the *size* of the critical region,

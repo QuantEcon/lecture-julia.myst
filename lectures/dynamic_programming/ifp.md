@@ -42,8 +42,8 @@ For example, the choice problem for the agent includes an additive income term t
 Our presentation of the model will be relatively brief.
 
 ```{only} html
-<a href=/_static/pdfs/pi2.pdf download></a>* For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of all mathematical results stated below can be found in this paper
+* For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
+* Proofs of all mathematical results stated below can be found in <a href="/_static/pdfs/pi2.pdf" download>this paper</a>
 ```
 
 ```{only} latex
@@ -346,7 +346,7 @@ $T$) in this setting because $u$ is not assumed to be bounded
 
 * In fact typically unbounded both above and below --- e.g. $u(c) = \log c$.
 * In which case, the standard DP theory does not apply.
-* $T^n v$ is not guaranteed to converge to the value function for arbitrary continous bounded $v$.
+* $T^n v$ is not guaranteed to converge to the value function for arbitrary continuous bounded $v$.
 
 Nonetheless, we can always try the popular strategy "iterate and hope".
 
@@ -432,15 +432,20 @@ function T(v, p; opt_lb = 1e-8, xtol_rel = 1e-8)
         for (i_a, a) in enumerate(asset_grid)
             c_max = R * a + z + b
             p_bellman = (; R, a, z, i_z, beta, Pi, z_idx, vf)
-            prob = OptimizationProblem(bellman_objective,
-                                       [0.5 * (opt_lb + c_max)], p_bellman;
-                                       lb = [opt_lb], ub = [c_max],
-                                       sense = MaxSense)
-            sol = solve(prob, opt)
-            successful_retcode(sol) || error("Failed to converge")
+            if c_max <= opt_lb
+                new_v[i_a, i_z] = bellman_objective([opt_lb], p_bellman)
+                policy[i_a, i_z] = opt_lb
+            else
+                prob = OptimizationProblem(bellman_objective,
+                                           [0.5 * (opt_lb + c_max)], p_bellman;
+                                           lb = [opt_lb], ub = [c_max],
+                                           sense = MaxSense)
+                sol = solve(prob, opt)
+                successful_retcode(sol) || error("Failed to converge")
 
-            new_v[i_a, i_z] = sol.objective
-            policy[i_a, i_z] = sol.u[1]
+                new_v[i_a, i_z] = sol.objective
+                policy[i_a, i_z] = sol.u[1]
+            end
         end
     end
     return (; v = new_v, c = policy)
@@ -604,12 +609,10 @@ R, z_vals = m.R, m.z_vals
 
 # generate savings plot
 plot(a, R * a .+ z_vals[1] - c[:, 1], label = "Low income")
-plot!(xlabel = "Current assets", ylabel = "Next period assets")
 plot!(a, R * a .+ z_vals[2] - c[:, 2], label = "High income")
-plot!(xlabel = "Current assets", ylabel = "Next period assets")
 plot!(a, a, linestyle = :dash, color = "black", label = "")
-plot!(xlabel = "Current assets", ylabel = "Next period assets")
-plot!(legend = :topleft)
+plot!(xlabel = "Current assets", ylabel = "Next period assets",
+      legend = :topleft)
 ```
 
 ```{code-cell} julia
@@ -725,8 +728,8 @@ end
 
 ```{code-cell} julia
 r_vals = range(0, 0.04, length = 4)
-traces = []
-legends = []
+traces = Vector{Float64}[]
+legends = LaTeXString[]
 
 for r_val in r_vals
     cp = consumer_problem(r = r_val)
@@ -736,8 +739,8 @@ for r_val in r_vals
     successful_retcode(sol) || error("Failed to converge")
     c = sol.u
 
-    traces = push!(traces, c[:, 1])
-    legends = push!(legends, L"r = %$(round(r_val, digits = 3))")
+    push!(traces, c[:, 1])
+    push!(legends, L"r = %$(round(r_val, digits = 3))")
 end
 
 plot(consumer_problem().asset_grid, traces,
@@ -760,7 +763,7 @@ end
 
 ```{code-cell} julia
 function compute_asset_series(cp, T = 500_000; alg = Broyden(; alpha = -1.0),
-                              abstol = 1e-8, maxiters = 1000, verbose = false)
+                              abstol = 1e-8, maxiters = 1000)
     (; Pi, z_vals, R, b) = cp  # simplify names
     z_idx = 1:length(z_vals)
     v_init, c_init = initialize(cp)
@@ -816,9 +819,9 @@ Random.seed!(42);  # for reproducibility
 M = 25
 r_vals = range(0, 0.04, length = M)
 
-xs = []
-ys = []
-legends = []
+xs = Vector{Float64}[]
+ys = typeof(r_vals)[]
+legends = LaTeXString[]
 for b in [1.0, 3.0]
     asset_mean = zeros(M)
     for (i, r_val) in enumerate(r_vals)
@@ -826,9 +829,9 @@ for b in [1.0, 3.0]
         the_mean = mean(compute_asset_series(cp, 250_000))
         asset_mean[i] = the_mean
     end
-    xs = push!(xs, asset_mean)
-    ys = push!(ys, r_vals)
-    legends = push!(legends, L"b = %$b")
+    push!(xs, asset_mean)
+    push!(ys, r_vals)
+    push!(legends, L"b = %$b")
     println("Finished iteration b = $b")
 end
 plot(xs, ys, label = reshape(legends, 1, length(legends)))

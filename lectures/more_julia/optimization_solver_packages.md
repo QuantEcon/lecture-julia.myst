@@ -159,7 +159,7 @@ Standalone packages such as [Optim.jl](https://github.com/JuliaNLSolvers/Optim.j
 
 ## JuMP.jl
 
-The [JuMP.jl](https://github.com/JuliaOpt/JuMP.jl) package is an ambitious implementation of a modelling language for optimization problems in Julia.
+The [JuMP.jl](https://github.com/jump-dev/JuMP.jl) package is an ambitious implementation of a modelling language for optimization problems in Julia.
 
 In that sense, it is more like an AMPL (or Pyomo) built on top of the Julia
 language with macros, and able to use a variety of different commercial and open-source solvers.
@@ -168,11 +168,11 @@ If you have a linear, quadratic, conic, mixed-integer linear, etc. problem then 
 
 For nonlinear problems, the modelling language may make things difficult for complicated functions (as it is not designed to be used as a general-purpose nonlinear optimizer).
 
-See the [quick start guide](http://www.juliaopt.org/JuMP.jl/0.18/quickstart.html) for more details on all of the options.
+See the [getting started guide](https://jump.dev/JuMP.jl/stable/tutorials/getting_started/getting_started_with_JuMP/) for more details on all of the options.
 
 The following is an example of calling a linear objective with a nonlinear constraint (provided by an external function).
 
-Here `Ipopt` stands for `Interior Point OPTimizer`, a [nonlinear solver](https://github.com/JuliaOpt/Ipopt.jl) in Julia
+Here `Ipopt` stands for `Interior Point OPTimizer`, a [nonlinear solver](https://github.com/jump-dev/Ipopt.jl) in Julia.
 
 ```{code-block} julia
 using JuMP, Ipopt
@@ -181,20 +181,20 @@ using JuMP, Ipopt
 # st sqrt(x[1]^2 + x[2]^2) <= 1
 
 function squareroot(x) # pretending we don't know sqrt()
-    z = x # Initial starting point for Newton’s method
+    z = x # Initial starting point for Newton's method
     while abs(z * z - x) > 1e-13
         z = z - (z * z - x) / (2z)
     end
     return z
 end
 m = Model(Ipopt.Optimizer)
-# need to register user defined functions for AD
-JuMP.register(m, :squareroot, 1, squareroot, autodiff = true)
+# register user-defined operator for AD
+@operator(m, op_squareroot, 1, squareroot)
 
-@variable(m, x[1:2], start=0.5) # start is the initial condition
+@variable(m, x[1:2], start = 0.5) # start is the initial condition
 @objective(m, Max, sum(x))
-@NLconstraint(m, squareroot(x[1]^2 + x[2]^2)<=1)
-@show JuMP.optimize!(m)
+@constraint(m, op_squareroot(x[1]^2 + x[2]^2) <= 1)
+@show optimize!(m)
 ```
 
 And this is an example of a nonlinear objective
@@ -206,17 +206,17 @@ And this is an example of a nonlinear objective
 
 using JuMP, Ipopt
 m = Model(Ipopt.Optimizer) # settings for the solver
-@variable(m, x, start=0.0)
-@variable(m, y, start=0.0)
+@variable(m, x, start = 0.0)
+@variable(m, y, start = 0.0)
 
-@NLobjective(m, Min, (1 - x)^2+100(y - x^2)^2)
+@objective(m, Min, (1 - x)^2 + 100 * (y - x^2)^2)
 
-JuMP.optimize!(m)
+optimize!(m)
 println("x = ", value(x), " y = ", value(y))
 
 # adding a (linear) constraint
-@constraint(m, x + y==10)
-JuMP.optimize!(m)
+@constraint(m, x + y == 10)
+optimize!(m)
 println("x = ", value(x), " y = ", value(y))
 ```
 
@@ -320,7 +320,6 @@ prob_nt = NonlinearProblem(f_nt, u0, p_nt)
 For small systems, the solver is able to use [StaticArrays.jl](https://github.com/JuliaArrays/StaticArrays.jl) which can further improve performance.  These fixed-size arrays require using the out-of-place formulation, but otherwise require no special handling.
 
 ```{code-cell} julia
-using StaticArrays
 f_SA(u, p) = SA[u[1] * u[1] - p, u[2] * u[2] - p] # rewrote without broadcasting
 u0_static = SA[1.0, 1.0] # static array
 prob = NonlinearProblem(f_SA, u0_static, p)

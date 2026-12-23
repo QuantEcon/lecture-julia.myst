@@ -202,12 +202,15 @@ U_{n+1} = u(c) +
 
 starting from some initial conditions $U_0, V_0$.
 
-Formally, we can define a "Bellman operator" T which maps:
+Formally, we can define a "Bellman operator" $T$ on $(V, U)$ which maps:
 
 ```{math}
 :label: bellman_operator
 
-TV(\cdot) = u(\cdot) + \beta [(1-\alpha)V(\cdot) + \alpha U]
+\begin{aligned}
+    (TV)(w) &= u(w) + \beta [(1-\alpha)V(w) + \alpha U] \\
+    TU &= u(c) + \beta (1 - \gamma) U + \beta \gamma \sum_i \max \{ U, V(w_i) \} p_i
+\end{aligned}
 ```
 
 In which case we are searching for a fixed point
@@ -215,7 +218,7 @@ In which case we are searching for a fixed point
 ```{math}
 :label: bellman_operator_fp
 
-TV^{*} = V^*
+T(V^*, U^*) = (V^*, U^*)
 ```
 
 As before, the system always converges to the true solutions---in this case,
@@ -235,8 +238,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using Distributions, LinearAlgebra, NonlinearSolve, Plots
-using SciMLBase: successful_retcode
 
 # Bellman operator: TV(w) = u(w) + β[(1 - α)V(w) + α U],
 #                   TU    = u(c) + β(1 - γ)U + β γ ∑_i max(U, V(w_i)) p_i
@@ -360,7 +361,7 @@ In each instance below we'll show you a figure and then ask you to reproduce it 
 First, let's look at how $\bar w$ varies with unemployment compensation.
 
 In the figure below, we use the default parameters in the `mccall_model` tuple, apart from
-c (which takes the values given on the horizontal axis)
+$c$ (which takes the values given on the horizontal axis)
 
 ```{figure} /_static/figures/mccall_resw_c.png
 :width: 100%
@@ -372,7 +373,7 @@ In effect, the cost of continuing job search is reduced.
 
 ### The Reservation Wage and Discounting
 
-Next let's investigate how $\bar w$ varies with the discount rate.
+Next let's investigate how $\bar w$ varies with the discount factor.
 
 The next figure plots the reservation wage associated with different values of
 $\beta$
@@ -459,6 +460,28 @@ tags: [remove-cell]
     @test w_bar_vals[17] - c_vals[17] ≈ 4.72316384180791
     # Just a sanity check on how these things relate.
 end
+```
+
+```{code-cell} julia
+beta_vals = range(0.8, 0.99, length = 25)
+w_bar_beta = [solve_mccall_model(mccall_model(beta = bval)).w_bar
+              for bval in beta_vals]
+
+plot(beta_vals, w_bar_beta, lw = 2, alpha = 0.7,
+     xlabel = "discount factor", ylabel = "reservation wage",
+     label = L"$\overline{w}$ as a function of $\beta$",
+     legend = :topleft)
+```
+
+```{code-cell} julia
+alpha_vals = range(0.05, 0.5, length = 25)
+w_bar_alpha = [solve_mccall_model(mccall_model(alpha = aval)).w_bar
+               for aval in alpha_vals]
+
+plot(alpha_vals, w_bar_alpha, lw = 2, alpha = 0.7,
+     xlabel = "job separation rate", ylabel = "reservation wage",
+     label = L"$\overline{w}$ as a function of $\alpha$",
+     legend = :topright)
 ```
 
 ### Exercise 2

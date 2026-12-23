@@ -567,7 +567,7 @@ v = (I - \beta J)^{-1} \beta  J {\mathbb 1}
 We will define a function `tree_price` to solve for $v$ given parameters stored in
 the `asset_price_model` objects
 
-The default Markov Chain for will be a discretized AR(1) with $\rho = 0.9, \sigma = 0.02$ and discretized into 25 states using Tauchen's method.
+The default Markov chain will be a discretized AR(1) with $\rho = 0.9, \sigma = 0.02$ and discretized into 25 states using Tauchen's method.
 
 ```{code-cell} julia
 function asset_price_model(; beta = 0.96, gamma = 2.0, g = exp,
@@ -800,7 +800,7 @@ function call_option(ap, zeta, p_s; alg = NewtonRaphson(), abstol = 1e-8,
 end
 ```
 
-Here's a plot of $w$ compared to the consol price when $P_S = 40$
+Here's a plot of $w$ compared to the consol price when $p_S = 40$
 
 ```{code-cell} julia
 ap = asset_price_model(; beta = 0.9)
@@ -830,7 +830,7 @@ end
 In large states the value of the option is close to zero.
 
 This is despite the fact the Markov chain is irreducible and low states ---
-where the consol prices is high --- will eventually be visited.
+where the consol price is high --- will eventually be visited.
 
 The reason is that $\beta=0.9$, so the future is discounted relatively rapidly
 
@@ -959,7 +959,7 @@ zeta = 1.0
 p_s = 150.0
 ```
 
-Next we'll create an instance of `asset_price_model` (a NamedTuple of parameters) to feed into the functions.
+Next we'll create a parameter NamedTuple (matching `asset_price_model`) to feed into the functions.
 
 ```{code-cell} julia
 ap = (; beta, gamma, g, P, x = s)

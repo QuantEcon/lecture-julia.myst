@@ -106,7 +106,7 @@ The other packages `LinearAlgebra` and `Statistics` are base Julia libraries, bu
 
 The arguments to `plot` are the numbers `1,2, ..., n` for the x-axis, a vector `ep` for the y-axis, and (optional) settings.
 
-The function `randn(n)` returns a column vector `n` random draws from a normal distribution with mean 0 and variance 1.
+The function `randn(n)` returns a column vector of `n` random draws from a normal distribution with mean 0 and variance 1.
 
 ```{note}
 As a language intended for mathematical and scientific computing, Julia has
@@ -263,9 +263,9 @@ Here
 
 * `function` is a Julia keyword that indicates the start of a function definition
 * `generatedata` is an arbitrary name for the function
-* `return` is a keyword indicating the return value, as is often unnecessary
+* `return` is a keyword indicating the return value, as it is often unnecessary
 
-Let us make this example slightly better by "remembering" that `randn` can return a vectors.
+Let us make this example slightly better by "remembering" that `randn` can return a vector.
 
 ```{code-cell} julia
 # still poor style
@@ -637,7 +637,7 @@ println("Fixed point = $value
   |f(x) - x| = $normdiff in $iter iterations")
 ```
 
-That is, `(; value, normdiff, iter) = expression` is the same as `exp = expression(); value = exp.value, normdiff = exp.normdiff, iter = exp.iter`.
+That is, `(; value, normdiff, iter) = expression` is the same as `res = expression; value = res.value; normdiff = res.normdiff; iter = res.iter`.
 
 To show the flexibility of this code, we can use it to find a fixed point of the non-linear logistic equation, $x = f(x)$ where $f(x) := r x (1-x)$.
 
@@ -684,7 +684,8 @@ for (name, alg) in (("Broyden", Broyden(; alpha = -1.0)),
     sol = solve(prob, alg; abstol = 1e-8)
     successful_retcode(sol) || error("Failed to converge")
     println("$name: u = $(sol.u), " *
-            "|f(x) - x| = $(norm(sol.resid)) in $(sol.stats.nf) evaluations")
+            "|f(x) - x| = $(norm(sol.resid)) " *
+            "(function evaluations: $(sol.stats.nf))")
 end
 ```
 
@@ -696,7 +697,7 @@ We always verify convergence with `successful_retcode(sol)` (imported from `SciM
 
 A key benefit of using Julia is that you can compose various packages, types, and techniques, without making changes to your underlying source.
 
-As an example, consider if we want to solve the model with a higher-precision, as floating points cannot be distinguished beyond the machine epsilon for that type (recall that computers approximate real numbers to the nearest binary  of a given precision; the *machine epsilon* is the smallest nonzero magnitude).
+As an example, consider if we want to solve the model with a higher-precision, as floating points cannot be distinguished beyond the machine epsilon for that type (recall that computers approximate real numbers to the nearest binary value of a given precision; the *machine epsilon* is the smallest nonzero magnitude).
 
 In Julia, this number can be calculated as
 
@@ -862,7 +863,7 @@ x_0 = 1
 \quad \text{and} \quad t = 0,\ldots,t_{\max}
 $$
 
-* Furthermore, assume that the $x_{t_{\max}} = 0$  (i.e. at $t_{\max}$, the value drops to zero, regardless of its current state).
+* Furthermore, assume that $x_{t_{\max}} = 0$  (i.e. at $t_{\max}$, the value drops to zero, regardless of its current state).
 * The sequence of shocks $\{\epsilon_t\}$ is assumed to be iid and standard normal.
 * For a given path $\{x_t\}$ define a **first-passage time** as $T_a = \min\{t\, |\, x_t \leq a\}$, where by the assumption of the process $T_a \leq t_{\max}$.
 

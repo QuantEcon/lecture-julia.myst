@@ -39,7 +39,7 @@ While we mentioned some consequences of Lucas' model {ref}`earlier <mass_pra>`, 
 
 A side benefit of studying Lucas' model is that it provides a beautiful illustration of model building in general and equilibrium pricing in competitive models in particular.
 
-Another difference to our {doc}`first asset pricing lecture <../multi_agent_models/markov_asset>` is that the state space and shock will be continous rather than discrete.
+Another difference to our {doc}`first asset pricing lecture <../multi_agent_models/markov_asset>` is that the state space and shock will be continuous rather than discrete.
 
 ## The Lucas Model
 
@@ -156,7 +156,7 @@ Remarks on the solution method
 
 * Since this is a competitive (read: price taking) model, the consumer will take this function $p$ as given.
 * In this way we determine consumer behavior given $p$ and then use equilibrium conditions to recover $p$.
-* This is the standard way to solve competitive equilibrum models.
+* This is the standard way to solve competitive equilibrium models.
 
 Using the assumption that price is a given function $p$ of $y$, we write the value function and constraint as
 
@@ -441,7 +441,7 @@ function solve_lucas_model(lt; alg = Broyden(; alpha = -1.0),
 end
 ```
 
-An example of usage is given in the docstring and repeated here
+Here is an example of usage
 
 ```{code-cell} julia
 Random.seed!(42) # For reproducible results.
@@ -495,7 +495,7 @@ Exercise 1 asks you to replicate this figure.
 (lucas_asset_ex1)=
 ### Exercise 1
 
-Replicate {ref}`the figure <mass_lt_cb>` to show how discount rates affect prices.
+Replicate {ref}`the figure <mass_lt_cb>` to show how discount factors affect prices.
 
 ## Solutions
 

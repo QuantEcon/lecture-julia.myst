@@ -316,7 +316,7 @@ p = plot(wp.x_grid, [phi_policy s_policy sol_V],
          xaxis = (L"x", (0.0, maximum(wp.x_grid))),
          size = (800, 800),
          legend = false, layout = (3, 1),
-         bottom_margin = Plots.PlotMeasures.Length(:mm, 20))
+         bottom_margin = Plots.PlotMeasures.Length(:mm, 8))
 ```
 
 The horizontal axis is the state $x$, while the vertical axis gives $s(x)$ and $\phi(x)$.
@@ -414,7 +414,7 @@ successful_retcode(sol2) || error("Failed to converge")
 sol_V2 = sol2.u
 (; s_policy, phi_policy) = T(sol_V2, wp)
 
-# Turn the policy function arrays into CoordInterpGrid objects for interpolation
+# Turn the policy function arrays into linear interpolants
 s = LinearInterpolation(wp.x_grid, s_policy, extrapolation_bc = Line())
 phi = LinearInterpolation(wp.x_grid, phi_policy, extrapolation_bc = Line())
 
@@ -440,8 +440,8 @@ plot_grid_max, plot_grid_size = 1.2, 100
 plot_grid = range(0, plot_grid_max, length = plot_grid_size)
 ticks = [0.25, 0.5, 0.75, 1.0]
 
-xs = []
-ys = []
+xs = Float64[]
+ys = Float64[]
 for x in plot_grid
     for i in 1:K
         b = rand() < pi_func(s(x)) ? 1 : 0
@@ -496,7 +496,7 @@ xbar(phi) = (wp.A * phi^wp.alpha)^(1.0 / (1.0 - wp.alpha))
 phi_grid = range(0, 1, length = 100)
 
 plot(phi_grid, [xbar(phi) * (1 - phi) for phi in phi_grid], color = :blue,
-     label = L"w^\phi", legendfont = font(12), xlabel = L"\phi",
+     label = L"w^*(\phi)", legendfont = font(12), xlabel = L"\phi",
      guidefont = font(16), grid = false, legend = :topleft)
 ```
 

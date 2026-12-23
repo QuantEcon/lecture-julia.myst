@@ -390,10 +390,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using BenchmarkTools, Interpolations, Plots, NonlinearSolve
-```
-
-```{code-cell} julia
 function euler_residual(c, p)
     (; y, beta, u_prime, f, f_prime, shocks, g_func) = p
     vals = u_prime.(g_func.(f(y - c) * shocks)) .* f_prime(y - c) .* shocks
@@ -425,8 +421,6 @@ For example, it evaluates integrals by Monte Carlo and approximates functions us
 Here's that Bellman operator code again, which needs to be executed because we'll use it in some tests below
 
 ```{code-cell} julia
-using Optimization, OptimizationNLopt
-
 function bellman_objective(c, p)
     (; y, beta, u, f, shocks, w_func) = p
     return u(c[1]) + beta * mean(w_func.(f(y - c[1]) .* shocks))

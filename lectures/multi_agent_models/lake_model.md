@@ -91,7 +91,7 @@ We also want to know the values of the following objects
 * The employment rate $e_t := E_t/N_t$.
 * The unemployment rate $u_t := U_t/N_t$.
 
-(Here and below, capital letters represent stocks and lowercase letters represent flows)
+(Here and below, capital letters represent stocks and lowercase letters represent rates)
 
 ### Laws of Motion for Stock Variables
 
@@ -276,7 +276,7 @@ tags: [remove-cell]
 ---
 @testset begin
     @test lm.alpha ≈ 0.2
-    @test lm.A[1][1] ≈ 0.7235062600000001
+    @test lm.A[1, 1] ≈ 0.7235062600000001
 end
 ```
 
@@ -428,7 +428,7 @@ $$
 $$
 
 Not surprisingly, probability mass on the unemployment state increases with
-the dismissal rate and falls with the job finding rate rate.
+the dismissal rate and falls with the job finding rate.
 
 ### Ergodicity
 
@@ -627,7 +627,7 @@ The wage offer distribution will be a discretized version of the lognormal distr
 
 We take a period to be a month.
 
-We set $b$ and $d$ to match monthly [birth](http://www.cdc.gov/nchs/fastats/births.htm) and [death rates](http://www.cdc.gov/nchs/fastats/deaths.htm), respectively, in the U.S. population
+We set $b$ and $d$ to match monthly [birth](https://www.cdc.gov/nchs/fastats/births.htm) and [death rates](https://www.cdc.gov/nchs/fastats/deaths.htm), respectively, in the U.S. population
 
 * $b = 0.0124$
 * $d = 0.00822$
@@ -826,13 +826,13 @@ welfare_vec = calculate_equilibriums(c_pretax; w_probs, sigma, gamma, beta,
 
 # plots
 plt_unemp = plot(title = "Unemployment", c_pretax, u_vec, color = :blue,
-                 lw = 2, alpha = 0.7, label = "", grid = true)
+                 lw = 2, alpha = 0.7, xlabel = "c", label = "", grid = true)
 plt_tax = plot(title = "Tax", c_pretax, tau_vec, color = :blue, lw = 2,
-               alpha = 0.7, label = "", grid = true)
+               alpha = 0.7, xlabel = "c", label = "", grid = true)
 plt_emp = plot(title = "Employment", c_pretax, e_vec, color = :blue, lw = 2,
-               alpha = 0.7, label = "", grid = true)
+               alpha = 0.7, xlabel = "c", label = "", grid = true)
 plt_welf = plot(title = "Welfare", c_pretax, welfare_vec, color = :blue, lw = 2,
-                alpha = 0.7, label = "", grid = true)
+                alpha = 0.7, xlabel = "c", label = "", grid = true)
 
 plot(plt_unemp, plt_emp, plt_tax, plt_welf, layout = (2, 2), size = (800, 700))
 ```
@@ -1029,8 +1029,8 @@ x_path2 = simulate_linear(lm.A_hat, x_path1[:, end], T - T_hat)
 Finally we combine these two paths and plot
 
 ```{code-cell} julia
-x_path = hcat(x_path1, x_path2[:, 2:end])  # note [2:] to avoid doubling period 20
-X_path = hcat(X_path1, X_path2[:, 2:end])
+x_path = [x_path1 x_path2[:, 2:end]]  # note 2:end to avoid doubling period 20
+X_path = [X_path1 X_path2[:, 2:end]]
 ```
 
 ```{code-cell} julia

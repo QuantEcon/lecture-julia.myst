@@ -637,7 +637,6 @@ The initial condition we'll start with is $w(y) = 5 \ln (y)$
 w = 5 * log.(p.y)  # An initial condition -- fairly arbitrary
 n = 35
 
-plot(xlim = (extrema(p.y)), ylim = (-50, 10))
 lb = "initial condition"
 plt = plot(p.y, w, color = :black, linewidth = 2, alpha = 0.8, label = lb)
 for i in 1:n
@@ -702,7 +701,7 @@ plot!(plt, p.y, v_star.(p.y; p), linewidth = 2, alpha = 0.6,
 plot!(plt, legend = :bottomright)
 ```
 
-The figure shows that we are pretty much on the money
+The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws, amplified by $1 / (1 - \beta)$).
 
 Note that Broyden's quasi-Newton method converges in far fewer Bellman evaluations than naive value function iteration.
 

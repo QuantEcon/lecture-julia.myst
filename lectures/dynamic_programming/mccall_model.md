@@ -367,11 +367,11 @@ for col in 2:num_plots
     v_last = vs[:, col - 1]
     vs[:, col] .= T(v_last)  # apply operator
 end
-plot(vs)
+plot(w, vs, xlabel = "wages", ylabel = "value",
+     label = ["v_$i" for i in (1:num_plots)'])
 ```
 
-One approach to solving the model is to directly implement this sort of iteration, and continues until measured deviation
-between successive iterates is below tol
+One approach to solving the model is to directly implement this sort of iteration, continuing until the measured deviation between successive iterates is below `tol`
 
 ```{code-cell} julia
 function compute_reservation_wage_direct(params;
@@ -398,19 +398,19 @@ function compute_reservation_wage_direct(params;
 end
 ```
 
-In the above, we use `v = copy(v_iv)` rather than just `v_iv = v`.
+In the above, we use `v = copy(v_iv)` rather than just `v = v_iv`.
 
 To understand why, first recall that `v_iv` is a function argument -- either defaulting to the given value, or passed into the function
 
 * If we had gone `v = v_iv` instead, then it would have simply created a new name `v` which binds to whatever is located at `v_iv`.
-* Since we later use `v .= v_next` later in the algorithm, the values in it would be modified.
+* Since we use `v .= v_next` later in the algorithm, the values in it would be modified.
 * Hence, we would be modifying the `v_iv` vector we were passed in, which may not be what the caller of the function wanted.
 * The big issue this creates are "side-effects" where you can call a function and strange things can happen outside of the function that you didn't expect.
 * If you intended for the modification to potentially occur, then the Julia style guide says that we should call the function `compute_reservation_wage_direct!` to make the possible side-effects clear.
 
 > 
 
-As usual, we are better off using a package, which may give a better algorithm and is likely to less error prone.
+As usual, we are better off using a package, which may give a better algorithm and is likely to be less error prone.
 
 In this case, we can use `NonlinearProblem` and `solve` from `NonlinearSolve.jl`, as discussed in {doc}`our Julia by Example lecture <../getting_started_julia/julia_by_example>`, to find the fixed point of the $T$ operator.
 
@@ -589,17 +589,18 @@ Here's an implementation:
 T_psi(psi, params) = params.c + params.beta * dot(
     max.(params.w ./ (1 - params.beta), psi), params.p)
 
-function compute_reservation_wage_psi(c, beta; psi_iv = dot(w, p) / (1 - beta),
+function compute_reservation_wage_psi(params;
+                                      psi_iv = dot(params.w, params.p) /
+                                               (1 - params.beta),
                                       alg = Broyden(; alpha = -1.0),
-                                      abstol = 1e-5, maxiters = 500)
-    params = (; c, beta, w, p)
+                                      abstol = 1e-10, maxiters = 500)
     prob = NonlinearProblem((psi, params) -> T_psi(psi, params) - psi,
                             psi_iv, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    return (1 - beta) * sol.u # (2)
+    return (1 - params.beta) * sol.u # (2)
 end
-compute_reservation_wage_psi(c, beta)
+compute_reservation_wage_psi(mccall_model())
 ```
 
 You can use this code to solve the exercise below.
@@ -607,9 +608,9 @@ You can use this code to solve the exercise below.
 Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
 
 ```{code-cell} julia
-function compute_reservation_wage_psi2(c, beta; alg = ModAB(),
-                                       abstol = 1e-8, maxiters = 500)
-    params = (; c, beta, w, p)
+function compute_reservation_wage_psi2(params; alg = ModAB(),
+                                       abstol = 1e-10, maxiters = 500)
+    (; c, beta, w) = params
     span = (min(c, minimum(w)) / (1 - beta), max(c, maximum(w)) / (1 - beta))
     prob = IntervalNonlinearProblem((psi, params) -> T_psi(psi, params) - psi,
                                     span, params)
@@ -617,7 +618,7 @@ function compute_reservation_wage_psi2(c, beta; alg = ModAB(),
     successful_retcode(sol) || error("Failed to converge")
     return (1 - beta) * sol.u # (2)
 end
-compute_reservation_wage_psi2(c, beta)
+compute_reservation_wage_psi2(mccall_model())
 ```
 
 ```{code-cell} julia
@@ -627,8 +628,8 @@ tags: [remove-cell]
 @testset begin
     mcmp = mccall_model()
     @test compute_reservation_wage(mcmp) ≈ 47.316499766546215
-    @test compute_reservation_wage_psi(mcmp.c, mcmp.beta) ≈ 47.31649976654623
-    @test compute_reservation_wage_psi2(mcmp.c, mcmp.beta) ≈ 47.31649976654623
+    @test compute_reservation_wage_psi(mcmp) ≈ 47.31649976654623
+    @test compute_reservation_wage_psi2(mcmp) ≈ 47.31649976654623
 end
 ```
 
@@ -641,7 +642,7 @@ $c$ takes the following values
 
 > `c_vals = range(10, 40, length = 25)`
 
-That is, start the agent off as unemployed, computed their reservation wage
+That is, start the agent off as unemployed, compute their reservation wage
 given the parameters, and then simulate to see how long it takes to accept.
 
 Repeat a large number of times and take the average.
@@ -660,7 +661,7 @@ function compute_stopping_time(w_bar; seed = 1234)
     stopping_time = 0
     t = 1
     # make sure the constraint is sometimes binding
-    @assert length(w) - 1 ∈ support(dist) && w_bar <= w[end]
+    @assert (length(w) - 1 in support(dist)) && (w_bar <= w[end])
     while true
         # Generate a wage draw
         w_val = wage(rand(dist)) # the wage dist set up earlier
@@ -683,7 +684,7 @@ stop_times = similar(c_vals)
 
 beta = 0.99
 for (i, c) in enumerate(c_vals)
-    w_bar = compute_reservation_wage_psi(c, beta)
+    w_bar = compute_reservation_wage_psi(mccall_model(; c, beta))
     stop_times[i] = compute_mean_stopping_time(w_bar)
 end
 

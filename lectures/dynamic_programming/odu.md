@@ -259,12 +259,12 @@ function T(v, p)
     new_v = similar(v)
     policy = similar(v, Bool)
 
-    for (w_i, w) in enumerate(w_grid)
-        v1 = w / (1 - beta)
-        for (pi_j, _pi) in enumerate(pi_grid)
-            vals = vf.(quad_nodes, q.(Ref(p), quad_nodes, _pi))
-            density = _pi * f.(quad_nodes) + (1 - _pi) * g.(quad_nodes)
-            v2 = c + beta * dot(quad_weights, vals .* density)
+    for (pi_j, _pi) in enumerate(pi_grid)
+        vals = vf.(quad_nodes, q.(Ref(p), quad_nodes, _pi))
+        density = _pi * f.(quad_nodes) + (1 - _pi) * g.(quad_nodes)
+        v2 = c + beta * dot(quad_weights, vals .* density)
+        for (w_i, w) in enumerate(w_grid)
+            v1 = w / (1 - beta)
             new_v[w_i, pi_j] = max(v1, v2)
             policy[w_i, pi_j] = v1 > v2
         end
@@ -286,7 +286,7 @@ function res_wage_operator(phi, p)
 end
 ```
 
-The type `SearchProblem` is used to store parameters and methods needed to compute optimal actions.
+The function `SearchProblem` constructs a named tuple of parameters and distributions needed to compute optimal actions.
 
 The Bellman operator is implemented as the method `T(v, p)`, returning `(; v, policy)`.
 
@@ -369,8 +369,6 @@ tags: [remove-cell]
     @test policy[100, 100] == true
 end
 ```
-
-The code takes several minutes to run.
 
 The results fit well with our intuition from section {ref}`looking forward <looking_forward>`.
 
@@ -561,7 +559,7 @@ plot(sp.pi_grid, w_bar, linewidth = 2, color = :black,
      fillrange = 0, fillalpha = 0.15, fillcolor = :blue)
 plot!(sp.pi_grid, 2 * ones(length(w_bar)), linewidth = 0, fillrange = w_bar,
       fillalpha = 0.12, fillcolor = :green, legend = :none)
-plot!(ylims = (0, 2),
+plot!(ylims = (0, 2), xlabel = L"\pi", ylabel = L"w",
       annotations = [(0.42, 1.2, "reject"),
           (0.7, 1.8, "accept")])
 ```
@@ -618,11 +616,10 @@ worse. It takes a while for agents to learn this, and in the meantime
 they are too optimistic, and turn down too many jobs. As a result, the
 unemployment rate spikes.
 
-The code takes a few minutes to run.
+The code below simulates the effect of this regime change.
 
 ```{code-cell} julia
 # Determinism and random objects.
-using Random
 Random.seed!(42)
 
 # Set up model and compute the function w_bar
@@ -649,8 +646,8 @@ function update!(ag, H)
         if w >= w_bar(ag._pi)
             ag.employed = 1
         else
-            ag._pi = 1.0 ./
-                     (1 .+ ((1 - ag._pi) .* sp.g(w)) ./ (ag._pi * sp.f(w)))
+            ag._pi = 1.0 /
+                     (1 + ((1 - ag._pi) * sp.g(w)) / (ag._pi * sp.f(w)))
         end
     end
     nothing
@@ -700,7 +697,7 @@ vline!([change_date], color = :red, label = "")
 tags: [remove-cell]
 ---
 @testset "Unemployment Simulation" begin
-    # Pre-change mean unemployment (periods 1–200, distribution G)
+    # Pre-change mean unemployment (distribution switches to F at period 200)
     @test mean(unempl_rate[1:200]) ≈ 0.045484 atol = 1e-6
     # Post-change mean unemployment (periods 201–600, distribution F is worse)
     @test mean(unempl_rate[201:600]) ≈ 0.086135 atol = 1e-6

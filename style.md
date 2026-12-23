@@ -72,9 +72,9 @@ MyParams(a::TF = 10.0, b::TAV = [1.0, 2.0, 3.0]) where {TF, TAV} = MyParams{TF, 
 params = MyParams(2.0)
 
 # GOOD!
-MyParams(a = 10.0, b = [1 2 3]) = (;a, b)
-params = myparams(a = 2.0) # -> (a=2.0, b=[1.0 2.0 3.0])
-myparamsdefaults = myparams() # -> (a = 10.0, b = [1.0 2.0 3.0])
+myparams(; a = 10.0, b = [1.0, 2.0, 3.0]) = (; a, b)
+params = myparams(a = 2.0) # -> (a = 2.0, b = [1.0, 2.0, 3.0])
+myparamsdefaults = myparams() # -> (a = 10.0, b = [1.0, 2.0, 3.0])
 ```
 - **Unpack structs** instead of manually unpacking variables from structures and/or named tuples.
 Prefer the new unpacking notation `(;a, b)` 
@@ -409,7 +409,7 @@ The exception, of course, is when dealing with parallel programming where functi
 ## Error Handling
 - **Consistent naming of result**
   - Call the results of SciML solvers and optimizers `sol` when possible
-- **Add `successful_retcode` / `converged` with `using` into the namespace** to make the code easier to read
+- **Add `successful_retcode` with `using` into the namespace** (`using SciMLBase: successful_retcode`) to make the code easier to read
 - **Can use the || idiom for error handling**.
   - Eventually people will need to get used to it.  But minimize its use outside of that case
 - **Never ignore errors from fixed-point or solvers**.  In the case below, we can just raise an error so it isn't ignored
@@ -508,7 +508,7 @@ end
 ## Dependencies
 
 - **Use well-supported external packages** whenever possible, and never rewrite code that is available in a well-maintained external package (even if it is imperfect)
-- **Do** use `using` where possible (i.e. not `import`), and include the whole package as opposed to selecting only particular functions or types (except selective imports for convergence helpers such as `using SciMLBase: successful_retcode`).
+- **Do** use `using` where possible (i.e. not `import`), and include the whole package as opposed to selecting only particular functions or types (except selective imports such as `using SciMLBase: successful_retcode`, or `import Enzyme, ForwardDiff` when loading AD backend extensions alongside `using DifferentiationInterface` to avoid `gradient`/`jacobian` export conflicts).
 - **Prefer** to keep packages used throughout the lecture at the top of the first block (e.g. `using LinearAlgebra, Parameters`)  but packages used only in a single may have the `using` local to that use to ensure students know which package it comes from
     - If `Plots` is only used lower down in the lecture, then try to have it local to that section to ensure faster loading time.
 - **Always seed random numbers** in order for automated testing to function using `seed!(...)`

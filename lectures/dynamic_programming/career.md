@@ -121,13 +121,13 @@ Evidently $I$, $II$ and $III$ correspond to "stay put", "new job" and "new life"
 
 As in {cite}`Ljungqvist2012`, section 6.5, we will focus on a discrete version of the model, parameterized as follows:
 
-* both $\theta$ and $\epsilon$ take values in the set `linspace(0, B, N)` --- an even grid of $N$ points between $0$ and $B$ inclusive
+* both $\theta$ and $\epsilon$ take values in the set `range(0, B, length = N)` --- an even grid of $N$ points between $0$ and $B$ inclusive
 * $N = 50$
 * $B = 5$
 * $\beta = 0.95$
 
 The distributions $F$ and $G$ are discrete distributions
-generating draws from the grid points `linspace(0, B, N)`.
+generating draws from the grid points `range(0, B, length = N)`.
 
 A very useful family of discrete distributions is the Beta-binomial family,
 with probability mass function
@@ -160,8 +160,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using LaTeXStrings, Plots, Distributions, Random
-
 n = 50
 a_vals = [0.5, 1, 100]
 b_vals = [0.5, 1, 100]
@@ -208,13 +206,14 @@ end
 function T(v, p)
     (; beta, N, theta, epsilon, F_probs, G_probs, F_mean, G_mean) = p
     v3 = G_mean + F_mean + beta * dot(F_probs, v, G_probs)
+    EV_G = [dot(@view(v[i, :]), G_probs) for i in 1:N]
     new_v = similar(v)
     policy = similar(v, Int)
 
     @inbounds for j in 1:N
         for i in 1:N
             v1 = theta[i] + epsilon[j] + beta * v[i, j]
-            v2 = theta[i] + G_mean + beta * dot(@view(v[i, :]), G_probs)
+            v2 = theta[i] + G_mean + beta * EV_G[i]
             v_max, action = findmax((v1, v2, v3))
             new_v[i, j] = v_max
             policy[i, j] = action
@@ -226,9 +225,8 @@ end
 
 The code defines
 
-* a named tuple `CareerWorkerProblem` that
-    * encapsulates all the details of a particular parameterization
-    * implements the Bellman operator $T$
+* a function `CareerWorkerProblem` that returns a named tuple encapsulating all the details of a particular parameterization
+* the Bellman operator `T(v, p)`
 
 In this model, $T$ is defined by $Tv(\theta, \epsilon) = \max\{I, II, III\}$, where
 $I$, $II$ and $III$ are as given in {eq}`eyes`, replacing $V$ with $v$.
@@ -407,9 +405,9 @@ function gen_first_passage_time(optimal_policy)
         if optimal_policy[i, j] == 1 # Stay put
             return t
         elseif optimal_policy[i, j] == 2 # New job
-            j = rand(G)[1]
+            j = rand(G)
         else # New life
-            i, j = rand(F)[1], rand(G)[1]
+            i, j = rand(F), rand(G)
         end
         t += 1
     end
@@ -477,7 +475,7 @@ contour(x_grid, y_grid, optimal_policy', fill = true, levels = lvls,
 contour!(xlabel = L"\theta", ylabel = L"\epsilon")
 annotate!([(1.8, 2.5, text("new life", 14, :white, :center))])
 annotate!([(4.5, 2.5, text("new job", 14, :center))])
-annotate!([(4.0, 4.5, text("stay put", 14, :center))])
+annotate!([(4.4, 4.55, text("stay put", 14, :center))])
 ```
 
 Now, we need only swap out for the new parameters
