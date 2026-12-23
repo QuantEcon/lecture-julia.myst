@@ -66,9 +66,11 @@ Here $p_i$ is the probability of observing wage offer $W_t = w_i$ in the set $w_
 
 The worker is infinitely lived and aims to maximize the expected discounted sum of earnings.
 
-$$
+```{math}
+:label: mccall_objective
+
 \mathbb{E} \sum_{t=0}^{\infty} \beta^t Y_t
-$$
+```
 
 The constant $\beta$ lies in $(0, 1)$ and is called a **discount factor**.
 
@@ -106,7 +108,7 @@ To weigh these two aspects of the decision problem, we need to assign *values* t
 
 To this end, let $V(w)$ be the total lifetime *value* accruing to an unemployed worker who enters the current period unemployed but with wage offer $w$ in hand.
 
-More precisely, $V(w)$ denotes the value of the objective function {eq}`objective` when an agent in this situation makes *optimal* decisions now and at all future points in time.
+More precisely, $V(w)$ denotes the value of the objective function {eq}`mccall_objective` when an agent in this situation makes *optimal* decisions now and at all future points in time.
 
 Of course $V(w)$ is not trivial to calculate because we don't yet know what decisions are optimal and what aren't!
 
@@ -207,7 +209,7 @@ In view of {eq}`odu_pv`, this vector satisfies the nonlinear system of equations
 
 v_i
 = \max \left\{
-        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{i=1}^n v_i p_i
+        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{j=1}^n v_j p_j
     \right\}
 \quad
 \text{for } i = 1, \ldots, n
@@ -229,7 +231,7 @@ Step 2: compute a new vector $v' \in \mathbb R^n$ via
 
 v'_i
 = \max \left\{
-        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{i=1}^n v_i p_i
+        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{j=1}^n v_j p_j
     \right\}
 \quad
 \text{for } i = 1, \ldots, n
@@ -259,7 +261,7 @@ itself via
 
 Tv_i
 = \max \left\{
-        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{i=1}^n v_i p_i
+        \frac{w_i}{1 - \beta}, \, c + \beta \sum_{j=1}^n v_j p_j
     \right\}
 \quad
 \text{for } i = 1, \ldots, n
@@ -430,7 +432,7 @@ end
 
 Note that this checks convergence with `successful_retcode(sol)` and throws an error if it fails.
 
-This coding pattern, where `expression || error("failure)` first checks the expression is true and then moves to the right hand side of the `||` or operator if it is false, is a common pattern in Julia.
+This coding pattern, where `expression || error("failure")` first checks the expression is true and then moves to the right hand side of the `||` or operator if it is false, is a common pattern in Julia.
 
 Let's compute the reservation wage at the default parameters
 
@@ -605,7 +607,7 @@ Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
 ```{code-cell} julia
 function compute_reservation_wage_psi2(c, beta; abstol = 1e-8, maxiters = 500)
     par = (; c, beta, w, p)
-    span = (0.0, (c + maximum(w)) / (1 - beta))
+    span = (min(c, minimum(w)) / (1 - beta), max(c, maximum(w)) / (1 - beta))
     prob = IntervalNonlinearProblem((psi, par) -> T_psi(psi, par) - psi,
                                     span, par)
     sol = solve(prob; abstol, maxiters)

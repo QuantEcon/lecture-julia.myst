@@ -313,7 +313,7 @@ p = plot(wp.x_grid, [phi_policy s_policy sol_V],
          title = [L"$\phi$ policy" L"$s$ policy" "value function"],
          color = [:orange :blue :green],
          xaxis = (L"x", (0.0, maximum(wp.x_grid))),
-         yaxis = ((-0.1, 1.1)), size = (800, 800),
+         size = (800, 800),
          legend = false, layout = (3, 1),
          bottom_margin = Plots.PlotMeasures.Length(:mm, 20))
 ```
@@ -501,10 +501,10 @@ plot(phi_grid, [xbar(phi) * (1 - phi) for phi in phi_grid], color = :blue,
 
 Observe that the maximizer is around 0.6.
 
-This this is similar to the long run value for $\phi$ obtained in
+This is similar to the long run value for $\phi$ obtained in
 exercise 1.
 
-Hence the behaviour of the infinitely patent worker is similar to that
+Hence the behaviour of the infinitely patient worker is similar to that
 of the worker with $\beta = 0.96$.
 
 This seems reasonable, and helps us confirm that our dynamic programming

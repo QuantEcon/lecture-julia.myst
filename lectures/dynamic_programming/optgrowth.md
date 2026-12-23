@@ -342,7 +342,7 @@ w(y)
 = Tw(y)
 = \max_{0 \leq c \leq y}
 \left\{
-    u(c) + \beta \int v^*(f(y - c) z) \phi(dz)
+    u(c) + \beta \int w(f(y - c) z) \phi(dz)
 \right\}
 $$
 
@@ -511,7 +511,7 @@ end
 
 function T(w, p; tol = 1e-10)
     (; y) = p # unpack parameters
-    w_func = LinearInterpolation(y, w)
+    w_func = LinearInterpolation(y, w; extrapolation_bc = Line())
 
     opt = Opt(:LN_BOBYQA, 1)
     opt.xtol_rel = 1e-8
@@ -802,7 +802,7 @@ for beta in beta_vals
     p = OptimalGrowthModel(; beta, s = 0.05)
     initial_w = 5 * log.(p.y)
     sol = solve_optgrowth(initial_w; p)
-    sigma_func = LinearInterpolation(p.y, sol.sigma)
+    sigma_func = LinearInterpolation(p.y, sol.sigma; extrapolation_bc = Line())
     y = simulate_og(sigma_func, p, y0, ts_length)
 
     plot!(plt, 0:(ts_length - 1), y, lw = 2, alpha = 0.6,

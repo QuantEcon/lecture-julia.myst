@@ -1099,10 +1099,10 @@ y1 = f(x1)
 y2 = f(x2)
 
 # check results with isnothing
-if isnothing(y1)
-    println("f($x2) successful")
-else
+if isnothing(y2)
     println("f($x2) failed")
+else
+    println("f($x2) successful")
 end
 ```
 
@@ -1392,7 +1392,7 @@ Given these parameters
   i.e. for each $1 \leq \tau \leq T$ plot
 
 $$
-\frac{1}{\tau}\sum_{t=1}^{\tau}y_T
+\frac{1}{\tau}\sum_{t=1}^{\tau}y_t
 $$
 
 * Simulate $N=200$ paths of the stochastic process above to the $T$,
@@ -1423,10 +1423,10 @@ First, let's simulate data we can use to estimate the parameters
 * Draw $N=50$ values for $x_1, x_2$ from iid normal distributions.
 
 Then, simulate with different $w$
-* Draw a $w$ vector for the `N` values and then `y` from this simulated data if the parameters were $a = 0.1, b = 0.2 c = 0.5, d = 1.0, \sigma = 0.1$.
+* Draw a $w$ vector for the `N` values and then `y` from this simulated data if the parameters were $a = 0.1, b = 0.2, c = 0.5, d = 1.0, \sigma = 0.1$.
 * Repeat that so you have `M = 20` different simulations of the `y` for the `N` values.
 
-Finally, calculate order least squares manually (i.e., put the observables
+Finally, calculate ordinary least squares manually (i.e., put the observables
 into matrices and vectors, and directly use the equations for
 [OLS](https://en.wikipedia.org/wiki/Ordinary_least_squares) rather than a package).
 

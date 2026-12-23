@@ -491,14 +491,14 @@ function simulator(problem; n = 100, p0 = 0.5, rng_seed = 0x12345678,
         decision = 0
 
         while decision == 0
-            draws += 1
-            observation = rand(rng, dist)
-            p_current = posterior_belief(rule.problem, p_current, observation)
-
             if p_current <= rule.beta
                 decision = 2             # choose x1
             elseif p_current >= rule.alpha
                 decision = 1             # choose x0
+            else
+                draws += 1
+                observation = rand(rng, dist)
+                p_current = posterior_belief(rule.problem, p_current, observation)
             end
         end
 
@@ -661,7 +661,7 @@ To quote Abraham Wald,
   parts, say part 1 and part 2, together with the application of the
   rule that the hypothesis be accepted if the observed sample is
   contained in part 2. Part 1 is also called the critical region. Since
-  part 2 is the totality of all samples of size 2 which are not
+  part 2 is the totality of all samples of size $n$ which are not
   included in part 1, part 2 is uniquely determined by part 1. Thus,
   choosing a test procedure is equivalent to determining a critical
   region.
@@ -719,7 +719,7 @@ Wald notes that
 - one critical region $W$ is more desirable than another if it
   has smaller values of $\alpha$ and $\beta$. Although
   either $\alpha$ or $\beta$ can be made arbitrarily small
-  by a proper choice of the critical region $W$, it is possible
+  by a proper choice of the critical region $W$, it is not possible
   to make both $\alpha$ and $\beta$ arbitrarily small for a
   fixed value of $n$, i.e., a fixed sample size.
 
@@ -729,7 +729,7 @@ Wald summarizes Neyman and Pearson's setup as follows:
   $(z_1, z_2, \ldots, z_n)$ which satisfy the inequality
   
   $$
-  \frac{ f_1(z_1) \cdots f_1(z_n)}{f_0(z_1) \cdots f_1(z_n)} \geq k
+  \frac{ f_1(z_1) \cdots f_1(z_n)}{f_0(z_1) \cdots f_0(z_n)} \geq k
   $$
   is a most powerful critical region for testing the hypothesis
   $H_0$ against the alternative hypothesis $H_1$. The term

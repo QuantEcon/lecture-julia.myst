@@ -869,7 +869,7 @@ Plot the transition dynamics for the rates.
 
 How long does the economy take to converge to its new steady state?
 
-What is the new steady state level of employment?
+What is the new steady state rate of employment?
 
 ### Exercise 2
 
@@ -968,7 +968,7 @@ tags: [remove-cell]
 end
 ```
 
-We see that it takes 20 periods for the economy to converge to it's new
+We see that it takes 20 periods for the economy to converge to its new
 steady state levels.
 
 ### Exercise 2

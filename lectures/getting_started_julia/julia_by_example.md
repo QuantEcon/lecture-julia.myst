@@ -459,7 +459,7 @@ v^{n+1} = f(v^n)
 For this exact `f` function,  we can see the convergence to $v = p/(1-\beta)$ when $|\beta| < 1$ by iterating backwards and taking $n\to\infty$
 
 $$
-v^{n+1} = p + \beta v^n = p + \beta p + \beta^2 v^{n-1} = p \sum_{i=0}^{n-1} \beta^i + \beta^n v_0
+v^{n+1} = p + \beta v^n = p + \beta p + \beta^2 v^{n-1} = \cdots = p \sum_{i=0}^{n} \beta^i + \beta^{n+1} v^0
 $$
 
 To implement the iteration in {eq}`fixed_point_naive`, we start by solving this problem with a `while` loop.
@@ -477,8 +477,8 @@ v_iv = 0.8 # initial condition
 # setup the algorithm
 v_old = v_iv
 normdiff = Inf
-iter = 1
-while normdiff > tolerance && iter <= maxiter
+iter = 0
+while normdiff > tolerance && iter < maxiter
     v_new = p + beta * v_old # the f(v) map
     normdiff = norm(v_new - v_old)
 
@@ -502,16 +502,15 @@ An alternative approach is to use a `for` loop, and check for convergence in eac
 # setup the algorithm
 v_old = v_iv
 normdiff = Inf
-iter = 1
+iter = 0
 for i in 1:maxiter
     v_new = p + beta * v_old # the f(v) map
     normdiff = norm(v_new - v_old)
-    if normdiff < tolerance # check convergence
-        iter = i
+    v_old = v_new
+    iter = i
+    if normdiff <= tolerance # check convergence
         break # converged, exit loop
     end
-    # replace and continue
-    v_old = v_new
 end
 println("Fixed point = $v_old
   |f(x) - x| = $normdiff in $iter iterations")
@@ -529,8 +528,8 @@ function v_fp(beta, p, v_iv, tolerance, maxiter)
     # setup the algorithm
     v_old = v_iv
     normdiff = Inf
-    iter = 1
-    while normdiff > tolerance && iter <= maxiter
+    iter = 0
+    while normdiff > tolerance && iter < maxiter
         v_new = p + beta * v_old # the f(v) map
         normdiff = norm(v_new - v_old)
 
@@ -567,8 +566,8 @@ function fixedpointmap(f, iv, tolerance, maxiter)
     # setup the algorithm
     x_old = iv
     normdiff = Inf
-    iter = 1
-    while normdiff > tolerance && iter <= maxiter
+    iter = 0
+    while normdiff > tolerance && iter < maxiter
         x_new = f(x_old) # use the passed in map
         normdiff = norm(x_new - x_old)
         x_old = x_new
@@ -603,8 +602,8 @@ function fixedpointmap(f, iv; tolerance = 1E-7, maxiter = 1000)
     # setup the algorithm
     x_old = iv
     normdiff = Inf
-    iter = 1
-    while normdiff > tolerance && iter <= maxiter
+    iter = 0
+    while normdiff > tolerance && iter < maxiter
         x_new = f(x_old) # use the passed in map
         normdiff = norm(x_new - x_old)
         x_old = x_new
@@ -1024,8 +1023,8 @@ a = 1 > 2 ? "foo" : "bar"
 Using this construction:
 
 ```{code-cell} julia
-payoff = 0.0
-count = 0.0
+payoff = 0
+count = 0
 
 print("Count = ")
 

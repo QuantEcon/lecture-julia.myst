@@ -154,7 +154,7 @@ This leads us to guess an equilibrium where price is a function $p$ of $y$.
 
 Remarks on the solution method
 
-* Since this is a competitive (read: price taking) model, the consumer will take this function $p$ as .
+* Since this is a competitive (read: price taking) model, the consumer will take this function $p$ as given.
 * In this way we determine consumer behavior given $p$ and then use equilibrium conditions to recover $p$.
 * This is the standard way to solve competitive equilibrum models.
 
@@ -479,7 +479,7 @@ The price must therefore rise to induce the household to consume the entire endo
 
 What happens with a more patient consumer?
 
-Here the orange line corresponds to the previous parameters and the green line is price when $\beta = 0.98$.
+Here the blue line corresponds to the previous parameters and the orange line is the price when $\beta = 0.98$.
 
 (mass_lt_cb)=
 ```{figure} /_static/figures/solution_mass_ex2.png

@@ -873,7 +873,7 @@ one unit of a cum-dividend asset.
 With a constant, non-random dividend stream $d_t = d > 0$, what is the equilibrium
 price of a cum-dividend asset?
 
-With a growing, non-random dividend process $d_t = g d_t$ where $0 < g \beta < 1$,
+With a growing, non-random dividend process $d_{t+1} = g d_t$ where $0 < g \beta < 1$,
 what is the equilibrium price of a cum-dividend asset?
 
 ### Exercise 2
@@ -883,7 +883,7 @@ Consider the following primitives
 ```{code-cell} julia
 n = 5
 P = fill(0.0125, n, n) + (0.95 - 0.0125)I
-s = [1.05, 1.025, 1.0, 0.975, 0.95]
+s = [0.95, 0.975, 1.0, 1.025, 1.05]
 gamma = 2.0
 beta = 0.94
 zeta = 1.0
@@ -936,7 +936,7 @@ $$
 
 Write a function that computes $w_k$ for any given $k$.
 
-Compute the value of the option with `k = 5` and `k = 25` using parameter values as in Exercise 1.
+Compute the value of the option with `k = 5` and `k = 25` using parameter values as in Exercise 2.
 
 Is one higher than the other?  Can you give intuition?
 
@@ -1029,11 +1029,11 @@ end
 ```
 
 ```{code-cell} julia
-p = plot(title = "Value Finite Horizon Call Option", xlabel = L"t",
+p = plot(title = "Value Finite Horizon Call Option", xlabel = L"x",
          ylabel = "value")
 for k in [5, 25]
     w = finite_horizon_call_option(ap, zeta, p_s, k)
-    plot!(w; label = L"k = %$k")
+    plot!(ap.x, vec(w); label = L"k = %$k")
 end
 p
 ```
