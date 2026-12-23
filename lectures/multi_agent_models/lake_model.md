@@ -650,7 +650,7 @@ function T_mccall(x, par)
 end
 
 function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
-                            alg = NewtonRaphson(), abstol = 1e-6,
+                            alg = NewtonRaphson(), abstol = 1e-10,
                             maxiters = 500)
     (; alpha, beta, sigma, c, gamma, w, u, w_probs) = mcm
 
@@ -665,12 +665,16 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
     V = sol.u[1:(end - 1)]
     U = sol.u[end]
 
-    # compute the reservation wage
+    # compute the reservation wage (interpolating across the marginal bin)
     w_bar_index = searchsortedfirst(V .- U, 0.0)
-    if w_bar_index >= length(w) # if this is true, you never want to accept
+    if w_bar_index > length(w) # if this is true, you never want to accept
         w_bar = Inf
+    elseif w_bar_index == 1
+        w_bar = -Inf
     else
-        w_bar = w[w_bar_index] # otherwise, return the number
+        i = w_bar_index
+        frac = (U - V[i - 1]) / (V[i] - V[i - 1])
+        w_bar = w[i - 1] + frac * (w[i] - w[i - 1])
     end
 
     # return a NamedTuple, so we can select values by name
@@ -693,13 +697,19 @@ Now let's compute and plot welfare, employment, unemployment, and tax revenue as
 function of the unemployment compensation rate
 
 ```{code-cell} julia
+# fraction of each uniform wage bin [w_i - dw/2, w_i + dw/2] with w >= w_bar
+function acceptance_weights(w, w_bar)
+    dw = w[2] - w[1]
+    return [clamp((w_i + dw / 2 - w_bar) / dw, 0.0, 1.0) for w_i in w]
+end
+
 function compute_optimal_quantities(c_pretax, tau; w_probs, sigma, gamma, beta,
                                     alpha, w_pretax)
     mcm = mccall_model(; alpha, beta, gamma, sigma, w_probs, c = c_pretax - tau,
                        w = w_pretax .- tau)
     w_probs = mcm.w_probs
     (; V, U, w_bar) = solve_mccall_model(mcm)
-    accept_wage = w_pretax .- tau .> w_bar
+    accept_wage = acceptance_weights(w_pretax .- tau, w_bar)
 
     # sum up proportion accepting the wages
     lambda = gamma * dot(w_probs, accept_wage)
@@ -717,9 +727,11 @@ function compute_steady_state_quantities(c_pretax, tau; w_probs, sigma, gamma,
     u_rate, e_rate = lm.x_bar
 
     # compute steady state welfare
-    accept_wage = w_pretax .- tau .> w_bar
-    w = (dot(w_probs, V .* accept_wage)) / dot(w_probs, accept_wage)
-    welfare = e_rate .* w + u_rate .* U
+    accept_wage = acceptance_weights(w_pretax .- tau, w_bar)
+    accept_prob = dot(w_probs, accept_wage)
+    w = accept_prob > 0 ?
+        dot(w_probs, max.(V, U) .* accept_wage) / accept_prob : 0.0
+    welfare = e_rate * w + u_rate * U
 
     return u_rate, e_rate, welfare
 end
@@ -739,6 +751,7 @@ function find_balanced_budget_tax(c_pretax; w_probs, sigma, gamma, beta, alpha,
                                     (0.0, 0.9 * c_pretax), p)
     sol = solve(prob)
     successful_retcode(sol) || error("Failed to converge")
+    @assert abs(sol.resid) < 1e-6
     return sol.u
 end
 ```
@@ -817,10 +830,10 @@ The level that maximizes steady state welfare is approximately 62.
 tags: [remove-cell]
 ---
 @testset begin
-    @test tau_vec[2] ≈ 0.859664806251665
-    @test u_vec[10] ≈ 0.22587607040020583
-    @test e_vec[4] ≈ 0.8527180941230578
-    @test welfare_vec[30] ≈ 49.0740554645904  # canary: mid-range welfare from McCall + lake + budget solver chain
+    @test tau_vec[2] ≈ 0.8407483758087604
+    @test u_vec[10] ≈ 0.21997091884733075
+    @test e_vec[4] ≈ 0.8553361138910475
+    @test welfare_vec[30] ≈ 49.08349379460962  # canary: mid-range welfare from McCall + lake + budget solver chain
 end
 ```
 

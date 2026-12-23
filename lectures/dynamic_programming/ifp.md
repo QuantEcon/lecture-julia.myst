@@ -584,7 +584,7 @@ The figure shows that higher interest rates boost savings and hence suppress con
 
 Now let's consider the long run asset levels held by households.
 
-We'll take r = 0.03 and otherwise use default parameters.
+We'll take `r = 0.03` and `grid_max = 4`, and otherwise use default parameters.
 
 The following figure is a 45 degree diagram showing the law of motion for assets when consumption is optimal
 
@@ -628,7 +628,7 @@ $$
 a' = h(a, z) := R a + z - c^*(a, z)
 $$
 
-when income $z$ takes its high and low values respectively.
+when income $z$ takes its low and high values respectively.
 
 The dashed line is the 45 degree line.
 
@@ -679,8 +679,8 @@ The horizontal axis is aggregate capital computed as the mean of the stationary 
 
 Exercise 4 is to replicate the figure, making use of code from previous exercises.
 
-Try to explain why the measure of aggregate capital is equal to $-b$
-when $r=0$ for both cases shown here.
+Try to explain why the measure of aggregate capital is close to, but slightly
+above, $-b$ (by roughly the same amount) when $r=0$ for both cases shown here.
 
 ## Solutions
 
@@ -739,7 +739,8 @@ for r_val in r_vals
     legends = push!(legends, L"r = %$(round(r_val, digits = 3))")
 end
 
-plot(traces, label = reshape(legends, 1, length(legends)))
+plot(consumer_problem().asset_grid, traces,
+     label = reshape(legends, 1, length(legends)))
 plot!(xlabel = "asset level", ylabel = "Consumption (low income)")
 plot!(legend = :topleft)
 ```
