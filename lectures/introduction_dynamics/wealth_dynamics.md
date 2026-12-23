@@ -173,7 +173,7 @@ This is to be expected, because a higher tail index implies less weight in the t
 
 The definition and interpretation of the Gini coefficient can be found on the corresponding [Wikipedia page](https://en.wikipedia.org/wiki/Gini_coefficient).
 
-A value of 0 indicates perfect equality (corresponding the case where the
+A value of 0 indicates perfect equality (corresponding to the case where the
 Lorenz curve matches the 45 degree line) and a value of 1 indicates complete
 inequality (all wealth held by the richest household).
 
@@ -639,7 +639,7 @@ function simulate_panel_no_turbo(N, T, p)
     return (; w, F, L, gini = gini(w))
 end
 ```
-The `@inbounds` macro ignore bounds checking to gain a few percent increase in speed but is not essential otherwise.
+The `@inbounds` macro ignores bounds checking to gain a few percent increase in speed but is not essential otherwise.
 
 Finally, to see the comparison to a vectorized approach in the style of matlab or numpy,
     

@@ -67,6 +67,16 @@ jobs:
             rm -f "_build/html/_sources/${base}.ipynb"
             echo "Invalidated cache for ${base}"
           done
+          for f in $(git diff --name-only origin/main -- 'lectures/_static/**'); do
+            bn="$(basename "$f")"
+            rm -f "_build/html/_images/${bn}"
+            for md in $(grep -rl "${bn}" lectures/ --include='*.md' || true); do
+              base="${md#lectures/}"
+              base="${base%.md}"
+              rm -f "_build/.doctrees/${base}.doctree" "_build/html/${base}.html"
+              echo "Invalidated cache for ${base} (references ${bn})"
+            done
+          done
       # Build Assets (Download Notebooks and PDF via LaTeX)
       # - name: Build PDF from LaTeX
       #   shell: bash -l {0}

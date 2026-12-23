@@ -90,7 +90,7 @@ The government is benevolent in the sense that its aim is to maximize {eq}`utili
 
 The government is the only domestic actor with access to foreign credit.
 
-Because household are averse to consumption fluctuations, the government will try to smooth consumption by borrowing from (and lending to) foreign creditors.
+Because households are averse to consumption fluctuations, the government will try to smooth consumption by borrowing from (and lending to) foreign creditors.
 
 ### Asset Markets
 
@@ -101,7 +101,7 @@ The bond market has the following features
 * The bond matures in one period and is not state contingent.
 * A purchase of a bond with face value $B'$ is a claim to $B'$ units of the
   consumption good next period.
-* To purchase $B'$  next period costs $q B'$ now, or, what is equivalent.
+* To purchase $B'$ next period costs $q B'$ now, or, what is equivalent,
 * For selling $-B'$ units of next period goods the seller earns $- q B'$ of today's goods
     * if $B' < 0$, then $-q B'$ units of the good are received in the current period, for a promise to repay $-B'$ units next period
     * there is an equilibrium  price function $q(B', y)$ that makes $q$ depend on both $B'$ and $y$
@@ -284,7 +284,7 @@ Here is a more detailed description of our algorithm:
 1. At each pair $(B, y)$,
     * update the value of defaulting $v_d(y)$
     * update the value of continuing $v_c(B, y)$
-1. Update the value function v(B, y), the default rule,  the implied ex ante default probability,  and the price function.
+1. Update the value function $v(B, y)$, the default rule,  the implied ex ante default probability,  and the price function.
 1. Check for convergence. If converged, stop. If not, go to step 2.
 
 We use simple discretization on a grid of asset holdings and income levels.
@@ -543,7 +543,7 @@ The values can be seen in the function ArellanoEconomy shown above.
 
 Details on how to compute the figures are reported as solutions to the exercises.
 
-The first figure shows the bond price schedule and replicates Figure 3 of Arellano, where $y_L$ and $Y_H$ are particular below average and above average values of output $y$
+The first figure shows the bond price schedule and replicates Figure 3 of Arellano, where $y_L$ and $y_H$ are particular below average and above average values of output $y$
 
 ```{figure} /_static/figures/arellano_bond_prices.png
 
@@ -552,7 +552,7 @@ The first figure shows the bond price schedule and replicates Figure 3 of Arella
 * $y_L$ is 5% below the mean of the $y$ grid values
 * $y_H$ is 5% above  the mean of the $y$ grid values
 
-The grid used to compute this figure was relatively coarse (ny, nB = 21, 251) in order to match Arrelano's findings.
+The grid used to compute this figure was relatively coarse (ny, nB = 21, 251) in order to match Arellano's findings.
 
 Here's the same relationships computed on a finer grid (ny, nB = 51, 551)
 
@@ -691,7 +691,7 @@ Draw a heat map for default probability
 
 ```{code-cell} julia
 heatmap(ae.Bgrid[1:(end - 1)],
-        ae.ygrid[2:end],
+        ae.ygrid[1:(end - 1)],
         reshape(clamp.(vec(ae.defprob[1:(end - 1), 1:(end - 1)]), 0, 1), 250,
                 20)')
 plot!(xlabel = L"B^\prime", ylabel = L"y", title = "Probability of default",

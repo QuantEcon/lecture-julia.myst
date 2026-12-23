@@ -156,13 +156,13 @@ This also applies to the $A' A$ operation when forming the normal equations of l
 
 ```{code-cell} julia
 A = sprand(20, 21, 0.3)
-@show nnz(A) / 20^2
+@show nnz(A) / (20 * 21)
 @show nnz(A' * A) / 21^2;
 ```
 
 We see that a 30 percent dense matrix becomes almost full dense after the product is taken.
 
-*Sparsity/Structure is not just for storage*:  Matrix size can sometimes become important (e.g., a 1 million by 1 million tridiagonal matrix needs to store 3 million numbers (i.e., about 6MB of memory), where a dense one requires 1 trillion (i.e., about 1TB of memory)).
+*Sparsity/Structure is not just for storage*:  Matrix size can sometimes become important (e.g., a 1 million by 1 million tridiagonal matrix needs to store 3 million numbers (i.e., about 24MB of memory), where a dense one requires 1 trillion (i.e., about 8TB of memory)).
 
 But, as we will see, the main purpose of considering sparsity and matrix structure is that it enables specialized algorithms, which typically
 have a lower computational order than unstructured dense, or even unstructured sparse, operations.
@@ -195,7 +195,7 @@ benchmark_solve(A_dense, b);
 This example shows what is at stake:  using a structured tridiagonal matrix may be 10-20 times faster than using a sparse matrix, which is 100 times faster than
 using a dense matrix.
 
-In fact, the difference becomes more extreme as the matrices grow.  Solving a tridiagonal system is $O(N)$, while that of a dense matrix without any structure is $O(N^3)$.  The complexity of a sparse solution is more complicated, and scales in part by the `nnz(N)`, i.e., the number of nonzeros.
+In fact, the difference becomes more extreme as the matrices grow.  Solving a tridiagonal system is $O(N)$, while that of a dense matrix without any structure is $O(N^3)$.  The complexity of a sparse solution is more complicated, and scales in part by `nnz(A)`, i.e., the number of nonzeros.
 
 ### Matrix Multiplication
 
@@ -417,7 +417,7 @@ factorize(A) |> typeof
 ```
 
 This factorization is the key to the performance of the `A \ b` in this case.  For Tridiagonal matrices, the
-LU decomposition is $O(N^2)$.
+LU decomposition is $O(N)$.
 
 Finally, just as a dense matrix without any structure uses an LU decomposition to solve a system,
 so will the sparse solvers
@@ -513,7 +513,7 @@ Af = qr(A)
 x = Af.R \ (Matrix(Af.Q)' * b)  # simplified QR solution for least squares
 ```
 
-See [here](https://discourse.julialang.org/t/qr-decomposition-with-julia-how-to/92508/8) for more, thought keep in mind that more specialized algorithm would be more efficient.
+See [here](https://discourse.julialang.org/t/qr-decomposition-with-julia-how-to/92508/8) for more, though keep in mind that a more specialized algorithm would be more efficient.
 
 In some cases, if an LU is not available for a particular matrix structure, the QR factorization
 can also be used to solve systems of equations (i.e., not just LLS).  This tends to be about 2 times slower than the LU
@@ -627,7 +627,7 @@ Q = \begin{bmatrix} -0.1 & 0.1  & 0 & 0 & 0 & 0\\
     \end{bmatrix}
 $$
 
-In the above example, transitions occur only between adjacent states with the same intensity (except for a ``bouncing back'' of the bottom and top states).
+In the above example, transitions occur only between adjacent states with the same intensity (except for a "bouncing back" of the bottom and top states).
 
 Implementing the $Q$ using its tridiagonal structure
 
@@ -871,10 +871,10 @@ There is also a convenience function for generating random banded matrices
 A = brand(7, 7, 3, 1)  # 7x7 matrix, 3 subdiagonals, 1 superdiagonal
 ```
 
-And, of course, specialized algorithms will be used to exploit the structure when solving linear systems.  In particular, the complexity is related to the $O(N P_L P_U)$ for upper and lower bandwidths $P$
+And, of course, specialized algorithms will be used to exploit the structure when solving linear systems.  In particular, the complexity is related to $O(N P_L P_U)$ for lower and upper bandwidths $P_L$ and $P_U$
 
 ```{code-cell} julia
-@show factorize(Symmetric(A)) |> typeof
+@show factorize(A) |> typeof
 A \ rand(7)
 ```
 
@@ -1016,7 +1016,7 @@ A[2, 1] = 100.0
 ```
 
 Instead of allocating a new matrix, you can take a `view` of a matrix, which provides an
-appropriate `AbstractArray` type that doesn't allocate new memory with the `@view` matrix.
+appropriate `AbstractArray` type that doesn't allocate new memory with the `@view` macro.
 
 ```{code-cell} julia
 A = rand(5, 5)
@@ -1145,7 +1145,7 @@ A few more hints:
 
 Here we will calculate the evolution of the pdf of a discrete-time Markov chain, $\psi_t$, given the initial condition $\psi_0$.
 
-Start with a simple symmetric tridiagonal matrix
+Start with a simple tridiagonal transition matrix
 
 ```{code-cell} julia
 N = 100
@@ -1169,7 +1169,7 @@ $$
 
 ### Exercise 2b
 
-With the same setup as in Exercise 2a, do an [eigendecomposition](https://en.wikipedia.org/wiki/Eigendecomposition_of_a_matrix) of `A_transpose`.  That is, use `eigen` to factor the adjoint $A' = Q \Lambda Q^{-1}$, where $Q$ is the matrix of eigenvectors and $\Lambda$ is the diagonal matrix of eigenvalues.  Calculate $Q^{-1}$ from the results.
+With the same setup as in Exercise 2a, do an [eigendecomposition](https://en.wikipedia.org/wiki/Eigendecomposition_of_a_matrix) of `A_adjoint`.  That is, use `eigen` to factor the adjoint $A' = Q \Lambda Q^{-1}$, where $Q$ is the matrix of eigenvectors and $\Lambda$ is the diagonal matrix of eigenvalues.  Calculate $Q^{-1}$ from the results.
 
 Use the factored matrix to calculate the sequence of $\psi_t = (A')^t \psi_0$ using the relationship
 

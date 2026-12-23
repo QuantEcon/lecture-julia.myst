@@ -50,11 +50,11 @@ This lecture covers
 
 * the theory of dynamic programming in a discrete setting, plus examples and
   applications
-* a powerful set of routines for solving discrete DPs from the [QuantEcon code libary](http://quantecon.org/quantecon-jl)
+* a powerful set of routines for solving discrete DPs from the [QuantEcon code library](http://quantecon.org/quantecon-jl)
 
 ### How to Read this Lecture
 
-We use dynamic programming many applied lectures, such as
+We use dynamic programming in many applied lectures, such as
 
 * The {doc}`shortest path lecture <../introduction_dynamics/short_path>`
 * The {doc}`McCall search model lecture <../dynamic_programming/mccall_model>`
@@ -160,7 +160,7 @@ If a decision maker uses  a policy $\sigma \in \Sigma$, then
 
 For each $\sigma \in \Sigma$, define
 
-* $r_{\sigma}$ by $r_{\sigma}(s) := r(s, \sigma(s))$)
+* $r_{\sigma}$ by $r_{\sigma}(s) := r(s, \sigma(s))$
 * $Q_{\sigma}$ by $Q_{\sigma}(s, s') := Q(s, \sigma(s), s')$
 
 Notice that $Q_\sigma$ is a {ref}`stochastic matrix <finite_dp_stoch_mat>` on $S$.
@@ -691,7 +691,7 @@ end
 
 ## Exercises
 
-In the stochastic optimal growth lecture {doc}`dynamic programming lecture <../dynamic_programming/optgrowth>`, we solve a
+In the {doc}`stochastic optimal growth lecture <../dynamic_programming/optgrowth>`, we solve a
 {ref}`benchmark model <benchmark_growth_mod>` that has an analytical solution to check we could replicate it numerically.
 
 The exercise is to replicate this solution using `DiscreteDP`.
@@ -728,7 +728,7 @@ We choose the action to be the amount of capital to save for the next
 period (the state is the capital stock at the beginning of the period).
 Thus the state indices and the action indices are both `1`, ...,
 `grid_size`. Action (indexed by) `a` is feasible at state (indexed
-by) `s` if and only if `grid[a] < f([grid[s])` (zero consumption is
+by) `s` if and only if `grid[a] < f(grid[s])` (zero consumption is
 not allowed because of the log utility).
 
 Thus the Bellman equation is:
@@ -783,7 +783,7 @@ end
 ```{code-cell} julia
 using SparseArrays
 
-Q = spzeros(L, grid_size) # Formerly spzeros
+Q = spzeros(L, grid_size)
 
 for i in 1:L
     Q[i, a_indices[i]] = 1
@@ -917,13 +917,13 @@ function iteration and modified policy function iteration are much
 faster than value function iteration.
 
 ```{code-cell} julia
-@benchmark results = solve(ddp, PFI)
-results = solve(ddp, PFI);
+results = solve(ddp, PFI)
+@benchmark solve($ddp, PFI)
 ```
 
 ```{code-cell} julia
-@benchmark res1 = solve(ddp, VFI, max_iter = 500, epsilon = 1e-4)
-res1 = solve(ddp, VFI, max_iter = 500, epsilon = 1e-4);
+res1 = solve(ddp, VFI, max_iter = 500, epsilon = 1e-4)
+@benchmark solve($ddp, VFI, max_iter = 500, epsilon = 1e-4)
 ```
 
 ```{code-cell} julia
@@ -944,8 +944,8 @@ end
 ```
 
 ```{code-cell} julia
-@benchmark res2 = solve(ddp, MPFI, max_iter = 500, epsilon = 1e-4)
-res2 = solve(ddp, MPFI, max_iter = 500, epsilon = 1e-4);
+res2 = solve(ddp, MPFI, max_iter = 500, epsilon = 1e-4)
+@benchmark solve($ddp, MPFI, max_iter = 500, epsilon = 1e-4)
 ```
 
 ```{code-cell} julia
@@ -1081,7 +1081,7 @@ for beta in discount_factors
     ddp0.beta = beta
     res0 = solve(ddp0, PFI)
     k_path_ind = simulate(res0.mc, sample_size, init = k_init_ind)
-    k_path = grid[k_path_ind .+ 1]
+    k_path = grid[k_path_ind]
     push!(k_paths, k_path)
     push!(labels, L"\beta = %$beta")
 end
@@ -1101,9 +1101,9 @@ tags: [remove-cell]
 ---
 @testset "Final Tests" begin
     @test k_init_ind == 26
-    @test k_paths[3][2] ≈ 0.14829751903807614
-    @test k_paths[2][5] ≈ 0.21242574348697396
-    @test k_paths[1][7] ≈ 0.20841772945891784
+    @test k_paths[3][2] ≈ 0.14428950501002005
+    @test k_paths[2][5] ≈ 0.20841772945891784
+    @test k_paths[1][7] ≈ 0.20440971543086173
 end
 ```
 
