@@ -267,7 +267,7 @@ To see this workflow, we will make an external modification and bring the change
 
 Start in the GitHub webpage for your repository and choose the `README.md` file.
 
-You can edit this online by choosing the pen icon, or on some platforms by just typing a `.` and it will open in an online version of VS Code on that repository (which can also be accessed by a change in the url from `github.com` to `github.dev`, e.g.  `https://github.come/USERNAME/example_repository/blob/main/README.md` to  `https://github.dev/USERNAME/example_repository/blob/main/README.md`)
+You can edit this online by choosing the pen icon, or on some platforms by just typing a `.` and it will open in an online version of VS Code on that repository (which can also be accessed by a change in the url from `github.com` to `github.dev`, e.g.  `https://github.com/USERNAME/example_repository/blob/main/README.md` to  `https://github.dev/USERNAME/example_repository/blob/main/README.md`)
 
 Here is what that UI looks like in that case after editing the text and choosing the Git pane on the webpage (just as in any other VS Code installation)
 
@@ -286,7 +286,7 @@ Notice that the direction of the arrow is the opposite of when we made local mod
 
 But before we pull these changes, we will show how Git can automatically merge them (often on the same file, but at different lines of code).
 
-On your local VS Code, open the `README.txt` and change the title from `# example_repository` to `# example_repository_modified`.  Then save and commit this change with a commit message such as `Local Modification`.  It is important that you modified the top line, and not the same one that you changed in the online editor.
+On your local VS Code, open the `README.md` and change the title from `# example_repository` to `# example_repository_modified`.  Then save and commit this change with a commit message such as `Local Modification`.  It is important that you modified the top line, and not the same one that you changed in the online editor.
 
 You will notice that at the bottom it now shows one commit coming from the server, and one going back up.
 
@@ -350,10 +350,6 @@ Then in your desktop, change the same line of code and commit it, but don't push
 
 As before, at the bottom of the window, it shows a commit going to the server, and another coming down.  Click on that button to push and pull the changes.
 
-```{figure} /_static/figures/vs-code-edits-14.png
-:width: 75%
-```
-
 As expected, it was unable to automatically merge the changes, and requires manual intervention to merge.
 
 It should bring you to the editor to deal with these [merge conflicts](https://code.visualstudio.com/docs/editor/versioncontrol#_merge-conflicts)
@@ -362,7 +358,7 @@ It should bring you to the editor to deal with these [merge conflicts](https://c
 :width: 100%
 ```
 
-Since the change on the server occured before your local change, you will need to address this conflict before pushing your change.  While you can manually modify the files, the user interface lets you navigate and choose which changes to accept.
+Since the change on the server occurred before your local change, you will need to address this conflict before pushing your change.  While you can manually modify the files, the user interface lets you navigate and choose which changes to accept.
 
 In that view, choose "Accept Current Change" within the editing screen, and right above the line of code that is highlighted.  This will use your local change and overwrite the one of the server.  Or choose "Accept Incoming Change" to use the server's version.
 

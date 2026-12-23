@@ -447,12 +447,12 @@ function vfi!(ae; tol = 1e-8, maxit = 10000)
     while dist > tol && it < maxit
         it += 1
 
-        # compute expectations for this iterations
-    # (we need P' because of order value function dimensions)
+        # compute expectations for this iteration
+        # (we need P' because of the order of value function dimensions)
         copyto!(V_upd, ae.vf)
-    EV = ae.vf * Pt
-    EVd = ae.vd * Pt
-    EVc = ae.vc * Pt
+        EV = ae.vf * Pt
+        EVd = ae.vd * Pt
+        EVc = ae.vc * Pt
 
         # update value function
         one_step_update!(ae, EV, EVd, EVc)
@@ -720,15 +720,14 @@ titles = ["Output", "Foreign assets", "Bond price"]
 
 plots = plot(layout = (3, 1), size = (700, 800))
 
-# Plot the three variables, and for each each variable shading the period(s) of default
+# Plot the three variables, and for each variable shade the period(s) of default
 # in grey
 for i in 1:3
     plot!(plots[i], 1:T, y_vals[i], title = titles[i], xlabel = "time",
           label = "", lw = 2)
-    for j in 1:length(def_start)
-        plot!(plots[i], [def_start[j], def_end[j]], fill(maximum(y_vals[i]), 2),
-              fillrange = [extrema(y_vals[i])...], fcolor = :grey, falpha = 0.3,
-              label = "")
+    for j in eachindex(def_start)
+        vspan!(plots[i], [def_start[j], def_end[j]], color = :grey, alpha = 0.3,
+               label = "")
     end
 end
 

@@ -702,8 +702,8 @@ These were written jointly by Max Huber and Daisuke Oyama.
 
 ### Setup
 
-Details of the model can be found in [the
-lecture](https://julia.quantecon.org/dynamic_programming/optgrowth.html). As in the lecture,
+Details of the model can be found in {doc}`the
+lecture <optgrowth>`. As in the lecture,
 we let $f(k) = k^{\alpha}$ with $\alpha = 0.65$,
 $u(c) = \log c$, and $\beta = 0.95$.
 
@@ -1058,9 +1058,8 @@ end
 
 ### Dynamics of the capital stock
 
-Finally, let us work on [Exercise
-2](https://julia.quantecon.org/dynamic_programming/optgrowth.html#Exercise-1), where we plot
-the trajectories of the capital stock for three different discount
+Finally, as in {ref}`Exercise 1 of the optimal growth lecture <og_ex1>`, let us
+plot the trajectories of the capital stock for three different discount
 factors, $0.9$, $0.94$, and $0.98$, with initial
 condition $k_0 = 0.1$.
 
