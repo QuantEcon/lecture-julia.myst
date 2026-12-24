@@ -177,7 +177,7 @@ function coleman_egm(g, k_grid, beta, u_prime, u_prime_inv, f, f_prime,
 
     # Update policy function and return
     # Anchor at (0, 0) so linear interpolation on (0, y[1]) stays feasible
-    Kg = LinearInterpolation([zero(eltype(y)); y], [zero(eltype(c)); c],
+    Kg = linear_interpolation([zero(eltype(y)); y], [zero(eltype(c)); c],
                              extrapolation_bc = Line())
     Kg_f(x) = Kg(x)
     return Kg_f
@@ -197,7 +197,7 @@ end
 
 function K(g, grid, beta, u_prime, f, f_prime, shocks;
            opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
-    g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
+    g_func = linear_interpolation(grid, g, extrapolation_bc = Line())
     Kg = similar(g)
 
     # solve for updated consumption value

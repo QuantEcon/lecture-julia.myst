@@ -483,7 +483,7 @@ f(x) = 2 .* cos.(6x) .+ sin.(14x) .+ 2.5
 c_grid = 0:0.2:1
 f_grid = range(0, 1, length = 150)
 
-Af = LinearInterpolation(c_grid, f(c_grid))
+Af = linear_interpolation(c_grid, f(c_grid))
 
 plt = plot(xlim = (0, 1), ylim = (0, 6))
 plot!(plt, f, f_grid, color = :blue, lw = 2, alpha = 0.8,
@@ -511,7 +511,7 @@ end
 
 function T(w, p; opt_lb = 1e-10, xtol_rel = 1e-8)
     (; y) = p # unpack parameters
-    w_func = LinearInterpolation(y, w; extrapolation_bc = Line())
+    w_func = linear_interpolation(y, w; extrapolation_bc = Line())
 
     # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
     opt = Opt(:LN_BOBYQA, 1)
@@ -797,7 +797,7 @@ for beta in beta_vals
     p = OptimalGrowthModel(; beta, s = 0.05)
     initial_w = 5 * log.(p.y)
     sol = solve_optgrowth(initial_w; p)
-    sigma_func = LinearInterpolation(p.y, sol.sigma; extrapolation_bc = Line())
+    sigma_func = linear_interpolation(p.y, sol.sigma; extrapolation_bc = Line())
     y = simulate_og(sigma_func, p, y0, ts_length)
 
     plot!(plt, 0:(ts_length - 1), y, lw = 2, alpha = 0.6,

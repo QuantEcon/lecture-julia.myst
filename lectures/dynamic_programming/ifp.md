@@ -419,7 +419,7 @@ function T(v, p; opt_lb = 1e-8, xtol_rel = 1e-8)
     z_idx = 1:length(z_vals)
 
     # value function when the shock index is z_i
-    vf = LinearInterpolation((asset_grid, z_idx), v;
+    vf = linear_interpolation((asset_grid, z_idx), v;
                              extrapolation_bc = Interpolations.Flat())
     # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
     opt = Opt(:LN_BOBYQA, 1)
@@ -466,7 +466,7 @@ function K(c, p; opt_lb = 1e-8, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
     gam = R * beta
 
     # policy function when the shock index is z_i
-    cf = LinearInterpolation((asset_grid, z_idx), c;
+    cf = linear_interpolation((asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())
 
     out = similar(c)
@@ -773,7 +773,7 @@ function compute_asset_series(cp, T = 500_000; alg = Broyden(; alpha = -1.0),
     successful_retcode(sol) || error("Failed to converge")
     c = sol.u
 
-    cf = LinearInterpolation((cp.asset_grid, z_idx), c;
+    cf = linear_interpolation((cp.asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())
 
     a = zeros(T + 1)

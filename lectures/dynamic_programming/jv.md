@@ -249,7 +249,7 @@ end
 
 function T(V, p)
     (; choices, x_grid) = p
-    Vf = LinearInterpolation(x_grid, V, extrapolation_bc = Line())
+    Vf = linear_interpolation(x_grid, V, extrapolation_bc = Line())
 
     # Pre-allocate output arrays
     new_V = similar(V)
@@ -415,8 +415,8 @@ sol_V2 = sol2.u
 (; s_policy, phi_policy) = T(sol_V2, wp)
 
 # Turn the policy function arrays into linear interpolants
-s = LinearInterpolation(wp.x_grid, s_policy, extrapolation_bc = Line())
-phi = LinearInterpolation(wp.x_grid, phi_policy, extrapolation_bc = Line())
+s = linear_interpolation(wp.x_grid, s_policy, extrapolation_bc = Line())
+phi = linear_interpolation(wp.x_grid, phi_policy, extrapolation_bc = Line())
 
 h_func(x, b, U) = (1 - b) * G(x, phi(x)) + b * max(G(x, phi(x)), U)
 ```

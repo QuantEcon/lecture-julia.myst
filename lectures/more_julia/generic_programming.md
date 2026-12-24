@@ -694,7 +694,7 @@ Similarly, the result of interpolating data is also a function
 ```{code-cell} julia
 x = 0.0:0.2:1.0
 f(x) = x^2
-f_int = LinearInterpolation(x, f.(x))  # interpolates the coarse grid
+f_int = linear_interpolation(x, f.(x))  # interpolates the coarse grid
 @show f_int(1.0)  # call like a function
 
 plotfunctions(f_int)  # same generic function

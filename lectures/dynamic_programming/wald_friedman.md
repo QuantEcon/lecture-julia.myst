@@ -411,7 +411,7 @@ function and the associated decision rule.
 ```{code-cell} julia
 function T(v, params)
     (; belief_grid, L0, L1) = params
-    vf = LinearInterpolation(belief_grid, v, extrapolation_bc = Flat())
+    vf = linear_interpolation(belief_grid, v, extrapolation_bc = Flat())
     out = similar(v)
 
     for (i, p) in enumerate(belief_grid)
@@ -436,7 +436,7 @@ function decision_rule(params; alg = Broyden(; alpha = -1.0),
                        verbose = false)
     values = value_iteration(params; alg, abstol, maxiters)
     (; belief_grid, L0, L1) = params
-    vf = LinearInterpolation(belief_grid, values, extrapolation_bc = Flat())
+    vf = linear_interpolation(belief_grid, values, extrapolation_bc = Flat())
     actions = similar(belief_grid, Int)
 
     for (i, p) in enumerate(belief_grid)

@@ -274,7 +274,7 @@ end
 
 function res_wage_operator(phi, p)
     (; f, g, beta, c, pi_grid, quad_nodes, quad_weights) = p
-    phi_f = LinearInterpolation(pi_grid, phi, extrapolation_bc = Line())
+    phi_f = linear_interpolation(pi_grid, phi, extrapolation_bc = Line())
     out = similar(phi)
 
     for (i, _pi) in enumerate(pi_grid)

@@ -398,7 +398,7 @@ end
 
 function K(g, grid, beta, u_prime, f, f_prime, shocks;
            opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
-    g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
+    g_func = linear_interpolation(grid, g, extrapolation_bc = Line())
     Kg = similar(g)
 
     # solve for updated consumption value
@@ -428,7 +428,7 @@ end
 
 function T(w, grid, beta, u, f, shocks; opt_lb = 1e-10, xtol_rel = 1e-8)
     # apply linear interpolation to w
-    w_func = LinearInterpolation(grid, w, extrapolation_bc = Line())
+    w_func = linear_interpolation(grid, w, extrapolation_bc = Line())
     Tw = similar(w)
     sigma = similar(w)
 
