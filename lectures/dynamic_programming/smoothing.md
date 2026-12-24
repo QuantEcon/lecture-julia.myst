@@ -389,26 +389,25 @@ end
 function consumption_incomplete(cp; N_simul = 150)
     (; beta, P, y, b0) = cp
 
-  # simulate Markov state indices
-  function simulate_markov_chain(P, X_0, T)
-    N = size(P, 1)
-    num_chains = length(X_0)
-    P_dist = [Categorical(P[i, :]) for i in 1:N]
-    X = zeros(Int, num_chains, T + 1)
-    X[:, 1] .= X_0
-    for t in 1:T
-      for n in 1:num_chains
-        X[n, t + 1] = rand(P_dist[X[n, t]])
-      end
+    # simulate Markov state indices
+    function simulate_markov_chain(P, X_0, T)
+        N = size(P, 1)
+        num_chains = length(X_0)
+        P_dist = [Categorical(P[i, :]) for i in 1:N]
+        X = zeros(Int, num_chains, T + 1)
+        X[:, 1] .= X_0
+        for t in 1:T
+            for n in 1:num_chains
+                X[n, t + 1] = rand(P_dist[X[n, t]])
+            end
+        end
+        return X
     end
-    return X
-  end
 
     # useful variables
-    y = y
     v = inv(I - beta * P) * y
 
-  s_path = vec(simulate_markov_chain(P, [1], N_simul - 1))
+    s_path = vec(simulate_markov_chain(P, [1], N_simul - 1))
 
     # store consumption and debt path
     b_path, c_path = ones(N_simul + 1), ones(N_simul)
@@ -628,7 +627,9 @@ plot(plt_cons, plt_debt, layout = (1, 2), size = (800, 400))
 tags: [remove-cell]
 ---
 @testset "First Plot Tests" begin
-    @test s_path[1] == 1
+    # the path starts in the initial state
+    @test consumption_incomplete(ConsumptionProblem(0.96, [2.0, 1.5], 3.0, [0.0 1.0; 1.0 0.0]),
+                                 N_simul = 3)[4] == [1, 2, 1]
     @test c_path[4] ≈ 1.7436363636363648
     @test debt_path[2] ≈ 2.837662337662339
     @test debt_complete ≈ [3.0, 2.188311688311688]

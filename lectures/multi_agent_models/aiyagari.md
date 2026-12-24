@@ -317,6 +317,7 @@ tags: [remove-cell]
     @test a_vals[4] ≈ 0.3015075377869347
     @test a_star[4] ≈ 0.2010050252246231
     @test results.v[4] ≈ -27.48291672016239
+    @test results.num_iter == 14
     @test z_vals ≈ [0.1, 1.0]
     @test results.v[end] ≈ 4.643796227930035
     @test a_star[end, 1] ≈ 19.29648241206382
@@ -348,7 +349,7 @@ function stationary_distributions(P)
 end
 
 # Calculate supply of capital for a given r
-function prices_to_capital_stock(r; beta, A, N, alpha, delta, a_max)
+function prices_to_capital_stock(r; beta, A, alpha, delta, a_max)
     # Create an instance of Household given the parameters
 
     # Calculate the equilibrium wages
@@ -384,10 +385,10 @@ beta = 0.96
 delta = 0.05
 a_max = 20.0
 
-prices_to_capital_stock(r_vals[1]; A, N, alpha, beta, delta, a_max)
+prices_to_capital_stock(r_vals[1]; A, alpha, beta, delta, a_max)
 
 # Compute supply of capital
-k_vals = prices_to_capital_stock.(r_vals; A, N, alpha, beta, delta, a_max)
+k_vals = prices_to_capital_stock.(r_vals; A, alpha, beta, delta, a_max)
 
 r_inverse_demand_vals = r_inverse_demand.(k_vals; A, N, alpha, delta)
 
@@ -408,6 +409,5 @@ tags: [remove-cell]
     @test k_vals[end] ≈ 12.566683133027787
     @test r_inverse_demand_vals[end] ≈ 0.010539118730251179
     @test k_vals[10] ≈ 5.258518161677303 # canary
-    @test results.num_iter == 14
 end
 ```

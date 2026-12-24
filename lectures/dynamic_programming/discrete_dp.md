@@ -429,7 +429,7 @@ using Test
 SimpleOG(; B = 10, M = 5, alpha = 0.5, beta = 0.9) = (; B, M, alpha, beta)
 
 function transition_matrices(g)
-    (; B, M, alpha, beta) = g
+    (; B, M, alpha) = g
     u(c) = c^alpha
     n = B + M + 1
     m = M + 1
@@ -462,7 +462,7 @@ In case the preceding code was too concise, we can see a more verbose form
 tags: [output_scroll]
 ---
 function verbose_matrices(g)
-    (;B, M, alpha, beta) = g
+    (; B, M, alpha) = g
     u(c) = c^alpha
 
     #Matrix dimensions. The +1 is due to the 0 state.

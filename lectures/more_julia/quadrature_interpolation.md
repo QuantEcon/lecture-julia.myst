@@ -34,7 +34,7 @@ In this section we will explore the related concepts of quadrature, interpolatio
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "Plots", "QuadGK", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Distributions
+using LinearAlgebra, Statistics, Distributions, Random
 using QuadGK, FastGaussQuadrature, SpecialFunctions
 using Interpolations, Plots
 ```
@@ -52,7 +52,6 @@ Julia's [Integrals.jl](https://github.com/SciML/Integrals.jl) provides a unified
 A high accuracy solution for calculating numerical integrals is [QuadGK](https://github.com/JuliaMath/QuadGK.jl).
 
 ```{code-cell} julia
-using QuadGK
 @show value, tol = quadgk(cos, -2π, 2π);
 ```
 
@@ -210,8 +209,6 @@ Unpaired i.i.d. Rademacher draws leave coordinate sample means $\frac{1}{M}\sum_
 Both unstratified variants revert to $O(N^{-1} M^{-1})$ variance while still incurring discrete-support bias.
 
 ```{code-cell} julia
-using Random
-
 function draw_samples(N, M, scheme = :raw)
     if scheme == :raw
         return randn(N, M)
@@ -555,9 +552,6 @@ Let's start with the univariate case.
 We begin by creating some data points, using a sine function
 
 ```{code-cell} julia
-using Interpolations
-using Plots
-
 x = -7:7 # x points, coase grid
 y = sin.(x) # corresponding y points
 
@@ -739,11 +733,15 @@ end
 ---
 tags: [remove-cell]
 ---
-using Test
 @testset "Tauchen" begin
     @test x ≈ [1.3117527983883148, 1.6558763991941576, 2.0,
                2.344123600805843, 2.688247201611686]
     @test sum(P, dims = 2) ≈ ones(N)
+    # interval probabilities evaluated directly on the grid for X
+    d = x[2] - x[1]
+    F(j, n, s) = cdf(Normal(mu + rho * x[n], sigma), x[j] + s * d / 2)
+    @test P ≈ [j == 1 ? F(1, n, 1) : j == N ? 1 - F(N, n, -1) : F(j, n, 1) - F(j, n, -1)
+               for n in 1:N, j in 1:N]
     @test P[1, 1] ≈ 0.8490507777857362
     @test P[2, 3] ≈ 0.08433358344204878
     @test P[4, 5] ≈ 0.019473727871012647

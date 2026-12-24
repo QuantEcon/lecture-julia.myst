@@ -297,8 +297,6 @@ The first two rows of of the table report $p_a(s)$ and $p_b(s)$.
 Here's a function that can be used to compute these values
 
 ```{code-cell} julia
-using LinearAlgebra
-
 function price_single_beliefs(transition, dividend_payoff;
                               beta = 0.75)
     # First compute inverse piece
@@ -427,7 +425,7 @@ Here's code to solve for $\bar p$, $\hat p_a$ and $\hat p_b$ using the iterative
 function price_optimistic_beliefs(transitions,
                                   dividend_payoff;
                                   beta = 0.75, max_iter = 50000,
-                                  tol = 1e-16)
+                                  tol = 1e-12)
 
     # We will guess an initial price vector of [0, 0]
     p_new = [0, 0]
@@ -440,7 +438,7 @@ function price_optimistic_beliefs(transitions,
         p_new = beta * temp
 
         # If we succed in converging, break out of for loop
-        if maximum(sqrt, ((p_new - p_old) .^ 2)) < 1e-12
+        if maximum(sqrt, ((p_new - p_old) .^ 2)) < tol
             break
         end
     end
@@ -494,7 +492,7 @@ Here's code to solve for $\check p$ using iteration
 
 ```{code-cell} julia
 function price_pessimistic_beliefs(transitions, dividend_payoff; beta = 0.75,
-                                   max_iter = 50000, tol = 1e-16)
+                                   max_iter = 50000, tol = 1e-12)
     # We will guess an initial price vector of [0, 0]
     p_new = [0, 0]
     p_old = [10.0, 10.0]
@@ -506,7 +504,7 @@ function price_pessimistic_beliefs(transitions, dividend_payoff; beta = 0.75,
         p_new = beta * temp
 
         # If we succed in converging, break out of for loop
-        if maximum(sqrt, ((p_new - p_old) .^ 2)) < 1e-12
+        if maximum(sqrt, ((p_new - p_old) .^ 2)) < tol
             break
         end
     end
@@ -628,7 +626,8 @@ opt_vals = price_optimistic_beliefs([qa, qb], dividendreturn)
   @test opt_vals[3] ≈ [1.6923076923049891, 2.076923076920374]
   @test price_optimistic_beliefs([qb, qa], dividendreturn)[1] ≈ opt_vals[1]
   @test price_pessimistic_beliefs([qa, qb], dividendreturn) ≈ [1.0, 1.0]
-  @test price_pessimistic_beliefs([qb, qa], dividendreturn) ≈ [1.0, 1.0]
+  @test price_pessimistic_beliefs([qa, qopt], dividendreturn) ≈ price_valsA
+  @test price_pessimistic_beliefs([qopt, qa], dividendreturn) ≈ price_valsA
 end
 ```
 

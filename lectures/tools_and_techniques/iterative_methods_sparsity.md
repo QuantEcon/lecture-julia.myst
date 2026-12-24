@@ -766,7 +766,7 @@ tags: [remove-cell]
 end
 ```
 
-The `τ` parameter determines the degree of the LU decomposition to conduct, providing a tradeoff between preconditioner and solve speed.
+The `τ` parameter is the threshold below which entries of the LU decomposition are dropped, providing a tradeoff between preconditioner and solve speed.
 
 With other preconditioners (e.g., `Diagonal(A)`), we may save only one or two iterations.  Keep in mind,
 however, to consider the cost of the preconditioning process in your problem.

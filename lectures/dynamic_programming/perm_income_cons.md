@@ -318,7 +318,7 @@ The reason is that it drops out of the Euler equation for consumption.
 
 In what follows we set it equal to zero.
 
-### The exogenous noinfinancial income process
+### The exogenous nonfinancial income process
 
 First we create the objects for the optimal linear regulator
 
@@ -573,12 +573,6 @@ end
 
 function consumption_income_debt_figure(bsim, csim, ysim)
 
-    # get T
-    T = size(bsim, 2)
-
-    # create first figure
-    xvals = 1:T
-
     # plot consumption and income
     plt_1 = plot(csim[1, :], label = L"c", color = :blue, lw = 2)
     plot!(plt_1, ysim[1, :], label = L"y", color = :green, lw = 2)
@@ -606,7 +600,6 @@ function consumption_debt_fanchart(csim, cons_mean, cons_var,
     c95 = 1.96 * sqrt.(cons_var)
 
     # create percentiles of cross-section distributions
-    dmean = mean(debt_mean)
     d90 = 1.65 * sqrt.(debt_var)
     d95 = 1.96 * sqrt.(debt_var)
 

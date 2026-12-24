@@ -587,7 +587,7 @@ Similarly, the Gini coefficient shows that greater volatility increases inequali
 
 In this case, the divergence occurs as the $\alpha < 1$ condition begins to fail because high volatility increases mean rate of return, leading to explosive savings behavior.
 
-### Parallelization and Vectorization
+### Loops and Vectorization
 
 Note that the simulation above is written in a loop rather than vectorized in a Matlab or Python style.  Loops are perfectly fine, and often have higher-performance, in Julia and other compiled languages.
 
