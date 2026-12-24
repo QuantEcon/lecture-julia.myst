@@ -632,7 +632,7 @@ tags: [remove-cell]
 @testset "Solution 1 Tests" begin
     @test length(xgrid) == 200 && xgrid[1] ≈ 5.0 && xgrid[end] ≈ 12.0
     @test densities[4, 1] ≈ 0.006048628905320978
-    @test densities[150, 5] ≈ 0.08048281174920816  # canary: depends on all updates
+    @test densities[150, 5] ≈ 0.08048281174920816  # canary: density after four updates
 end
 ```
 

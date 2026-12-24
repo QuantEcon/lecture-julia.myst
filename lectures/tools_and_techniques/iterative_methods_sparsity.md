@@ -344,8 +344,6 @@ $$
 First, interpolate with $N = 5$ and avoid taking the inverse.  In that case, as long as we avoid taking an inverse, the numerical errors from the ill-conditioned matrix are manageable.
 
 ```{code-cell} julia
-using LaTeXStrings, Plots
-
 N_display = 100
 g(x) = 1 / (1 + 25x^2)
 x_display = range(-1, 1, length = N_display)
@@ -448,7 +446,6 @@ the characteristics of convergence and how they relate to matrix conditioning.
 First, we will solve with a direct method, which will give the solution to machine precision.
 
 ```{code-cell} julia
-using LinearAlgebra, Statistics
 alpha = 0.1
 N = 100
 Q = Tridiagonal(fill(alpha, N - 1), [-alpha; fill(-2alpha, N - 2); -alpha],
@@ -532,7 +529,6 @@ The complexity here is $O(N^2)$ for the matrix-vector product, and $O(N)$ for th
 For our example, we start with a guess and solve for the value function and iterate
 
 ```{code-cell} julia
-using LinearAlgebra, SparseArrays
 D = Diagonal(A)
 R = A - D
 v_jac = zeros(N)
@@ -675,6 +671,8 @@ $$
 
 That is, solve $(A P^{-1})y = b$ for $y$, and then solve $P x = y$ for $x$.
 
+A left-preconditioner instead solves $P^{-1} A x = P^{-1} b$, and is passed to the solvers below as `Pl`.
+
 There are all sorts of preconditioners, and they are specific to the particular problem at hand. The key features are that they have convenient (and lower-order!) ways to solve the
 resulting system and they lower the condition number of the matrix.  To see this in action, we can look at a simple preconditioner.
 
@@ -756,6 +754,16 @@ sol = solve(LinearProblem(A, y), KrylovJL_GMRES(); Pl = P, maxiters = 1000)
 successful_retcode(sol) || error("Failed to converge")
 println("Converged in $(sol.iters) iterations, " *
         "norm error $(norm(A * sol.u - y, Inf))")
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "GMRES with ILU" begin
+    @test sol.iters == 1
+    @test norm(A * sol.u - y, Inf) < 1e-5
+end
 ```
 
 The `τ` parameter determines the degree of the LU decomposition to conduct, providing a tradeoff between preconditioner and solve speed.
@@ -999,6 +1007,7 @@ tags: [remove-cell]
 @testset "LSMR Least Squares" begin
     # LSMR and direct solver should agree closely for the large sparse least-squares problem
     @test norm(beta_direct - beta_lsmr) < 1e-4
+    @test norm(beta_direct - sol.u) < 1e-4  # matrix-free
 end
 ```
 
@@ -1195,7 +1204,6 @@ With this, we are now able to write the $Q$ operator on the $v$ vector, which is
 parameters in a named tuple generator
 
 ```{code-cell} julia
-using BenchmarkTools
 function default_params(; theta = 0.1, zeta = 0.05, rho = 0.03, N = 10, M = 6,
                         shape = Tuple(fill(N, M)),  # for reshaping vector to M-d array
                         e_m = ([CartesianIndex((1:M .== i) * 1...) for i in 1:M]))
@@ -1253,7 +1261,7 @@ r_vec(p) |> mean
 
 Note that the returned $r$ is a vector, enumerated in the same order as the $n_m$ states.
 
-Since the ordering of $r$ is consistent with that of $Q$, we can solve $(\rho - Q) v = r$ as a linear system.
+Since the ordering of $r$ is consistent with that of $Q$, we can solve $(\rho I - Q) v = r$ as a linear system.
 
 Below, we create a linear operator and compare the algorithm for a few different iterative methods [(GMRES, BiCGStab, etc.)](https://docs.sciml.ai/LinearSolve/stable/solvers/solvers/) with a small problem
 of only 10,000 possible states.
@@ -1499,7 +1507,7 @@ end
 
 The solutions to these problems can be differentiated with respect to parameters, despite the dimensionality.  For a linear system $A(x) v = r$, differentiating both sides shows that the derivative of $v$ solves another linear system with the same $A$.  The `LinearSolve.jl` package has this rule built in, so that {doc}`automatic differentiation <../more_julia/auto_differentiation>` does not need to go through the steps of the algorithm.
 
-For example, take the simple valuation problem with $A = \rho I - Q$ and differentiate the value in the first state with respect to $\alpha$ and $\rho$.  This requires a matrix (e.g., `Tridiagonal` or sparse) rather than a matrix-free operator.
+For example, take the simple valuation problem with $A = \rho I - Q$ and differentiate the value in the first state with respect to $\alpha$ and $\rho$.  The built-in rule works with a matrix (e.g., `Tridiagonal` or sparse) rather than a matrix-free operator.
 
 ```{code-cell} julia
 function v_first(x, r)

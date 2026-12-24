@@ -820,7 +820,7 @@ computations.
 
 ## Implementation
 
-The code below is adapted from QuantEcon.jl's [robustlq.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/robustlq.jl) and reduces each step to an LQ problem.
+The code below is adapted from QuantEcon.jl's [robustlq.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/robustlq.jl) and reduces each step to an LQ problem, solved with `ared` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) as in {doc}`our earlier lecture on LQ control <../dynamic_programming/lqcontrol>`.
 
 * The triple $\hat F, \hat K, \hat P$ in {eq}`rb_oc_ih` -- {eq}`rb_kd` solves an LQ problem with the stacked control $(u_t, w_{t+1})$, where $Q$ weights $u_t$ and $-\beta \theta I$ weights $w_{t+1}$.
 * For a given policy $F$, {ref}`agent 2's problem <rb_a2>` gives $K(F, \theta)$ and $-P_F$.
@@ -1001,9 +1001,7 @@ Fb, Kb = f[1:1, :], -f[2:2, :]
 
 # Check the positive definiteness of worst-case covariance matrix to
 # ensure that theta exceeds the breakdown point
-test_matrix = I - (C' * Pb * C ./ theta)[1]
-eigenvals, eigenvecs = eigen(test_matrix)
-@assert all(x -> x >= 0, eigenvals)
+@assert isposdef(I - C' * Pb * C / theta)
 
 emax = 1.6e6
 
@@ -1013,7 +1011,6 @@ robust_best_case = value_and_entropy(emax, Fb, "best")
 optimal_worst_case = value_and_entropy(emax, Fo, "worst")
 robust_worst_case = value_and_entropy(emax, Fb, "worst")
 
-# we reverse order of "worst_case"s so values are ascending
 data_pairs = ((optimal_best_case, optimal_worst_case),
               (robust_best_case, robust_worst_case))
 

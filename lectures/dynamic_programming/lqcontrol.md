@@ -1505,8 +1505,8 @@ function, which we repeat here for convenience:
 $$
 \min
 \mathbb E \,
-\left\{
     \sum_{t=0}^{\infty} \beta^t
+\left\{
     a_1 ( q_t - \bar q_t)^2 + \gamma u_t^2
 \right\}
 $$
@@ -1526,7 +1526,6 @@ rho = 0.9
 gamma = 1.0
 beta = 0.95
 c = 2.0
-T = 120
 
 # useful constants
 m0 = (a0 - c) / (2 * a1)

@@ -1332,7 +1332,7 @@ ensemble_mean = zeros(T)
 ys = []
 for i in 1:I
     w = randn(1, T - 1)
-    (; x, y) = simulate_lss(model, x_0, w)
+    (; y) = simulate_lss(model, x_0, w)
     y = dropdims(y, dims = 1)
     push!(ys, y)
     ensemble_mean .+= y
@@ -1390,17 +1390,15 @@ ymin, ymax = -0.6, 0.6
 
 Sigma_x = lyapd(A, C * C')
 L = cholesky(Sigma_x).L
-colors = ["c", "g", "b"]
 
 Random.seed!(42)
 ys = []
 x_scatter = []
 y_scatter = []
 for i in 1:80
-    rcolor = colors[rand(1:3)]
     x_0 = L * randn(4) # draw from N(0, Sigma_x)
     w = randn(1, T4 - 1)
-    (; x, y) = simulate_lss(model, x_0, w)
+    (; y) = simulate_lss(model, x_0, w)
     y = dropdims(y, dims = 1)
     push!(ys, y)
     x_scatter = [x_scatter; T0; T1; T2]
@@ -1423,8 +1421,8 @@ tags: [remove-cell]
     @test model.A[1, 4] ≈ 0.5
     @test (G * Sigma_x * G')[1] ≈ 0.020833333333333332
     @test Sigma_x ≈ A * Sigma_x * A' + C * C'
-    @test ys[4][7] ≈ -0.2381247711518035  # stochastic, seed-dependent
-    @test ys[end][end] ≈ -0.18551184213135952  # canary: last draw of the last sample path
+    @test ys[4][7] ≈ 0.05151953935454699  # stochastic, seed-dependent
+    @test ys[end][end] ≈ 0.053020063706185686  # canary: last draw of the last sample path
 end
 ```
 

@@ -633,7 +633,7 @@ $$
 Similarly, applying the Taylor series to $G^{T+1}$ about $g=0$:
 
 $$
-(1+g)^{T+1} = 1+(T+1)g(1+g)^T+(T+1)Tg^2(1+g)^{T-1}+\dots \approx 1+ (T+1)g
+(1+g)^{T+1} = 1+(T+1)g+\frac{T(T+1)}{2!}g^2+\frac{(T-1)T(T+1)}{3!}g^3+\dots \approx 1+ (T+1)g
 $$
 
 Thus, we get the following approximation:
@@ -782,7 +782,8 @@ dp_dr = ForwardDiff.derivative(r -> infinite_lease(g, r, x_0), r)
 ---
 tags: [remove-cell]
 ---
-@testset "Infinite lease derivatives" begin
+@testset "Lease present values and derivatives" begin
+    @test finite_lease_pv_true(10, 0.02, 0.03, 1) ≈ sum((1.02 / 1.03)^t for t in 0:10)
     @test dp_dg ≈ 10300
     @test dp_dr ≈ -10200
 end

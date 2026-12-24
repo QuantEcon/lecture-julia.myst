@@ -632,8 +632,8 @@ We can then compare the performance of these versions.
 ```{code-cell} julia
 N = 100_000
 T = 200
-@btime simulate_panel(N, T, $p)
-@btime simulate_panel_vectorized(N, T, $p);
+@btime simulate_panel($N, $T, $p)
+@btime simulate_panel_vectorized($N, $T, $p);
 ```
 
 The results displayed above are done with the server compiling these notes, and may not be representative.

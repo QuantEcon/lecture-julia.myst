@@ -501,7 +501,7 @@ is_aperiodic(P) = period(P) == 1
 
 function stationary_distributions(P)
     ev = eigen(Matrix{Float64}(P'))
-    idxs = findall(λ -> isapprox(λ, 1), ev.values)
+    idxs = findall(x -> isapprox(x, 1), ev.values)
     dists = Vector{Vector{Float64}}()
     for idx in idxs
         v = real.(ev.vectors[:, idx])

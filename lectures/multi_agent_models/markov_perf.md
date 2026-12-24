@@ -332,6 +332,8 @@ The function `nnash`, adapted from [QuantEcon.jl's `nnash`](https://github.com/Q
 
 Starting from $P_1 = P_2 = 0$, each step solves {eq}`orig-3` and {eq}`orig-5` jointly for the stacked policies and then updates {eq}`orig-4` and {eq}`orig-6`, until the policies settle down.
 
+As the stopping rule uses only the policies, entries of $P_i$ which do not affect them (e.g., the one for the constant in the state) need not have converged.
+
 ```{code-cell} julia
 function nnash(A, B1, B2, R1, R2, Q1, Q2, S1, S2, W1, W2, M1, M2;
                beta = 1.0, abstol = 1e-8, maxiters = 1000)
@@ -513,7 +515,7 @@ Running the code produces the following output.
 
 One way to see that $F_1$ is indeed optimal for firm 1 taking $F_2$ as given is to solve firm 1's problem as a single-agent LQ problem.
 
-In particular, let's take F2 as computed above, plug it into {eq}`eq_mpe_p1p` and {eq}`eq_mpe_p1d` to get firm 1's problem and solve its Riccati equation using `ared` from MatrixEquations.jl.
+In particular, let's take F2 as computed above, plug it into {eq}`eq_mpe_p1p` and {eq}`eq_mpe_p1d` to get firm 1's problem and solve its Riccati equation using `ared` from MatrixEquations.jl, as in {doc}`the LQ lecture <../dynamic_programming/lqcontrol>`.
 
 We hope that the resulting policy will agree with F1 as computed above
 
@@ -556,8 +558,6 @@ The following program
 * extracts and plots industry output $q_t = q_{1t} + q_{2t}$ and price $p_t = a_0 - a_1 q_t$
 
 ```{code-cell} julia
-using LaTeXStrings, Plots
-
 AF = A - B1 * F1 - B2 * F2
 n = 20
 x = zeros(3, n)

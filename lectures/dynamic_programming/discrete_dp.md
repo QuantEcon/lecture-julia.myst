@@ -531,7 +531,7 @@ function bellman_operator(ddp, v; vals = similar(ddp.R))
 end
 ```
 
-The three solution methods follow the steps listed in {ref}`the appendix <ddp_algorithms>`.
+The three solution methods follow the steps listed in {ref}`the appendix <ddp_algorithms>`, with ties between maximizing actions going to the first one.
 
 Value and policy iteration start from $v^0(s) = \max_{a \in A(s)} r(s, a)$, while modified policy iteration starts from the constant $\min_{(s, a) \in \mathit{SA}} r(s, a) / (1 - \beta)$, which ensures that $T v^0 \geq v^0$.
 
@@ -649,7 +649,7 @@ results.num_iter
 tags: [remove-cell]
 ---
 @testset "Iteration Tests" begin
-    @test results.num_iter <= 3 # Make sure we didn't take more cycles, compared to v0.6
+    @test results.num_iter == 3
 end
 ```
 
@@ -664,7 +664,7 @@ Since this object is a stochastic matrix, we can compute its stationary distribu
 ```{code-cell} julia
 function stationary_distributions(P)
     ev = eigen(Matrix{Float64}(P'))
-    idxs = findall(λ -> isapprox(λ, 1), ev.values)
+    idxs = findall(x -> isapprox(x, 1), ev.values)
     dists = Vector{Vector{Float64}}()
     for idx in idxs
         v = real.(ev.vectors[:, idx])
@@ -873,8 +873,6 @@ end
 ```
 
 ```{code-cell} julia
-using SparseArrays
-
 Q = spzeros(L, grid_size)
 
 for i in 1:L
