@@ -384,7 +384,7 @@ function consumption_complete(cp)
     return c_bar, b1, b2
 end
 
-function consumption_incomplete(cp; N_simul = 150)
+function consumption_incomplete(cp; N_simul = 80)
     (; beta, P, y, b0) = cp
 
     # simulate Markov state indices
@@ -590,7 +590,7 @@ Let's try this, using the same parameters in both complete and incomplete market
 
 ```{code-cell} julia
 Random.seed!(42)
-N_simul = 150
+N_simul = 80
 cp = ConsumptionProblem()
 
 c_bar, b1, b2 = consumption_complete(cp)
@@ -630,8 +630,8 @@ tags: [remove-cell]
     @test c_path[4] ≈ 1.7436363636363648
     @test debt_path[2] ≈ 2.837662337662339
     @test debt_complete ≈ [3.0, 2.188311688311688]
-    @test c_path[end] ≈ 1.9514285714285657  # canary: endpoint consumption
-    @test debt_path[end] ≈ -2.6818181818180022  # canary: endpoint debt
+    @test c_path[end] ≈ 2.029350649350645  # canary: endpoint consumption
+    @test debt_path[end] ≈ -5.4415584415582705  # canary: endpoint debt
 end
 ```
 
@@ -725,7 +725,7 @@ P = [0.8 0.2;
 
 cp = ConsumptionProblem(beta, y, b0, P)
 Q = beta * P
-N_simul = 150
+N_simul = 80
 
 c_bar, b1, b2 = consumption_complete(cp)
 debt_complete = [b1, b2]
@@ -961,7 +961,7 @@ function complete_ss(beta, b0, x0, A, C, S_y, T = 12)
     return c_hist, vec(b_hist), vec(y_hist), x_hist
 end
 
-N_simul = 150
+N_simul = 80
 
 # Define parameters
 alpha, rho1, rho2 = 10.0, 0.9, 0.0
@@ -1005,7 +1005,7 @@ tags: [remove-cell]
     @test c_hist_com[3] ≈ 101.50000000000003
     @test b_hist_com[3] ≈ -10.519203570568152
     @test x_hist_com[3] ≈ 100.00000000000003
-    @test b_hist_com[end] ≈ -17.204118389504174  # canary: endpoint debt
+    @test b_hist_com[end] ≈ -13.858526936223143  # canary: endpoint debt
 end
 ```
 

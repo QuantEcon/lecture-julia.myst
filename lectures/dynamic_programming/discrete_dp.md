@@ -1066,7 +1066,7 @@ lecture.
 
 ```{code-cell} julia
 w_init = 5log.(grid) .- 25  # Initial condition
-n = 50
+n = 35
 
 ws = []
 colors = []

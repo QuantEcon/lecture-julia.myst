@@ -506,7 +506,7 @@ The code below simulates the wealth distribution, Lorenz curve, and gini for mul
 
 ```{code-cell} julia
 Random.seed!(42)
-mu_r_vals = range(0.0, 0.075, 5)
+mu_r_vals = [0.0, 0.025, 0.05]
 results = map(mu_r -> simulate_panel(N, T, wealth_dynamics_model(; mu_r)),
               mu_r_vals);
 ```
@@ -536,7 +536,7 @@ tags: [remove-cell]
 ---
 @testset "Inequality vs mu_r" begin
     @test ginis[1] ≈ 0.46200813479639036
-    @test ginis[end] ≈ 0.6515290417066548
+    @test ginis[end] ≈ 0.5685142669585054
     @test issorted(ginis) # inequality increases with mu_r
 end
 ```
@@ -548,7 +548,7 @@ volatility term $\sigma_r$ in financial returns.
 
 ```{code-cell} julia
 Random.seed!(42)
-sigma_r_vals = range(0.35, 0.53, 5)
+sigma_r_vals = [0.35, 0.45, 0.52]
 results = map(sigma_r -> simulate_panel(N, T, wealth_dynamics_model(; sigma_r)),
               sigma_r_vals);
 plt = plot(results[1].F, results[1].F, label = "equality", legend = :topleft,
@@ -571,12 +571,14 @@ tags: [remove-cell]
 ---
 @testset "Inequality vs sigma_r" begin
     @test ginis[1] ≈ 0.40587075776236364
-    @test ginis[end] ≈ 0.9663881383349857
+    @test ginis[end] ≈ 0.8055874779082642
     @test issorted(ginis) # inequality increases with sigma_r
 end
 ```
 
-Similarly, the Gini coefficient shows that greater volatility increases inequality and approaches a Gini of 1 (i.e., perfect inequality) as $\sigma_r$ approaches roughly $0.546$, fixing the other parameters at their default values.
+Similarly, the Gini coefficient shows that greater volatility increases inequality.
+
+The Gini coefficient approaches 1 (i.e., perfect inequality) as $\sigma_r$ approaches roughly $0.546$, fixing the other parameters at their default values.
 
 At that point the condition $\alpha := s_0 \mathbb E[R_t] < 1$ begins to fail because high volatility increases the mean rate of return, and mean wealth diverges.
 

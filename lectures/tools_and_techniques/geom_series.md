@@ -827,11 +827,12 @@ i.e., the fraction of income that is consumed
 
 ```{code-cell} julia
 # Changing fraction of consumption
-bs = round.([1 / 3, 2 / 3, 5 / 6, 0.9], digits = 2)
+bs = [1 / 3, 2 / 3, 5 / 6, 0.9]
 
 plt = plot(title = "Changing Consumption as a Fraction of Income",
            xlabel = L"t", ylabel = L"y_t", legend = :topleft)
-[plot!(plt, 0:T, calculate_y(i_0, b, g_0, T, y_init), label = L"b = %$b")
+[plot!(plt, 0:T, calculate_y(i_0, b, g_0, T, y_init),
+       label = L"b = %$(round(b, digits = 2))")
  for b in bs]
 plt
 ```

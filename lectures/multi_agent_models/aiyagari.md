@@ -291,7 +291,7 @@ As a first example of what we can do, let's compute and plot an optimal accumula
 
 ```{code-cell} julia
 # Create an instance of Household
-am = Household(; a_max = 20.0, r = 0.03, w = 0.956)
+am = Household(; a_max = 20.0, r = 0.01, w = 1.0)
 
 # Solve using policy function iteration
 results = policy_iteration(am.R, am.Q, am.beta)
@@ -316,11 +316,11 @@ tags: [remove-cell]
 @testset begin
     @test a_vals[4] ≈ 0.3015075377869347
     @test a_star[4] ≈ 0.2010050252246231
-    @test results.v[4] ≈ -27.48291672016239
-    @test results.num_iter == 14
+    @test results.v[4] ≈ -27.837343258708515
+    @test results.num_iter == 12
     @test z_vals ≈ [0.1, 1.0]
-    @test results.v[end] ≈ 4.643796227930035
-    @test a_star[end, 1] ≈ 19.29648241206382
+    @test results.v[end] ≈ 0.18860701047634032
+    @test a_star[end, 1] ≈ 18.69346733668995
 end
 ```
 
