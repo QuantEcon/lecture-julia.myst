@@ -60,10 +60,7 @@ The Harrison-Kreps model illustrates the following notion of a bubble that attra
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using QuantEcon
-using Plots
+using LinearAlgebra
 ```
 
 ## Structure of the Model
@@ -116,7 +113,7 @@ P_b =
     \end{bmatrix}
 $$
 
-The stationary (i.e., invariant) distributions of these two matrices can be calculated as follows:
+The stationary (i.e., invariant) distributions of these two matrices can be calculated with the function `stationary_distributions` from {doc}`this lecture <../introduction_dynamics/finite_markov>`:
 
 ```{code-cell} julia
 ---
@@ -126,17 +123,24 @@ using Test
 ```
 
 ```{code-cell} julia
-using QuantEcon
+function stationary_distributions(P)
+    ev = eigen(Matrix{Float64}(P'))
+    idxs = findall(λ -> isapprox(λ, 1), ev.values)
+    dists = Vector{Vector{Float64}}()
+    for idx in idxs
+        v = real.(ev.vectors[:, idx])
+        push!(dists, vec(v ./ sum(v)))
+    end
+    return dists
+end
 
 qa = [1/2 1/2; 2/3 1/3]
 qb = [2/3 1/3; 1/4 3/4]
-mcA = MarkovChain(qa)
-mcB = MarkovChain(qb)
-stA = stationary_distributions(mcA)
+stA = stationary_distributions(qa)
 ```
 
 ```{code-cell} julia
-stB = stationary_distributions(mcB)
+stB = stationary_distributions(qb)
 ```
 
 ```{code-cell} julia
@@ -208,8 +212,8 @@ Temporarily pessimistic believe the transition matrix
 $$
 P_p =
     \begin{bmatrix}
-        \frac{1}{2} & \frac{1}{2} \\
-        \frac{1}{4} & \frac{3}{4}
+        \frac{2}{3} & \frac{1}{3} \\
+        \frac{2}{3} & \frac{1}{3}
     \end{bmatrix}
 $$
 
@@ -349,8 +353,8 @@ $$
 The marginal investor is of type  $b$ if
 
 $$
-P_a(s,1)  \bar p(0) + P_a(s,1) ( 1 +  \bar  p(1)) <
-P_b(s,1)  \bar p(0) + P_b(s,1) ( 1 +  \bar  p(1))
+P_a(s,0)  \bar p(0) + P_a(s,1) ( 1 +  \bar  p(1)) <
+P_b(s,0)  \bar p(0) + P_b(s,1) ( 1 +  \bar  p(1))
 $$
 
 **Thus the marginal investor is the (temporarily) optimistic type**.
@@ -414,7 +418,7 @@ Evidently, $\hat p_a(1) < \bar p(1)$ and $\hat p_b(0) < \bar p(0)$.
 Investors of type $a$ want to sell the asset in state $1$ while investors of type $b$ want to sell it in state $0$.
 
 * The asset changes hands whenever the state changes from $0$ to $1$ or from $1$ to $0$.
-* The valuations $\hat p_a(s)$ and $\hat p_b(s)$ are displayed in the fourth and fifth rows of the table.
+* The valuations $\hat p_a(s)$ and $\hat p_b(s)$ are displayed in the fifth and sixth rows of the table.
 * Even the pessimistic investors who don't buy the asset think that it is worth more than they think future dividends are worth.
 
 Here's code to solve for $\bar p$, $\hat p_a$ and $\hat p_b$ using the iterative method described above
@@ -466,8 +470,8 @@ Instead of equation {eq}`hakr2`, the equilibrium price satisfies
 \check p(s)
 = \beta \min
 \left\{
-    P_a(s,1)  \check  p(0) + P_a(s,1) ( 1 +   \check  p(1)) ,\;
-    P_b(s,1)  \check p(0) + P_b(s,1) ( 1 + \check p(1))
+    P_a(s,0)  \check  p(0) + P_a(s,1) ( 1 +   \check  p(1)) ,\;
+    P_b(s,0)  \check p(0) + P_b(s,1) ( 1 + \check p(1))
 \right\}
 ```
 
@@ -475,7 +479,7 @@ and the marginal investor who prices the asset is always the one that values it 
 
 Now the marginal investor is always the (temporarily) pessimistic type.
 
-Notice from the sixth row of that the pessimistic price $\underline p$ is lower than the homogeneous belief prices $p_a$ and $p_b$ in both states.
+Notice from the fourth row of the table that the pessimistic price $\check p$ is lower than the homogeneous belief prices $p_a$ and $p_b$ in both states.
 
 When pessimistic investors price the asset according to {eq}`HarrKrep4`, optimistic investors think that the asset is underpriced.
 

@@ -33,16 +33,15 @@ In this section we will explore the related concepts of quadrature, interpolatio
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "Plots", "QuadGK", "QuantEcon", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "Plots", "QuadGK", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Distributions
 using QuadGK, FastGaussQuadrature, SpecialFunctions
 using Interpolations, Plots
-using QuantEcon
 ```
 
 ## Numerical Integration
 
-Many applications require directly calculating a numerical derivative and calculating expectations.
+Many applications require directly calculating a numerical integral and calculating expectations.
 
 ### General Packages
 
@@ -217,15 +216,12 @@ function draw_samples(N, M, scheme = :raw)
     if scheme == :raw
         return randn(N, M)
     elseif scheme == :antithetic
-        @assert iseven(M)
         Z = randn(N, M ÷ 2)
         return [Z -Z]
     elseif scheme == :rademacher
-        @assert iseven(M)
         Z = rand((-1.0, 1.0), N, M ÷ 2)
         return [Z -Z]
     elseif scheme == :hermite3
-        @assert M % 6 == 0
         S = M ÷ 6
         Z = zeros(N, 3 * S)
         for s in 1:S, n in 1:N
@@ -300,7 +296,6 @@ schemes = (:raw, :antithetic, :rademacher, :hermite3)
 
 M_base = 500_000
 M_chunk = 10_000
-@assert M_base % M_chunk == 0
 n_chunks = M_base ÷ M_chunk
 base_norm = zeros(length(Ns))
 base_gm = zeros(length(Ns))
@@ -702,7 +697,6 @@ The following code implements this procedure using Julia's vectorization syntax.
 
 ```{code-cell} julia
 function tauchen(N, rho, sigma, mu, m = 3)
-    @assert abs(rho) < 1
     mu_X = mu / (1 - rho)
     sigma_X = sigma / sqrt(1 - rho^2)
 
@@ -745,13 +739,14 @@ end
 ---
 tags: [remove-cell]
 ---
-using Test, QuantEcon
-@testset "Tauchen vs QuantEcon" begin
-    mc_qe = QuantEcon.tauchen(N, rho, sigma, mu)
-    P_qe = mc_qe.p
-    x_qe = mc_qe.state_values
-    @test maximum(abs.(P - P_qe)) < 1e-10
-    @test maximum(abs.(x - x_qe)) < 1e-10
+using Test
+@testset "Tauchen" begin
+    @test x ≈ [1.3117527983883148, 1.6558763991941576, 2.0,
+               2.344123600805843, 2.688247201611686]
+    @test P[1, 1] ≈ 0.8490507777857362
+    @test P[2, 3] ≈ 0.08433358344204878
+    @test P[4, 5] ≈ 0.019473727871012647
+    @test P[5, 3] ≈ 3.845555586358665e-6
     @test P[3, 3] ≈ 0.914679835764538  # canary: central transition probability
 end
 ```
