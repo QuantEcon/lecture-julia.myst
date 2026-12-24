@@ -66,7 +66,7 @@ In this section, we will consider variations on classic problems
    $$
    \min_x \| Ax -b \|^2
    $$
-   From theory, we know that if $A$ has linearly independent columns, then the solution is the [normal equation](https://en.wikipedia.org/wiki/Linear_least_squares#Derivation_of_the_normal_equations)
+   From theory, we know that if $A$ has linearly independent columns, then the solution is the [normal equation](https://en.wikipedia.org/wiki/Linear_least_squares#Basic_formulation)
    
    $$
    x = (A'A)^{-1}A'b
@@ -83,10 +83,10 @@ In this section, we will consider variations on classic problems
 
 An important consideration in numerical linear algebra, and iterative methods in general, is the [condition number](https://en.wikipedia.org/wiki/Condition_number#Matrices).
 
-An ill-conditioned matrix is one where the basis eigenvectors are close to, but not exactly, collinear.  While this poses no problem on pen and paper,
+An ill-conditioned matrix is one which is close to singular relative to its scale (e.g., where the columns are close to, but not exactly, collinear).  While this poses no problem on pen and paper,
 or with infinite-precision numerical methods, it is important in practice, for two reasons:
 
-1. Ill-conditioned matrices introduce numerical errors roughly in proportion to the base-10 log of the condition number.
+1. Ill-conditioned matrices introduce numerical errors, where the number of digits of accuracy lost is roughly the base-10 log of the condition number.
 1. The convergence speed of many iterative methods is based on the spectral properties of the matrices (e.g., the basis formed by the eigenvectors), and hence ill-conditioned systems can converge slowly.
 
 The solutions to these problems are to
@@ -103,7 +103,7 @@ $$
 \kappa(A) \equiv \|A\| \|A^{-1}\|
 $$
 
-where you can use the Cauchy–Schwarz inequality to show that $\kappa(A) \geq 1$.  While the condition number can be calculated with any norm, we will focus on the 2-norm.
+where $\kappa(A) \geq 1$.  While the condition number can be calculated with any norm, we will focus on the 2-norm.
 
 First, a warning on calculations: Calculating the condition number for a matrix can be an expensive operation (as would calculating a determinant)
 and should be thought of as roughly equivalent to doing an eigendecomposition.  So use it for detective work judiciously.
@@ -126,7 +126,7 @@ A = [1.0 0.0
 cond(A)
 ```
 
-has a condition number of order `10E6` - and hence (taking the base-10 log) you would expect to be introducing numerical errors of about 6 significant digits if you
+has a condition number of order `1E6` - and hence (taking the base-10 log) you would expect to be introducing numerical errors of about 6 significant digits if you
 are not careful.  For example, note that the inverse has both extremely large and extremely small negative numbers
 
 ```{code-cell} julia
@@ -153,7 +153,7 @@ intuition that ill-conditioned matrices typically occur when a matrix has radica
 
 Multiplying a matrix by a constant does not change the condition number.  What about other operations?
 
-For this example, we see that the inverse has the same condition number (though this will not always be the case).
+From the definition, the inverse always has the same condition number (up to numerical error).
 
 ```{code-cell} julia
 @show cond(A)
@@ -175,11 +175,11 @@ Note that the condition number increases substantially
 
 ```{code-cell} julia
 @show cond(L)
-@show cond(L' * L);
+@show cond(L * L');
 ```
 
-You can show that the analytic eigenvalues of this are $\{3 + \epsilon^2, \epsilon^2, \epsilon^2\}$ but the poor conditioning
-means it is difficult to distinguish these from $0$.
+You can show that the analytic eigenvalues of $L L'$ are $\{3 + \epsilon^2, \epsilon^2, \epsilon^2\}$ but the poor conditioning
+means it is difficult to distinguish the small eigenvalues from $0$.
 
 This comes up when conducting [Principal Component Analysis](https://en.wikipedia.org/wiki/Principal_component_analysis#Singular_value_decomposition), which
 requires calculations of the eigenvalues of the covariance matrix
@@ -194,7 +194,7 @@ Note that these are significantly different than the known analytic solution and
 sqrt.([3 + epsilon^2, epsilon^2, epsilon^2]) |> sort
 ```
 
-Alternatively, we could calculate these by taking the square of the singular values of $L$ itself, which is much more accurate
+Alternatively, we could calculate these directly as the singular values of $L$ itself, which is much more accurate
 and lets us clearly distinguish from zero
 
 ```{code-cell} julia
@@ -219,7 +219,7 @@ A classic example of poorly conditioned matrices is using a monomial basis of a 
 Take a grid of points, $x_0, \ldots x_N$ and values $y_0, \ldots y_N$ where we want to calculate the
 interpolating polynomial.
 
-If we were to use the simplest, and most obvious, polynomial basis, then the calculation consists of finding the coefficients $c_1, \ldots c_n$ where
+If we were to use the simplest, and most obvious, polynomial basis, then the calculation consists of finding the coefficients $c_0, \ldots, c_N$ where
 
 $$
 P(x) = \sum_{i=0}^N c_i x^i
@@ -228,14 +228,14 @@ $$
 To solve for the coefficients, we notice that this is a simple system of equations
 
 $$
-\begin{array}
-    cy_0 = c_0 + c_1 x_0 + \ldots c_N x_0^N\\
+\begin{array}{c}
+    y_0 = c_0 + c_1 x_0 + \ldots + c_N x_0^N\\
     \,\ldots\\
-    \,y_N = c_0 + c_1 x_N + \ldots c_N x_N^N
+    \,y_N = c_0 + c_1 x_N + \ldots + c_N x_N^N
 \end{array}
 $$
 
-Or, stacking $c = \begin{bmatrix} c_0 & \ldots & c_N\end{bmatrix}, y = \begin{bmatrix} y_0 & \ldots & y_N\end{bmatrix}$ and
+Or, stacking $c = \begin{bmatrix} c_0 & \ldots & c_N\end{bmatrix}', y = \begin{bmatrix} y_0 & \ldots & y_N\end{bmatrix}'$ and
 
 $$
 A = \begin{bmatrix} 1 & x_0 & x_0^2 & \ldots &x_0^N\\
@@ -290,8 +290,8 @@ c = A_inv * y
 norm(A * c - f.(x), Inf)
 ```
 
-Here, we see that hoping to increase the precision between points by adding extra polynomial terms is backfiring.  By going to a 10th-order polynomial, we have
-introduced an error of about `1E-5`, even at the interpolation points themselves.
+Here, we see that adding extra polynomial terms makes the calculation of the coefficients less accurate.  By going to a 10th-order polynomial, we have
+introduced an error of about `1E-5` at the interpolation points themselves.
 
 This blows up quickly
 
@@ -333,7 +333,7 @@ is especially ill-conditioned.
 The monomial basis is also a good opportunity to look at a separate type of error due to [Runge's Phenomenon](https://en.wikipedia.org/wiki/Runge%27s_phenomenon).    It is an important
 issue in approximation theory, albeit not one driven by numerical approximation errors.
 
-It turns out that using a uniform grid of points is, in general, the worst possible choice of interpolation nodes for a polynomial approximation.  This phenomenon can be seen with the interpolation of the seemingly innocuous Runge's function, $g(x) = \frac{1}{1 + 25 x^2}$.
+It turns out that using a uniform grid of points is, in general, a poor choice of interpolation nodes for a high-order polynomial approximation.  This phenomenon can be seen with the interpolation of the seemingly innocuous Runge's function, $g(x) = \frac{1}{1 + 25 x^2}$.
 
 Let's calculate the interpolation with a monomial basis to find the $c_i$ such that
 
@@ -389,7 +389,7 @@ globally increase the quality of the approximation.
 ```{admonition} Using an Orthogonal Polynomial Basis
 We can minimize the numerical problems of an ill-conditioned basis matrix by choosing a different basis for the polynomials.
 
-For example, [Chebyshev polynomials](https://en.wikipedia.org/wiki/Chebyshev_polynomials) form an orthonormal basis under an appropriate inner product, and we can form precise high-order approximations, with very little numerical error.  Besides the use of a different polynomial basis, we are approximating at different nodes (i.e., [Chebyshev nodes](https://en.wikipedia.org/wiki/Chebyshev_nodes)).  Interpolation with Chebyshev polynomials at the Chebyshev nodes ends up minimizing (but not eliminating) Runge's Phenomenon.
+For example, [Chebyshev polynomials](https://en.wikipedia.org/wiki/Chebyshev_polynomials) form an orthogonal basis under an appropriate inner product, and we can form precise high-order approximations, with very little numerical error.  Besides the use of a different polynomial basis, we are approximating at different nodes (i.e., [Chebyshev nodes](https://en.wikipedia.org/wiki/Chebyshev_nodes)).  Interpolation with Chebyshev polynomials at the Chebyshev nodes ends up minimizing (but not eliminating) Runge's Phenomenon.
 ```
 
 #### Lessons for Approximation and Interpolation
@@ -653,7 +653,7 @@ are using an iterative method, they may ask "which preconditioner?".
 
 As discussed at the beginning of the lecture, the spectral properties of matrices determine the rate of convergence
 of iterative methods. In particular, ill-conditioned matrices can converge slowly with iterative methods, for the same
-reasons that naive value-function iteration will converge slowly if the discount rate is close to `1`.
+reasons that naive value-function iteration will converge slowly if the discount factor is close to `1`.
 
 Preconditioning solves this problem by adjusting the spectral properties of the matrix, at the cost of some extra computational
 operations.
@@ -696,7 +696,7 @@ successful_retcode(sol) || error("Failed to converge")
 
 A good rule of thumb is that you should almost always be using a preconditioner with iterative methods, and you should experiment to find preconditioners that are appropriate for your problem.
 
-Finally, naively trying another preconditioning approach (called [Algebraic Multigrid](https://en.wikipedia.org/wiki/Multigrid_method#Algebraic_MultiGrid_%28AMG%29)) gives us a further drop in the number of iterations.
+Finally, naively trying another preconditioning approach (called [Algebraic Multigrid](https://en.wikipedia.org/wiki/Multigrid_method#Algebraic_multigrid_%28AMG%29)) gives us a further drop in the number of iterations.
 
 ```{code-cell} julia
 P = aspreconditioner(ruge_stuben(A))
@@ -766,10 +766,9 @@ tags: [remove-cell]
 end
 ```
 
-The `τ` parameter is the threshold below which entries of the LU decomposition are dropped, providing a tradeoff between preconditioner and solve speed.
+The `τ` parameter is the threshold below which entries of the LU decomposition are dropped, providing a tradeoff between preconditioner and solve speed.  Here no entries are below the threshold, so this is the complete LU decomposition and a single iteration is enough.
 
-With other preconditioners (e.g., `Diagonal(A)`), we may save only one or two iterations.  Keep in mind,
-however, to consider the cost of the preconditioning process in your problem.
+Keep in mind to consider the cost of the preconditioning process in your problem.
 
 ### Matrix-Free Methods
 
@@ -962,7 +961,7 @@ $$
 $$
 
 The purpose of the $\lambda \geq 0$ parameter is to dampen the iteration process and/or regularize the solution.  This isn't required, but can help convergence for ill-conditioned matrices $A$.  With the
-damping parameter, the normalized equations would become $(A'A + \lambda^2 I) x  = A'b$.
+damping parameter, the normal equations would become $(A'A + \lambda^2 I) x  = A'b$.
 
 We can compare solving the least-squares problem with LSMR and direct methods
 
@@ -1306,7 +1305,7 @@ p = default_params(; N = 10, M = 6)
 @btime solve_bellman($p);
 ```
 
-This solves a value function with a Markov chain of a million states in a little over a second!  This general approach seems to scale roughly linearly.  For example, try $N=10, M=8$
+This solves a value function with a Markov chain of a million states in under a second!  This general approach seems to scale roughly linearly.  For example, try $N=10, M=8$
 to solve an equation with a Markov chain with 100 million possible states, which can be solved in a few minutes.  Above that order of magnitude, you may need to tinker with the linear solver parameters to ensure that you are not memory limited (e.g., change the `gmres_restart` parameter of `KrylovJL_GMRES`).
 
 ### Markov Chain Steady State and Dynamics
@@ -1322,8 +1321,8 @@ adjoint-vector product directly.
 
 The logic for the adjoint is that for a given $n = (n_1,\ldots, n_m, \ldots, n_M)$, the $Q^T$ product for that row has terms enter when
 
-1. $1 < n_m \leq N$, entering into the identical $n$ except with one less customer in the $m$ position
-1. $1 \leq n_m < N$, entering into the identical $n$ except with one more customer in the $m$ position
+1. $1 < n_m \leq N$, entering from the identical $n$ except with one less customer in the $m$ position
+1. $1 \leq n_m < N$, entering from the identical $n$ except with one more customer in the $m$ position
 
 Implementing this logic, first in math and then in code,
 
@@ -1392,8 +1391,8 @@ A final approach in this case is to notice that the $\mathbf{N}\times\mathbf{N}$
 rank $\mathbf{N} - 1$ when the Markov chain is irreducible.  The stationary solution is a vector in the $1$-dimensional nullspace
 of the matrix.
 
-Using Krylov methods to solve a linear system with the right-hand side all 0 values will converge to a point in the nullspace.  That is, $\min_x ||A x - 0||_2$ solved
-iteratively from a non-zero initial condition will converge to a point in the nullspace.
+We can find a point in this nullspace by using Krylov methods to solve a linear system with the right-hand side all 0 values.  That is, $\min_x ||Q^T x - 0||_2$ solved
+iteratively from an initial condition which sums to $1$ will converge to a non-zero point in the nullspace, since the columns of $Q^T$ sum to $0$ and hence the iterations do not change the sum.
 
 We can use various Krylov methods for this trick (e.g., if the matrix is symmetric, we could use MINRES) but in our case we will
 use GMRES since we do not have any structure.  As the solver starts at $0$, we write $\psi = \psi_0 + \delta$ for a uniform
@@ -1446,7 +1445,7 @@ prob = LinearProblem(Q_T, -(Q_T * psi_0))
 
 The differences become even more stark as the matrix grows.  With `default_params(N=5, M=5)`, the GMRES solution is about 3 orders of magnitude faster, and uses over 2 orders of magnitude less memory than the dense solver.  The iterative sparse eigenvalue solver has a similar speed to GMRES, but here it uses the sparse matrix rather than the matrix-free operator.
 
-The algorithm can solve for the steady state of $10^5$ states in a few seconds
+The algorithm can solve for the steady state of $10^5$ states in under a second
 
 ```{code-cell} julia
 function stationary_psi(p)

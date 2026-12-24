@@ -557,7 +557,7 @@ function f(x)
 end
 
 val = [1, 2]
-y = similar(val)
+y = zeros(Int, 2)
 
 function f!(out, x)
     out = [1 2; 3 4] * x   # MISTAKE! Should be .=
