@@ -252,11 +252,9 @@ L = similar(v) # preallocate of same type, size
 @btime lorenz!($L, $v);
 ```
 
-Depending on your system, this should be perhaps twice as fast but have no allocations.
+Depending on your system, this may only be slightly faster, but it has no allocations.
 
-On the other hand, if we use a smaller vector such as `n=1000` above, then the performance difference is much smaller - perhaps only 30% improvement.
-
-Furthermore, this benefit is only felt if we are reusing the same `L` in repeated calls.  If we need to allocate (e.g. a `L = similar(v)`) each time, then there is no benefit.
+This benefit is only felt if we are reusing the same `L` in repeated calls.  If we need to allocate (e.g. a `L = similar(v)`) each time, then there is no benefit.
 % ```{code-cell} julia
 % n = 1000
 % a = 2
@@ -349,15 +347,15 @@ function wealth_dynamics_model(; # all named arguments
                                c_r = 0.05, # rate of return parameter
                                mu_r = 0.1, # rate of return parameter
                                sigma_r = 0.5, # rate of return parameter
-                               a = 0.5, # aggregate shock parameter
-                               b = 0.0, # aggregate shock parameter
+                               a = 0.5, # persistent state parameter
+                               b = 0.0, # persistent state parameter
                                sigma_z = 0.1)
     z_mean = b / (1 - a)
     z_var = sigma_z^2 / (1 - a^2)
     exp_z_mean = exp(z_mean + z_var / 2)
     R_mean = c_r * exp_z_mean + exp(mu_r + sigma_r^2 / 2)
     y_mean = c_y * exp_z_mean + exp(mu_y + sigma_y^2 / 2)
-    alpha = R_mean * s_0
+    alpha = R_mean * s_0 # mean wealth does not diverge if alpha < 1
 
     # Distributions
     z_stationary_dist = Normal(z_mean, sqrt(z_var))
@@ -403,7 +401,7 @@ z_0 = rand(p.z_stationary_dist)
 T = 200
 w, z = simulate_wealth_dynamics(y_0, z_0, T, p)
 
-plot(w, title = "Wealth simulation", xlabel = "t", label = L"w(t)")
+plot(0:T, w, title = "Wealth simulation", xlabel = "t", label = L"w(t)")
 ```
 
 Notice the large spikes in wealth over time.
@@ -416,7 +414,7 @@ Let's look at how inequality varies with returns on financial assets
 
 The code above could be used to simulate a number of different households, but it would be relatively slow if the number of households becomes large.
 
-One change which will help with efficiency is to replace the check on `w >= w_hat` with the [ternary operator](https://docs.julialang.org/en/v1/manual/control-flow/#man-conditional-evaluation).
+We can replace the check on `w >= w_hat` with the [ternary operator](https://docs.julialang.org/en/v1/manual/control-flow/#man-conditional-evaluation).
 
 The syntax is `a ? b : c` where if the expression `a` is true it returns the evaluation of expression `b`, and it returns `c` if false.
 
@@ -456,14 +454,11 @@ function simulate_panel(N, T, p)
     R = similar(w)
 
     for t in 1:T
-        z_shock = randn(N)
-        R_shock = randn(N)
-        w_shock = randn(N)
         @inbounds for i in 1:N
-            zp[i] = a * z[i] + b + sigma_z * z_shock[i]
+            zp[i] = a * z[i] + b + sigma_z * randn()
             R[i] = (w[i] >= w_hat) ?
-                   c_r * exp(zp[i]) + exp(mu_r + sigma_r * R_shock[i]) : 0.0
-            wp[i] = c_y * exp(zp[i]) + exp(mu_y + sigma_y * w_shock[i]) +
+                   c_r * exp(zp[i]) + exp(mu_r + sigma_r * randn()) : 0.0
+            wp[i] = c_y * exp(zp[i]) + exp(mu_y + sigma_y * randn()) +
                     R[i] * s_0 * w[i]
         end
         # Step forward
@@ -476,12 +471,10 @@ function simulate_panel(N, T, p)
 end
 ```
 
-We have used a loop with a few modifications to help with efficiency.  To summarize, we have
-  - replaced the `if` with the ternary interface
+We have used a loop with a few modifications.  To summarize, we have
   - preallocated a `zp, wp, R` to store intermediate values for the calculations.
-  - swapped the `w, z` and `wp, zp` to step forward each period rather than saving all of the simulation paths.  This is sufficient since we will only plot statistics of the terminal distribution rather than in the transition.
+  - copied `wp, zp` into `w, z` to step forward each period rather than saving all of the simulation paths.  This is sufficient since we will only plot statistics of the terminal distribution rather than in the transition.
   - annotated the inner loop with the `@inbounds` macro, which skips bounds checking.  This is discussed in more detail below.
-  - replaced the `randn()` at each simulation step with a draw of random values for all agents, i.e. `z_shock, R_shock, w_shock`.
 
 To use this function, we pass in parameters and can access the resulting wealth distribution and inequality measures.
 
@@ -500,10 +493,10 @@ res = simulate_panel(N, T, p)
 tags: [remove-cell]
 ---
 @testset "Panel simulation: default parameters" begin
-    @test res.gini ≈ 0.7565265082727877
-    @test median(res.w) ≈ 38.75516865291324
-    @test res.L[50_000] ≈ 0.07781920427682903
-    @test res.L[80_000] ≈ 0.2063089323199632
+    @test res.gini ≈ 0.7661437634566779
+    @test median(res.w) ≈ 38.792393383909996
+    @test res.L[50_000] ≈ 0.07496295555532068
+    @test res.L[80_000] ≈ 0.19863887639751093
 end
 ```
 
@@ -542,13 +535,13 @@ plot(mu_r_vals, ginis, label = "Gini coefficient", xlabel = L"\mu_r")
 tags: [remove-cell]
 ---
 @testset "Inequality vs mu_r" begin
-    @test ginis[1] ≈ 0.463815823027959
-    @test ginis[end] ≈ 0.6564492183235681
+    @test ginis[1] ≈ 0.46200813479639036
+    @test ginis[end] ≈ 0.6515290417066548
     @test issorted(ginis) # inequality increases with mu_r
 end
 ```
 
-Once again, we see that inequality increases as returns on financial income rise, and the relationship is roughly linear.
+Once again, we see that inequality increases as returns on financial income rise.
 
 Let's finish this section by investigating what happens when we change the
 volatility term $\sigma_r$ in financial returns.
@@ -577,15 +570,15 @@ plot(sigma_r_vals, ginis, label = "Gini coefficient", xlabel = L"\sigma_r")
 tags: [remove-cell]
 ---
 @testset "Inequality vs sigma_r" begin
-    @test ginis[1] ≈ 0.4076958831277769
-    @test ginis[end] ≈ 0.8628488340344393
+    @test ginis[1] ≈ 0.40587075776236364
+    @test ginis[end] ≈ 0.9663881383349857
     @test issorted(ginis) # inequality increases with sigma_r
 end
 ```
 
-Similarly, the Gini coefficient shows that greater volatility increases inequality and approaches a Gini of 1 (i.e., perfect inequality) as the volatility increases where a $\sigma_r \approx 0.53$ is close to the maximum value fixing the other parameters at their default values.
+Similarly, the Gini coefficient shows that greater volatility increases inequality and approaches a Gini of 1 (i.e., perfect inequality) as $\sigma_r$ approaches roughly $0.546$, fixing the other parameters at their default values.
 
-In this case, the divergence occurs as the $\alpha < 1$ condition begins to fail because high volatility increases mean rate of return, leading to explosive savings behavior.
+At that point the condition $\alpha := s_0 \mathbb E[R_t] < 1$ begins to fail because high volatility increases the mean rate of return, and mean wealth diverges.
 
 ### Loops and Vectorization
 

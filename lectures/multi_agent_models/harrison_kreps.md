@@ -71,7 +71,7 @@ asset payouts.
 
 There is a fixed number $A$ of shares of an asset.
 
-Each share entitles its owner to a stream of dividends $\{d_t\}$ governed by a Markov chain defined on a state space $S \in \{0, 1\}$.
+Each share entitles its owner to a stream of dividends $\{d_t\}$ governed by a Markov chain defined on a state space $S = \{0, 1\}$.
 
 The dividend obeys
 
@@ -194,9 +194,9 @@ Remember that state $1$ is the high dividend state.
 
 However, the stationary distributions $\pi_A = \begin{bmatrix} .57 & .43 \end{bmatrix}$ and $\pi_B = \begin{bmatrix} .43 & .57 \end{bmatrix}$ tell us that a type $B$ person is more optimistic about the dividend process in the long run than is a type A person.
 
-Transition matrices for the temporarily optimistic and pessimistic investors are constructed as follows.
+Transition matrices for two hypothetical investors, one permanently optimistic and one permanently pessimistic, are constructed as follows.
 
-Temporarily optimistic investors (i.e., the investor with the most optimistic
+Permanently optimistic investors (i.e., with the most optimistic
 beliefs in each state) believe the transition matrix
 
 $$
@@ -207,7 +207,7 @@ P_o =
     \end{bmatrix}
 $$
 
-Temporarily pessimistic believe the transition matrix
+Permanently pessimistic investors believe the transition matrix
 
 $$
 P_p =
@@ -443,11 +443,9 @@ function price_optimistic_beliefs(transitions,
         end
     end
 
-    temp = min.([(q * p_old) + (q * dividend_payoff) for q in transitions]...)
-    ptwiddle = beta * temp
-
-    phat_a = [p_new[1], ptwiddle[2]]
-    phat_b = [ptwiddle[1], p_new[2]]
+    # each investor's valuation of the asset at the equilibrium price
+    phat_a = beta * transitions[1] * (p_new + dividend_payoff)
+    phat_b = beta * transitions[2] * (p_new + dividend_payoff)
 
     return p_new, phat_a, phat_b
 end
@@ -632,7 +630,7 @@ end
 ```
 
 Notice that the equilibrium price with heterogeneous beliefs is equal to the price under single beliefs
-with optimistic investors - this is due to the marginal investor being the temporarily optimistic type.
+with permanently optimistic investors - this is due to the marginal investor always being the temporarily optimistic type.
 
 [^f1]: By assuming that both types of agent always have "deep enough pockets" to purchase all of the asset, the model takes wealth dynamics off the table. The Harrison-Kreps model generates high trading volume when the state changes either from 0 to 1 or from 1 to 0.
 

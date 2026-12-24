@@ -326,7 +326,6 @@ all  ways this can happen and sum their probabilities.
 
 Rewriting this statement in terms of  marginal and conditional probabilities gives.
 
-(mc_fdd)=
 $$
 \psi_{t+1}(y) = \sum_{x \in S} P(x,y) \psi_t(x)
 $$
@@ -388,7 +387,7 @@ Inserting this into {eq}`mdfmc2`, we see that, conditional on $X_t = x$, the dis
 In particular
 
 $$
-\mathbb P \{X_{t+m} = y \} = P^m(x, y) = (x, y) \text{-th element of } P^m
+\mathbb P \{X_{t+m} = y \, | \, X_t = x \} = P^m(x, y) = (x, y) \text{-th element of } P^m
 $$
 
 ### Example: Probability of Recession
@@ -435,8 +434,6 @@ Let $\psi$ be the current *cross-sectional* distribution over $\{ 1, 2 \}$.
 
 The cross-sectional distribution records the fractions of workers employed and unemployed at a given moment.
 
-The same distribution also describes the fractions of  a particular worker's career spent being employed and unemployed, respectively.
-
 
 ## {index}`Irreducibility and Aperiodicity <single: Irreducibility and Aperiodicity>`
 
@@ -452,7 +449,7 @@ Let's see what they're about.
 ### Helper functions
 
 Before turning to irreducibility and aperiodicity, let's collect a few helper functions that operate directly on the transition matrix.
-We rely on [Graphs.jl](https://github.com/JuliaGraphs/Graphs.jl) to expose connectivity, periodicity, and stationary distributions.  See [here](https://github.com/QuantEcon/QuantEcon.jl/tree/master/src/markov) for `QuantEcon.jl`'s implementation.
+We rely on [Graphs.jl](https://github.com/JuliaGraphs/Graphs.jl) to expose connectivity.  See [here](https://github.com/QuantEcon/QuantEcon.jl/tree/master/src/markov) for `QuantEcon.jl`'s implementation.
 
 ```{code-cell} julia
 function transition_graph(P)
@@ -490,9 +487,9 @@ end
 
 function period(P; max_iter = 200)
     n = size(P, 1)
-    p = 0
+    p = 1
     for s in 1:n
-        p = gcd(p, state_period(P, s; max_iter = max_iter))
+        p = lcm(p, state_period(P, s; max_iter = max_iter))
     end
     return p
 end
@@ -512,14 +509,14 @@ end
 ```
 `transition_graph` converts a transition matrix into a `DiGraph` so that we can use graph connectivity tools; Graphs.jl does not ship a dedicated helper for stochastic matrices, but the conversion is just adding directed edges wherever $P_{ij} > 0$.
 The `state_period` routine returns the greatest common divisor of all return times to a given state (computed up to `max_iter`), mirroring the definition in, e.g., the [periodicity entry on Wikipedia](https://en.wikipedia.org/wiki/Markov_chain#Periodicity).
-By default the period calculation searches up to `max_iter = 200` steps; increase it if your chain mixes slowly.
+By default the period calculation searches up to `max_iter = 200` steps; increase it if your chain has long cycles.
 
 ### Irreducibility
 
 Let $P$ be a fixed stochastic matrix.
 
 Two states $x$ and $y$ are said to **communicate** with each other if
-there exist positive integers $j$ and $k$ such that
+there exist nonnegative integers $j$ and $k$ such that
 
 $$
 P^j(x, y) > 0
@@ -730,7 +727,7 @@ Mathematically, a stationary distribution is a fixed point of $P$ when $P$ is th
 
 (We are assuming here that the state space $S$ is finite; if not more assumptions are required)
 
-For a proof of this result you can apply [Brouwer's fixed point theorem](https://en.wikipedia.org/wiki/Brouwer_fixed-point_theorem), or see [EDTC](http://johnstachurski.net/edtc.html), theorem 4.3.5.
+For a proof of this result you can apply [Brouwer's fixed point theorem](https://en.wikipedia.org/wiki/Brouwer_fixed-point_theorem), or see [EDTC](http://johnstachurski.net/edtc.html), theorem 4.3.2.
 
 There may in fact be many stationary distributions corresponding to a given stochastic matrix $P$.
 
@@ -881,7 +878,7 @@ Here
 * The other red dots are the distributions $\psi P^t$ for $t = 1, 2, \ldots$
 * The black dot is $\psi^*$
 
-The code for the figure can be found [here](https://github.com/QuantEcon/QuantEcon.lectures.code/blob/master/finite_markov/mc_convergence_plot.jl) --- you might like to try experimenting with different initial conditions.
+You might like to try experimenting with different initial conditions.
 
 (ergodicity)=
 ## {index}`Ergodicity <single: Ergodicity>`
@@ -1053,7 +1050,7 @@ In other words, if $\{X_t\}$ represents the Markov chain for
 employment, then $\bar X_m \to p$ as $m \to \infty$, where
 
 $$
-\bar X_m := \frac{1}{m} \sum_{t = 1}^m \mathbf{1}\{X_t = 1\}
+\bar X_m := \frac{1}{m} \sum_{t = 0}^{m-1} \mathbf{1}\{X_t = 1\}
 $$
 
 Your exercise is to illustrate this convergence.

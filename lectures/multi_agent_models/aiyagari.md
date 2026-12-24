@@ -116,12 +116,12 @@ where
 
 * $A$ and $\alpha$ are parameters with $A > 0$ and $\alpha \in (0, 1)$
 * $K_t$ is aggregate capital
-* $N$ is total labor supply (which is constant in this simple version of the model)
+* $N$ is total labor supply (which is constant in this simple version of the model and equals the mean of $z_t$ across households)
 
 The firm's problem is
 
 $$
-max_{K, N} \left\{ A K_t^{\alpha} N^{1 - \alpha} - (r + \delta) K - w N \right\}
+\max_{K, N} \left\{ A K^{\alpha} N^{1 - \alpha} - (r + \delta) K - w N \right\}
 $$
 
 The parameter $\delta$ is the depreciation rate.
@@ -156,7 +156,7 @@ In more detail, an SREE lists a set of prices, savings and production policies s
 
 * households want to choose the specified savings policies taking the prices as given
 * firms maximize profits taking the same prices as given
-* the resulting aggregate quantities are consistent with the prices; in particular, the demand for capital equals the supply
+* the resulting aggregate quantities are consistent with the prices; in particular, the demands for capital and labor equal the supplies
 * aggregate quantities (defined as cross-sectional averages) are constant
 
 In practice, once parameter values are set, we can check for an SREE by the following steps
@@ -379,7 +379,7 @@ r_vals = range(0.005, 0.04, length = 20)
 
 # Firms' parameters
 A = 1
-N = 1
+N = dot(stationary_distributions(am.P)[1], z_vals)  # total labor supply, the mean of z
 alpha = 0.33
 beta = 0.96
 delta = 0.05
@@ -397,7 +397,7 @@ labels = ["demand for capital" "supply of capital"]
 plot(k_vals, [r_inverse_demand_vals r_vals], label = labels, lw = 2,
      alpha = 0.6)
 plot!(xlabel = "capital", ylabel = "interest rate", xlim = (2, 14),
-      ylim = (0.0, 0.1))
+      ylim = (-0.01, 0.1))
 ```
 
 ```{code-cell} julia
@@ -407,7 +407,7 @@ tags: [remove-cell]
 @testset begin
     @test k_vals[1] ≈ 3.5498729204008814
     @test k_vals[end] ≈ 12.566683133027787
-    @test r_inverse_demand_vals[end] ≈ 0.010539118730251179
+    @test r_inverse_demand_vals[end] ≈ -0.009441760392318047
     @test k_vals[10] ≈ 5.258518161677303 # canary
 end
 ```

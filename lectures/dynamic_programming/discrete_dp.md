@@ -717,7 +717,7 @@ end
 ```
 
 ```{code-cell} julia
-bar(std_2, label = "stationary dist")
+bar(0:(n - 1), std_2, label = "stationary dist")
 ```
 
 We can see the rightward shift in probability mass.
@@ -795,8 +795,8 @@ These were written jointly by Max Huber and Daisuke Oyama.
 ### Setup
 
 Details of the model can be found in {doc}`the
-lecture <optgrowth>`. As in the lecture,
-we let $f(k) = k^{\alpha}$ with $\alpha = 0.65$,
+lecture <optgrowth>`.
+We let $f(k) = k^{\alpha}$ with $\alpha = 0.65$,
 $u(c) = \log c$, and $\beta = 0.95$.
 
 ```{code-cell} julia
@@ -1152,7 +1152,7 @@ end
 
 ### Dynamics of the capital stock
 
-Finally, as in {ref}`Exercise 1 of the optimal growth lecture <og_ex1>`, let us
+Finally, let us
 plot the trajectories of the capital stock for three different discount
 factors, $0.9$, $0.94$, and $0.98$, with initial
 condition $k_0 = 0.1$.
@@ -1181,7 +1181,7 @@ for beta in discount_factors
     push!(labels, L"\beta = %$beta")
 end
 
-plot(k_paths,
+plot(0:(sample_size - 1), k_paths,
      xlabel = "time",
      ylabel = "capital",
      ylim = (0.1, 0.3),
@@ -1239,8 +1239,7 @@ The function `policy_iteration` runs as follows
 1. Compute the value $v_{\sigma^i}$ by solving
    the equation $v = T_{\sigma^i} v$.
 1. Compute a $v_{\sigma^i}$-greedy policy
-   $\sigma^{i+1}$; let $\sigma^{i+1} = \sigma^i$ if
-   possible.
+   $\sigma^{i+1}$.
 1. If $\sigma^{i+1} = \sigma^i$, then return $v_{\sigma^i}$
    and $\sigma^{i+1}$; otherwise, set $i = i + 1$ and go to
    step 2.
@@ -1255,7 +1254,7 @@ It returns an optimal value function and an optimal policy function.
 The function `modified_policy_iteration` runs as follows:
 
 1. Choose any $v^0 \in \mathbb{R}^n$, and specify $\varepsilon > 0$ and $k \geq 0$; set $i = 0$.
-1. Compute a $v^i$-greedy policy $\sigma^{i+1}$; let $\sigma^{i+1} = \sigma^i$ if possible (for $i \geq 1$).
+1. Compute a $v^i$-greedy policy $\sigma^{i+1}$.
 1. Compute $u = T v^i$ ($= T_{\sigma^{i+1}} v^i$). If $\mathrm{span}(u - v^i) < [(1 - \beta) / \beta] \varepsilon$, then go to step 5; otherwise go to step 4.
     * Span is defined by $\mathrm{span}(z) = \max(z) - \min(z)$
 1. Compute $v^{i+1} = (T_{\sigma^{i+1}})^k u$ ($= (T_{\sigma^{i+1}})^{k+1} v^i$); set $i = i + 1$ and go to step 2.

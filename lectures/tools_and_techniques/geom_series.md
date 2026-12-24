@@ -9,7 +9,7 @@ kernelspec:
   name: julia
 ---
 
-(mc)=
+(geom_series)=
 ```{raw} html
 <div id="qe-notebook-header" style="text-align:right;">
         <a href="https://quantecon.org/" title="quantecon.org">
@@ -111,7 +111,7 @@ $$
 $$
 
 **Remark:** The above formula works for any value of the scalar
-$c$. We don't have to restrict $c$ to be in the
+$c \neq 1$. We don't have to restrict $c$ to be in the
 set $(-1,1)$.
 
 We now move on to describe some famous economic applications of
@@ -412,7 +412,7 @@ y_t \rightarrow \frac{1}{1-b} i
 $$
 
 **Remark 1:** The above formula is often applied to assert that an
-exogenous increase in investment of $\Delta i$ at time $0$
+exogenous permanent increase in investment of $\Delta i$ starting at time $0$
 ignites a dynamic process of increases in national income by successive amounts
 
 $$
@@ -459,7 +459,7 @@ $$
 - if $r=.05$, then $R = 1.05$
 
 **Remark:** The gross nominal interest rate $R$ is an **exchange
-rate** or **relative price** of dollars at between times $t$ and
+rate** or **relative price** of dollars between times $t$ and
 $t+1$. The units of $R$ are dollars at time $t+1$ per
 dollar at time $t$.
 
@@ -471,7 +471,7 @@ rate.
 
 - If I sell $x$ dollars to you today, you pay me $R x$
   dollars tomorrow.
-- This means that you borrowed $x$ dollars for me at a gross
+- This means that you borrowed $x$ dollars from me at a gross
   interest rate $R$ and a net interest rate $r$.
 
 We assume that the net nominal interest rate $r$ is fixed over
@@ -553,7 +553,7 @@ $$
 
 where $G = (1+g)$ and $g \in (0,1)$.
 
-Thus, lease payments increase at $g$ percent per period.
+Thus, lease payments increase at rate $g$ per period.
 
 For a reason soon to be revealed, we assume that $G < R$.
 
@@ -588,7 +588,7 @@ Use this approximation to write $p_0$ as
 $$
 \begin{aligned}
  p_0 &= x_0 \frac{1}{1 - G R^{-1}} \\
- &= x_0 \frac{1}{1 - (1+g) (1-r) } \\
+ &\approx x_0 \frac{1}{1 - (1+g) (1-r) } \\
  &= x_0 \frac{1}{1 - (1+g - r - rg)} \\
  & \approx x_0 \frac{1}{r -g }
 \end{aligned}
@@ -599,7 +599,7 @@ where the last step uses the approximation $r g \approx 0$.
 The approximation
 
 $$
-p_0 = \frac{x_0 }{r -g }
+p_0 \approx \frac{x_0 }{r -g }
 $$
 
 is known as the **Gordon formula** for the present value or current
@@ -624,36 +624,26 @@ p_0&=x_0 + x_1/R  + \dots +x_T/R^T \\ &= x_0(1+GR^{-1}+\dots +G^{T}R^{-T}) \\ &=
 \end{aligned}
 $$
 
-Applying the Taylor series to $R^{-(T+1)}$ about $r=0$ we get:
+Applying the Taylor series to $R^{-t}$ about $r=0$ we get:
 
 $$
-\frac{1}{(1+r)^{T+1}}= 1-r(T+1)+\frac{1}{2}r^2(T+1)(T+2)+\dots \approx 1-r(T+1)
+\frac{1}{(1+r)^t}= 1-rt+\frac{1}{2}r^2t(t+1)+\dots \approx 1-rt
 $$
 
-Similarly, applying the Taylor series to $G^{T+1}$ about $g=0$:
+Similarly, applying the Taylor series to $G^t$ about $g=0$:
 
 $$
-(1+g)^{T+1} = 1+(T+1)g+\frac{T(T+1)}{2!}g^2+\frac{(T-1)T(T+1)}{3!}g^3+\dots \approx 1+ (T+1)g
+(1+g)^t = 1+tg+\frac{t(t-1)}{2!}g^2+\frac{t(t-1)(t-2)}{3!}g^3+\dots \approx 1+tg
 $$
 
-Thus, we get the following approximation:
+Thus, to first order in $r$ and $g$, each term is $G^t R^{-t} \approx 1 - (r-g)t$, and summing over $t$ gives the following approximation:
 
 $$
-p_0 =\frac{x_0(1-(1+(T+1)g)(1-r(T+1)))}{1-(1-r)(1+g) }
-$$
-
-Expanding:
-
-$$
-\begin{aligned} 
-p_0 &=\frac{x_0(1-1+(T+1)^2 rg +r(T+1)-g(T+1))}{1-1+r-g+rg}  \\&=\frac{x_0(T+1)((T+1)rg+r-g)}{r-g+rg} \\ &\approx \frac{x_0(T+1)(r-g)}{r-g}+\frac{x_0rg(T+1)}{r-g}\\ &= x_0(T+1) + \frac{x_0rg(T+1)}{r-g}  
-\end{aligned}
+p_0 \approx x_0 \sum_{t=0}^T \left(1 - (r-g) t\right) = x_0(T+1) - x_0 (r-g) \frac{T(T+1)}{2}
 $$
 
 We could have also approximated by removing the second term
-$rgx_0(T+1)$ when $T$ is relatively small compared to
-$1/(rg)$ to get $x_0(T+1)$ as in the finite stream
-approximation.
+when $T(r-g)$ is small compared to $1$ to get $x_0(T+1)$.
 
 We will plot the true finite stream present-value and the two
 approximations, under different values of $T$, and $g$ and $r$ in Julia.
@@ -671,7 +661,7 @@ end
 
 # First approximation for our finite lease
 function finite_lease_pv_approx(T, g, r, x_0)
-    x_0 * (T + 1) + x_0 * r * g * (T + 1) / (r - g)
+    x_0 * (T + 1) - x_0 * (r - g) * T * (T + 1) / 2
 end
 
 # Second approximation for our finite lease
@@ -702,7 +692,7 @@ plt = plot(title = L"Finite Lease Present Value $T$ Periods Ahead",
            legend = :topleft)
 plot!(plt, T, y_1, label = L"True $T$-period Lease PV")
 plot!(plt, T, y_2, label = L"$T$-period Lease First-order Approx.")
-plot!(plt, T, y_3, label = L"$T$-period Lease First-order Approx. adj.")
+plot!(plt, T, y_3, label = L"$T$-period Lease Zeroth-order Approx.")
 ```
 
 Evidently our approximations perform well for small values of $T$.
@@ -729,7 +719,7 @@ The graph above shows how as duration $T \rightarrow +\infty$,
 the value of a lease of duration $T$ approaches the value of a
 perpetual lease.
 
-Now we consider two different views of what happens as $r$ and
+Now we consider what happens as $r$ and
 $g$ covary
 
 ```{code-cell} julia
@@ -737,12 +727,12 @@ T = 0:10
 
 plt = plot(title = L"Value of lease of length $T$", legend = :topleft,
            xlabel = L"$T$ periods ahead", ylabel = L"Present Value, $p_0$")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.9, x_0),
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.9, x_0),
       label = L"r=0.9 \gg 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.5, x_0), label = L"r=0.5 > 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.4001, x_0),
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.5, x_0), label = L"r=0.5 > 0.4 = g")
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.4001, x_0),
       label = L"r=0.4001 \approx 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.5, 0.4, x_0), label = L"r=0.4 < 0.5 = g")
+plot!(plt, T, finite_lease_pv_true.(T, 0.5, 0.4, x_0), label = L"r=0.4 < 0.5 = g")
 ```
 
 This graph gives a big hint for why the condition $r > g$ is
