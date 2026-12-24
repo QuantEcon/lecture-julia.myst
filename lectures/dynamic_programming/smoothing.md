@@ -408,7 +408,7 @@ function consumption_incomplete(cp; N_simul = 150)
     y = y
     v = inv(I - beta * P) * y
 
-  s_path = vec(simulate_markov_chain(P, [1], N_simul))[2:end]
+  s_path = vec(simulate_markov_chain(P, [1], N_simul - 1))
 
     # store consumption and debt path
     b_path, c_path = ones(N_simul + 1), ones(N_simul)
@@ -628,6 +628,7 @@ plot(plt_cons, plt_debt, layout = (1, 2), size = (800, 400))
 tags: [remove-cell]
 ---
 @testset "First Plot Tests" begin
+    @test s_path[1] == 1
     @test c_path[4] ≈ 1.7436363636363648
     @test debt_path[2] ≈ 2.837662337662339
     @test debt_complete ≈ [3.0, 2.188311688311688]
@@ -967,8 +968,6 @@ N_simul = 150
 # Define parameters
 alpha, rho1, rho2 = 10.0, 0.9, 0.0
 sigma = 1.0
-# N_simul = 1
-# T = N_simul
 A = [1.0 0.0 0.0;
      alpha rho1 rho2;
      0.0 1.0 0.0]
@@ -979,7 +978,7 @@ x0 = [1.0, alpha / (1 - rho1), alpha / (1 - rho1)]
 
 # Do simulation for complete markets
 Random.seed!(42)
-out = complete_ss(beta, b0, x0, A, C, S_y, 150)
+out = complete_ss(beta, b0, x0, A, C, S_y, N_simul)
 c_hist_com, b_hist_com, y_hist_com, x_hist_com = out
 
 # Consumption plots

@@ -878,7 +878,7 @@ For each $X_0$ in this set,
 1. Generate $k$ time series of length $n$, each starting at $X_0$ and obeying {eq}`statd_tar`.
 2. Create a boxplot representing $n$ distributions, where the $t$-th distribution shows the $k$ observations of $X_t$.
 
-Use $\theta = 0.9, n = 20, k = 5000, J = 6$.
+Use $\theta = 0.9, n = 20, k = 5000, J = 8$.
 
 ## Solutions
 
@@ -1015,7 +1015,7 @@ series for one boxplot all at once.
 Random.seed!(42) # reproducible results
 n = 20
 k = 5000
-J = 6
+J = 8
 
 theta = 0.9
 d = sqrt(1 - theta^2)
@@ -1028,7 +1028,7 @@ titles = []
 data = []
 x_labels = []
 for j in 1:J
-    title = L"time series from $t = %$(initial_conditions[j])$"
+    title = L"time series from $X_0 = %$(round(initial_conditions[j], digits = 1))$"
     push!(titles, title)
 
     X = zeros(k, n)

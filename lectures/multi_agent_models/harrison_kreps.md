@@ -125,7 +125,7 @@ using Test
 ```{code-cell} julia
 function stationary_distributions(P)
     ev = eigen(Matrix{Float64}(P'))
-    idxs = findall(λ -> isapprox(λ, 1), ev.values)
+    idxs = findall(x -> isapprox(x, 1), ev.values)
     dists = Vector{Vector{Float64}}()
     for idx in idxs
         v = real.(ev.vectors[:, idx])
@@ -436,8 +436,7 @@ function price_optimistic_beliefs(transitions,
     # We know this is a contraction mapping, so we can iterate to conv
     for i in 1:max_iter
         p_old = p_new
-        temp = [maximum((q * p_old) + (q * dividend_payoff))
-                for q in transitions]
+        temp = max.([(q * p_old) + (q * dividend_payoff) for q in transitions]...)
         p_new = beta * temp
 
         # If we succed in converging, break out of for loop
@@ -446,7 +445,7 @@ function price_optimistic_beliefs(transitions,
         end
     end
 
-    temp = [minimum((q * p_old) + (q * dividend_payoff)) for q in transitions]
+    temp = min.([(q * p_old) + (q * dividend_payoff) for q in transitions]...)
     ptwiddle = beta * temp
 
     phat_a = [p_new[1], ptwiddle[2]]
@@ -503,8 +502,7 @@ function price_pessimistic_beliefs(transitions, dividend_payoff; beta = 0.75,
     # We know this is a contraction mapping, so we can iterate to conv
     for i in 1:max_iter
         p_old = p_new
-        temp = [minimum((q * p_old) + (q * dividend_payoff))
-                for q in transitions]
+        temp = min.([(q * p_old) + (q * dividend_payoff) for q in transitions]...)
         p_new = beta * temp
 
         # If we succed in converging, break out of for loop
@@ -628,6 +626,9 @@ opt_vals = price_optimistic_beliefs([qa, qb], dividendreturn)
   @test opt_vals[1] ≈ [1.846153846151143, 2.076923076920374]
   @test opt_vals[2] ≈ [1.846153846151143, 1.6923076923049891]
   @test opt_vals[3] ≈ [1.6923076923049891, 2.076923076920374]
+  @test price_optimistic_beliefs([qb, qa], dividendreturn)[1] ≈ opt_vals[1]
+  @test price_pessimistic_beliefs([qa, qb], dividendreturn) ≈ [1.0, 1.0]
+  @test price_pessimistic_beliefs([qb, qa], dividendreturn) ≈ [1.0, 1.0]
 end
 ```
 

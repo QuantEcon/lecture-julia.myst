@@ -493,7 +493,7 @@ function time_path2()
     w[1] = 0.0
     b = zeros(T + 1)
     for t in 2:(T + 1)
-        b[t] = sum(w[1:t])
+        b[t] = sum(w[1:(t - 1)])
     end
     b .*= -sigma
     c = mu .+ (1.0 - beta) .* (sigma .* w .- b)
@@ -514,9 +514,10 @@ tags: [remove-cell]
 ---
 @testset "First Plots Test" begin
   @test w[3] ≈ -0.31498797116895605
-  @test c[4] ≈ 0.995101746012546
-  @test b[5] ≈ -0.06627054120197697
-  @test c[end] ≈ 0.9979946312253974  # canary: end-of-path consumption
+  @test c[4] ≈ 0.9973249774505775
+  @test b[5] ≈ 0.05617547353787213
+  @test c[end] ≈ 1.0048909918469668  # canary: end-of-path consumption
+  @test c ≈ mu .+ (1 - beta) * sigma * cumsum(w)
 end
 ```
 
@@ -542,9 +543,9 @@ plot!(xlabel = "Time", ylabel = "Consumption", xlims = (0, T))
 tags: [remove-cell]
 ---
 @testset "Second Plot Tests" begin
-  @test time_paths[12][14] ≈ 0.9942292374856675
-  @test time_paths[4][20] ≈ 1.0180319362502217
-  @test time_paths[250][end] ≈ 1.0355818286199148  # canary: last path endpoint
+  @test time_paths[12][14] ≈ 0.9936898433125528
+  @test time_paths[4][20] ≈ 1.0184130622433436
+  @test time_paths[250][end] ≈ 1.03288548075871  # canary: last path endpoint
 end
 ```
 
