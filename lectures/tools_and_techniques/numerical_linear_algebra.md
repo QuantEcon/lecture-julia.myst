@@ -871,7 +871,7 @@ There is also a convenience function for generating random banded matrices
 A = brand(7, 7, 3, 1)  # 7x7 matrix, 3 subdiagonals, 1 superdiagonal
 ```
 
-And, of course, specialized algorithms will be used to exploit the structure when solving linear systems.  In particular, the complexity is related to $O(N P_L P_U)$ for lower and upper bandwidths $P_L$ and $P_U$
+And, of course, specialized algorithms will be used to exploit the structure when solving linear systems.  For a banded matrix with lower and upper bandwidths $P_L$ and $P_U$, specialized LU factorization algorithms have computational cost that grows linearly in $N$ when the bandwidths are fixed (e.g., $O(N P_L (P_L + P_U))$ with partial pivoting for $P_L > 0$).
 
 ```{code-cell} julia
 @show factorize(A) |> typeof
