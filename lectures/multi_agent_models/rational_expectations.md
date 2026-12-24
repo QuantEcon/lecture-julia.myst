@@ -152,10 +152,8 @@ References for this lecture include
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using QuantEcon
-using Plots
+using Pkg; pkgs = ["MatrixEquations"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, MatrixEquations
 ```
 
 ## Defining Rational Expectations Equilibrium
@@ -355,8 +353,8 @@ Thus, when firms believe that the law of motion for market-wide output is {eq}`r
 A *rational expectations equilibrium* or *recursive competitive equilibrium*  of the model with adjustment costs is a decision rule $h$ and an aggregate law of motion $H$ such that
 
 1. Given belief $H$, the map $h$ is the firm's optimal policy function.
-1. The law of motion $H$ satisfies $H(Y)= nh(Y/n,Y)$ for all.
-   $Y$
+1. The law of motion $H$ satisfies $H(Y)= nh(Y/n,Y)$ for all
+   $Y$.
 
 Thus, a rational expectations equilibrium equates the perceived and actual laws of motion {eq}`ree_hlom` and {eq}`ree_comp9a`.
 
@@ -529,7 +527,7 @@ Let the firm's belief function $H$ be as given in {eq}`ree_hlom2`.
 
 Formulate the firm's problem as a discounted optimal linear regulator problem, being careful to describe all of the objects needed.
 
-Use the type `LQ` from the [QuantEcon.jl](http://quantecon.org/quantecon-jl) package to solve the firm's problem for the following parameter values:
+Use `ared` from the [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) package to solve the firm's problem for the following parameter values:
 
 $$
 a_0= 100, a_1= 0.05, \beta = 0.95, \gamma=10, \kappa_0 = 95.5, \kappa_1 = 0.95
@@ -600,10 +598,6 @@ tags: [remove-cell]
 using Test
 ```
 
-```{code-cell} julia
-using QuantEcon, LinearAlgebra
-```
-
 To map a problem into a {doc}`discounted optimal linear control problem <../dynamic_programming/lqcontrol>`, we need to define.
 
 - state vector $x_t$ and control vector $u_t$
@@ -618,7 +612,7 @@ x_t = \begin{bmatrix} y_t \\ Y_t \\ 1 \end{bmatrix},
 u_t = y_{t+1} - y_{t}
 $$
 
-For $, B, Q, R$ we set
+For $A, B, Q, R$ we set
 
 $$
 A =
@@ -645,10 +639,12 @@ By multiplying out you can confirm that
 - $x_t' R x_t + u_t' Q u_t = - r_t$
 - $x_{t+1} = A x_t + B u_t$
 
-We'll use the module `lqcontrol.jl` to solve the firm's problem at the
+We'll use `ared` to solve the discrete algebraic {ref}`Riccati equation <riccati_equation>` of the firm's problem at the
 stated parameter values.
 
-This will return an LQ policy $F$ with the interpretation
+Scaling $A$ and $B$ by $\sqrt{\beta}$ gives the discounted problem, and `ared` takes the control weight $Q$ before the state weight $R$.
+
+Its third output is an LQ policy $F$ with the interpretation
 $u_t = - F x_t$, or
 
 $$
@@ -689,8 +685,7 @@ R = [0 a1/2 -a0/2
 Q = 0.5 * gamma
 
 # solve for the optimal policy
-lq = QuantEcon.LQ(Q, R, A, B; bet = beta)
-P, F, d = stationary_values(lq)
+P, _, F = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 
 # unpack results
 h0 = -F[3]
@@ -705,7 +700,7 @@ h2 = -F[2]
 tags: [remove-cell]
 ---
 @testset begin
-  @test F[1] ≈ -2.3625545964023384e-15
+  @test F[1] ≈ 0.0 atol = 1e-10
   @test F[2] ≈ 0.04628205128205243
   @test h0 ≈ 96.94871794872053
   @test h2 ≈ -0.04628205128205243  # canary: firm's response to aggregate output
@@ -736,7 +731,7 @@ equilibrium, we can proceed as follows:
 - Determine the corresponding firm law of motion
   $y_{t+1} = h_0 + h_1 y_t + h_2 Y_t$.
 - Test whether the associated aggregate law
-  :$Y_{t+1} = n h(Y_t/n, Y_t)$ evaluates to
+  $Y_{t+1} = n h(Y_t/n, Y_t)$ evaluates to
   $Y_{t+1} = \kappa_0 + \kappa_1 Y_t$.
 
 In the second step we can use $Y_t = n y_t = y_t$, so that
@@ -760,8 +755,7 @@ for (k0, k1) in candidates
     A = [1 0 0
          0 k1 k0
          0 0 1]
-    lq = QuantEcon.LQ(Q, R, A, B; bet = beta)
-    P, F, d = stationary_values(lq)
+    P, _, F = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
     h0 = -F[3]
     h1 = 1 - F[1]
     h2 = -F[2]
@@ -847,8 +841,7 @@ R = [a1/2.0 -a0/2.0
 Q = gamma / 2.0
 
 # solve for the optimal policy
-lq = QuantEcon.LQ(Q, R, A, B; bet = beta)
-P, F, d = stationary_values(lq)
+P, _, F = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 
 # print the results
 kappa0 = -F[2]
@@ -861,8 +854,8 @@ kappa1 = 1 - F[1]
 tags: [remove-cell]
 ---
 @testset begin
-    @test kappa0 ≈ 95.081845248600 rtol = 4
-    @test kappa1 ≈ 0.952459076301 rtol = 4
+    @test kappa0 ≈ 95.08187459215
+    @test kappa1 ≈ 0.952459062704
 end
 ```
 
@@ -894,8 +887,7 @@ R = [a1 -a0/2.0
 Q = gamma / 2.0
 
 # solve for the optimal policy
-lq = QuantEcon.LQ(Q, R, A, B; bet = beta)
-P, F, d = stationary_values(lq)
+P, _, F = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 
 # print the results
 m0, m1 = -F[2], 1 - F[1]
