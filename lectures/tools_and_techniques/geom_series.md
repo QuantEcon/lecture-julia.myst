@@ -49,10 +49,15 @@ Below we'll use the following packages:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "Latexify", "Plots", "Symbolics"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using Distributions, LaTeXStrings, Random, Symbolics, Latexify
-using Plots
+using Pkg; pkgs = ["ForwardDiff", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using ForwardDiff, LaTeXStrings, Plots
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+using Test
 ```
 
 ## Key Formulas
@@ -603,7 +608,7 @@ one-period interest rate is $r$ and when $r > g$.
 
 We can also extend the asset pricing formula so that it applies to finite leases.
 
-Let the payment stream on the lease now be $x_t$ for $t= 1,2, \dots,T$, where again
+Let the payment stream on the lease now be $x_t$ for $t= 0,1, \dots,T$, where again
 
 $$
 x_t = G^t x_0
@@ -641,7 +646,7 @@ Expanding:
 
 $$
 \begin{aligned} 
-p_0 &=\frac{x_0(1-1+(T+1)^2 rg -r(T+1)+g(T+1))}{1-1+r-g+rg}  \\&=\frac{x_0(T+1)((T+1)rg+r-g)}{r-g+rg} \\ &\approx \frac{x_0(T+1)(r-g)}{r-g}+\frac{x_0rg(T+1)}{r-g}\\ &= x_0(T+1) + \frac{x_0rg(T+1)}{r-g}  
+p_0 &=\frac{x_0(1-1+(T+1)^2 rg +r(T+1)-g(T+1))}{1-1+r-g+rg}  \\&=\frac{x_0(T+1)((T+1)rg+r-g)}{r-g+rg} \\ &\approx \frac{x_0(T+1)(r-g)}{r-g}+\frac{x_0rg(T+1)}{r-g}\\ &= x_0(T+1) + \frac{x_0rg(T+1)}{r-g}  
 \end{aligned}
 $$
 
@@ -655,13 +660,6 @@ approximations, under different values of $T$, and $g$ and $r$ in Julia.
 
 First we plot the true finite stream present-value after computing it
 below
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-using Test
-```
 
 ```{code-cell} julia
 # True present value of a finite lease
@@ -754,40 +752,40 @@ value.
 We can use a little calculus to study how the present value $p_0$
 of a lease varies with $r$ and $g$.
 
-We will use a new package called [Symbolics.jl](https://github.com/JuliaSymbolics/Symbolics.jl).
+Using $G = 1+g$ and $R = 1+r$, the present value formula for an infinite lease is
 
-`Symbolics.jl` enables us to do symbolic math calculations including
-computing derivatives of algebraic equations.
+$$
+p_0 = \frac{x_0}{1 - G R^{-1}} = \frac{x_0 (1+r)}{r-g}
+$$
 
-We will illustrate how it works by creating a symbolic expression that
-represents our present value formula for an infinite lease.
+Its partial derivatives can be computed by hand
 
-After that, we'll use `Symbolics.jl` to compute derivatives
+$$
+\frac{\partial p_0}{\partial g} = \frac{x_0 (1+r)}{(r-g)^2}
+\qquad \text{and} \qquad
+\frac{\partial p_0}{\partial r} = -\frac{x_0 (1+g)}{(r-g)^2}
+$$
+
+We can check these formulas with {doc}`auto-differentiation <../more_julia/auto_differentiation>` of the `infinite_lease` function.
 
 ```{code-cell} julia
-# Creates algebraic symbols that can be used in an algebraic expression
-@variables g, r, x0
-G = (1 + g)
-R = (1 + r)
-p0 = x0 / (1 - G * R^(-1))
-print("Our formula is")
-latexify(p0) |> s -> render(s, MIME("image/png"))
+# partial derivatives of the infinite lease with AD
+dp_dg = ForwardDiff.derivative(g -> infinite_lease(g, r, x_0), g)
+dp_dr = ForwardDiff.derivative(r -> infinite_lease(g, r, x_0), r)
+
+# compare to the formulas
+@show dp_dg, x_0 * (1 + r) / (r - g)^2
+@show dp_dr, -x_0 * (1 + g) / (r - g)^2;
 ```
 
 ```{code-cell} julia
-# Partial derivative with respect to g
-dg = Differential(g)
-dp_dg = expand_derivatives(dg(p0))
-print("dp0 / dg is")
-latexify(dp_dg) |> s -> render(s, MIME("image/png"))
-```
-
-```{code-cell} julia
-# Partial derivative with respect to r
-dr = Differential(r)
-dp_dr = expand_derivatives(dr(p0))
-print("dp0 / dr is")
-latexify(dp_dr) |> s -> render(s, MIME("image/png"))
+---
+tags: [remove-cell]
+---
+@testset "Infinite lease derivatives" begin
+    @test dp_dg ≈ 10300
+    @test dp_dr ≈ -10200
+end
 ```
 
 We can see that for $\frac{\partial p_0}{\partial r}<0$ as long as
