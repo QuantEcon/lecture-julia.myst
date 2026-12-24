@@ -44,7 +44,7 @@ tags: [hide-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools", "ForwardDiff", "Plots", "Polynomials", "QuadGK"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using BenchmarkTools, ForwardDiff, Plots, Polynomials, QuadGK
+using BenchmarkTools, ForwardDiff, Plots
 ```
 
 ## Finding and Interpreting Types
@@ -858,8 +858,6 @@ slopes(f_x::AbstractVector, x::AbstractRange) = diff(f_x) / step(x)
 We can use auto-differentiation to compare the results.
 
 ```{code-cell} julia
-using Plots, ForwardDiff
-
 # operator to get the derivative of this function using AD
 D(f) = x -> ForwardDiff.derivative(f, x)
 
@@ -915,8 +913,6 @@ Explore the package [StaticArrays.jl](https://github.com/JuliaArrays/StaticArray
   compared to the following for a dense array for `N = 3` and `N = 15`.
 
 ```{code-cell} julia
-using BenchmarkTools
-
 N = 3
 A = rand(N, N)
 x = rand(N)
@@ -1018,8 +1014,6 @@ Hint: See the following code for the general pattern, and be careful to
 follow the {ref}`rules for generic programming <generic_tips_tricks>`.
 
 ```{code-cell} julia
-using ForwardDiff
-
 function f(a, b; N = 50)
     r = range(a, b, length = N) # one
     return mean(r)

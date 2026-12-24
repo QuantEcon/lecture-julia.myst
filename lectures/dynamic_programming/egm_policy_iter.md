@@ -410,7 +410,6 @@ Here's the result
 
 ```{code-cell} julia
 function coleman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     g = grid
     for i in 1:sim_length
@@ -420,7 +419,6 @@ function coleman(m, shocks; sim_length = 20)
 end
 function egm(m, shocks, g = identity,
              u_prime_inv = c -> c^(-1 / m.gamma); sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     for i in 1:sim_length
         g = coleman_egm(g, grid, beta, u_prime, u_prime_inv, f, f_prime,

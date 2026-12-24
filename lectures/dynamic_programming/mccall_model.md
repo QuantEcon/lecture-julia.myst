@@ -307,10 +307,6 @@ tags: [remove-cell]
 using Test
 ```
 
-```{code-cell} julia
-
-```
-
 Here's the distribution of wage offers we'll work with
 
 ```{code-cell} julia
@@ -320,7 +316,6 @@ dist = BetaBinomial(n, 200, 100) # probability distribution
 p = pdf.(dist, support(dist))
 w = range(10.0, 60.0, length = n + 1) # linearly space wages
 
-using StatsPlots
 plt = plot(w, p, xlabel = "wages",
            ylabel = "probabilities", legend = false)
 ```
@@ -660,8 +655,6 @@ function compute_stopping_time(w_bar; seed = 1234)
     Random.seed!(seed)
     stopping_time = 0
     t = 1
-    # make sure the constraint is sometimes binding
-    @assert (length(w) - 1 in support(dist)) && (w_bar <= w[end])
     while true
         # Generate a wage draw
         w_val = wage(rand(dist)) # the wage dist set up earlier

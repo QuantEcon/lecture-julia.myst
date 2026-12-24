@@ -291,7 +291,6 @@ The next figure shows a simulation, where
 tags: [remove-cell]
 ---
 using Test
-using Plots
 ```
 
 ```{code-cell} julia
@@ -299,7 +298,7 @@ using Plots
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Random
+using LinearAlgebra, Random
 using LaTeXStrings, Plots, NonlinearSolve
 using SciMLBase: successful_retcode
 using Distributions
@@ -334,13 +333,7 @@ end
 ```
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
+Random.seed!(42)
 n = 25
 (; P, x) = tauchen(n, 0.96, 0.25, 0.0)
 sim_length = 80

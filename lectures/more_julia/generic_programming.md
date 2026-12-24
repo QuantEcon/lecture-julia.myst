@@ -65,9 +65,8 @@ This lecture has the dual role of giving an introduction into the design of gene
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "Interpolations", "Polynomials", "QuadGK", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using LinearAlgebra
 using Distributions, QuadGK, Polynomials, Interpolations
-using StatsPlots
 
 ```
 
@@ -78,7 +77,6 @@ The connection between data structures and the algorithms which operate on them 
 Concrete types (i.e., `Float64` or `Array{Float64, 2}`) are the data structures we apply an algorithm to, and the abstract types (e.g. the corresponding `Number` and `AbstractArray`) provide the mapping between a set of related data structures and algorithms.
 
 ```{code-cell} julia
-using Distributions
 x = 1
 y = Normal()
 z = "foo"
@@ -284,7 +282,6 @@ to the creation of the [Distributions.jl](https://github.com/JuliaStats/Distribu
 Let's examine the tree of types for a Normal distribution
 
 ```{code-cell} julia
-using Distributions
 d1 = Normal(1.0, 2.0) # an example type to explore
 @show d1
 show_supertypes(typeof(d1))
@@ -668,7 +665,6 @@ Syntactically, a univariate "function" is any `f` that can call an argument `x` 
 For example, we can use a standard function
 
 ```{code-cell} julia
-using QuadGK
 f(x) = x^2
 @show quadgk(f, 0.0, 1.0)  # integral
 
@@ -686,7 +682,6 @@ plotfunctions(f)  # call with our f
 Of course, univariate polynomials are another type of univariate function
 
 ```{code-cell} julia
-using Polynomials
 p = Polynomial([2, -5, 2], :x)  # :x just gives a symbol for display
 @show p
 @show p(1.0) # call like a function
@@ -697,7 +692,6 @@ plotfunctions(p)  # same generic function
 Similarly, the result of interpolating data is also a function
 
 ```{code-cell} julia
-using Interpolations
 x = 0.0:0.2:1.0
 f(x) = x^2
 f_int = LinearInterpolation(x, f.(x))  # interpolates the coarse grid
@@ -750,7 +744,6 @@ $$
 The quadrature rule can be implemented easily as
 
 ```{code-cell} julia
-using LinearAlgebra
 function trap_weights(x)
     return step(x) * [0.5; ones(length(x) - 2); 0.5]
 end

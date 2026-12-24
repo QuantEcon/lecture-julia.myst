@@ -67,8 +67,8 @@ Markov process.
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "KernelDensity", "LaTeXStrings", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Distributions, LaTeXStrings, StatsPlots, 
-      KernelDensity, Random
+using Statistics, Distributions, LaTeXStrings, StatsPlots
+using KernelDensity, Random
 ```
 
 (statd_density_case)=
@@ -803,7 +803,7 @@ Replicate the figure on global convergence {ref}`shown above <statd_egs>`.
 
 The densities come from the stochastic growth model treated {ref}`at the start of the lecture <solow_swan>`.
 
-Begin with the code found in [stochasticgrowth.py](https://github.com/QuantEcon/QuantEcon.lectures.code/blob/master/stationary_densities/stochasticgrowth.jl).
+Begin with the code found in [stochasticgrowth.jl](https://github.com/QuantEcon/QuantEcon.lectures.code/blob/master/stationary_densities/stochasticgrowth.jl).
 
 Use the same parameters.
 
@@ -827,13 +827,7 @@ A common way to compare distributions visually is with [boxplots](https://en.wik
 To illustrate, let's generate three artificial data sets and compare them with a boxplot
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42); # For determinism
-```
-
-```{code-cell} julia
+Random.seed!(42) # For determinism
 n = 500
 x = randn(n)        # N(0, 1)
 x = exp.(x)         # Map x to lognormal
@@ -884,13 +878,9 @@ For each $X_0$ in this set,
 1. Generate $k$ time series of length $n$, each starting at $X_0$ and obeying {eq}`statd_tar`.
 2. Create a boxplot representing $n$ distributions, where the $t$-th distribution shows the $k$ observations of $X_t$.
 
-Use $\theta = 0.9, n = 20, k = 5000, J = 8$.
+Use $\theta = 0.9, n = 20, k = 5000, J = 6$.
 
 ## Solutions
-
-```{code-cell} julia
-using KernelDensity
-```
 
 ### Exercise 1
 
@@ -905,13 +895,7 @@ and $\xi_t \sim N(0,1)$. Try running at n = 10, 100, 1000, 10000
 to get an idea of the speed of convergence.
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # reproducible results
-```
-
-```{code-cell} julia
+Random.seed!(42) # reproducible results
 phi = Normal()
 n = 500
 theta = 0.8
@@ -958,13 +942,7 @@ end
 Here's one program that does the job.
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # reproducible results
-```
-
-```{code-cell} julia
+Random.seed!(42) # reproducible results
 s = 0.2
 delta = 0.1
 a_sigma = 0.4  # A = exp(B) where B ~ N(0, a_sigma)
@@ -1034,13 +1012,7 @@ Note the way we use vectorized code to simulate the $k$ time
 series for one boxplot all at once.
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # reproducible results
-```
-
-```{code-cell} julia
+Random.seed!(42) # reproducible results
 n = 20
 k = 5000
 J = 6

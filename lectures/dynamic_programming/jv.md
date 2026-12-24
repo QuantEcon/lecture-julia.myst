@@ -432,7 +432,6 @@ end
 ```
 
 ```{code-cell} julia
-using Random
 Random.seed!(42)
 K = 50
 

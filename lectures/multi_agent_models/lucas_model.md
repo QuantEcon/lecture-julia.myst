@@ -383,7 +383,6 @@ Some code to implement the iterative computational procedure can be found below:
 tags: [remove-cell]
 ---
 using Test
-using Plots
 ```
 
 ```{code-cell} julia
@@ -391,7 +390,7 @@ using Plots
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Random
+using Statistics, Random
 using Distributions, Interpolations, LaTeXStrings, Plots, NonlinearSolve
 using SciMLBase: successful_retcode
 
@@ -500,13 +499,7 @@ Replicate {ref}`the figure <mass_lt_cb>` to show how discount factors affect pri
 ## Solutions
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
+Random.seed!(42)
 plot()
 for beta in (0.95, 0.98)
     tree = LucasTree(; beta)

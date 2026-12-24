@@ -51,7 +51,6 @@ Background readings on the linear-quadratic-Gaussian permanent income model are 
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
 using Plots, Random
 ```
 
@@ -481,8 +480,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using Plots, Random
-
 Random.seed!(42)
 
 const r = 0.05
@@ -528,13 +525,7 @@ Observe that consumption is considerably smoother than income.
 The figure below shows the consumption paths of 250 consumers with independent income streams
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
+Random.seed!(42)
 time_paths = []
 n = 250
 

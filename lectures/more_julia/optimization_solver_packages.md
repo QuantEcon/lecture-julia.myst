@@ -36,7 +36,7 @@ See {doc}`auto-differentiation <../more_julia/auto_differentiation>` for more on
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools", "DifferentiationInterface", "Enzyme", "FixedPointAcceleration", "ForwardDiff", "LinearSolve", "NonlinearSolve", "Optimization", "OptimizationNLopt", "OptimizationOptimJL", "SciMLBase", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, BenchmarkTools
+using LinearAlgebra, BenchmarkTools
 using DifferentiationInterface, LinearSolve, StaticArrays
 import Enzyme, ForwardDiff
 using FixedPointAcceleration, NonlinearSolve

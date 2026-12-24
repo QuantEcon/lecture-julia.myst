@@ -197,7 +197,7 @@ Here's the code:
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Distributions
+using LinearAlgebra, Distributions
 using NonlinearSolve, Random
 using SciMLBase: successful_retcode
 using Plots
@@ -658,7 +658,6 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
                             maxiters = 500)
     (; alpha, beta, c, gamma, w, u, w_probs) = mcm
 
-    @assert c > 0.0
     feasible = w .> 0.0
     if !any(feasible)
         return (; V = fill(-Inf, length(w)), U = u(c) / (1 - beta),

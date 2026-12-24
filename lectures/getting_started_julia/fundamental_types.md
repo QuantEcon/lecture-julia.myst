@@ -52,7 +52,7 @@ tags: [hide-output]
 ---
 using Pkg; pkgs = ["MatrixEquations", "NonlinearSolve", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using MatrixEquations, StaticArrays
+using StaticArrays
 ```
 
 ## Array Basics
@@ -597,7 +597,6 @@ f(x)          # cannot modify immutables in place
 This is also true for other immutable types such as tuples, as well as some vector types
 
 ```{code-cell} julia
-using StaticArrays
 xdynamic = [1, 2]
 xstatic = @SVector [1, 2]  # turns it into a highly optimized static vector
 

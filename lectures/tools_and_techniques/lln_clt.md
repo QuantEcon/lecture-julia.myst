@@ -225,7 +225,7 @@ tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "LaTeXStrings", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using LaTeXStrings, Distributions, Random, Statistics
+using LaTeXStrings, Distributions, Random
 using StatsPlots
 ```
 
@@ -455,8 +455,6 @@ $F(x) = 1 - e^{- \lambda x}$.
 (Please experiment with other choices of $F$, but remember that, to conform with the conditions of the CLT, the distribution must have finite second moment)
 
 ```{code-cell} julia
-using StatsPlots
-
 function simulation1(distribution, n = 250, k = 10_000)
     sigma = std(distribution)
     y = rand(distribution, n, k)
@@ -789,13 +787,6 @@ Hints:
 Here is one solution
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(0);
-```
-
-```{code-cell} julia
 function exercise1(distribution = Uniform(0, π / 2); n = 250, k = 10_000, g = sin,
                    g′ = cos)
     mu, sigma = mean(distribution), std(distribution)
@@ -808,6 +799,8 @@ function exercise1(distribution = Uniform(0, π / 2); n = 250, k = 10_000, g = s
                  label = "Asymptotic",
                  color = :black)
 end
+
+Random.seed!(0)
 exercise1()
 ```
 
@@ -889,13 +882,6 @@ Now we turn to the simulation exercise.
 Our solution is as follows
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(0);
-```
-
-```{code-cell} julia
 function exercise2(; n = 250, k = 50_000, dw = Uniform(-1, 1), du = Uniform(-2, 2))
     vw = var(dw)
     vu = var(du)
@@ -915,6 +901,8 @@ function exercise2(; n = 250, k = 50_000, dw = Uniform(-1, 1), du = Uniform(-2, 
     return plot!(Chisq(2), color = :black, linestyle = :dash,
                  label = "Chi-squared with 2 degrees of freedom", grid = false)
 end
+
+Random.seed!(0)
 exercise2()
 ```
 

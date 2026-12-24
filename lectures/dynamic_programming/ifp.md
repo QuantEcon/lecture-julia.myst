@@ -809,13 +809,7 @@ histogram(a, nbins = 20, leg = false, normed = true, xlabel = "assets")
 ### Exercise 4
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # for reproducibility
-```
-
-```{code-cell} julia
+Random.seed!(42) # for reproducibility
 M = 25
 r_vals = range(0, 0.04, length = M)
 

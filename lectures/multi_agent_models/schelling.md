@@ -143,8 +143,7 @@ then increase the number of agents.
 ---
 tags: [remove-cell]
 ---
-using Test, Random
-using LinearAlgebra, Plots, Statistics
+using Test
 ```
 
 ```{code-cell} julia
@@ -152,15 +151,8 @@ using LinearAlgebra, Plots, Statistics
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using Plots, LinearAlgebra, Statistics
+using Plots, LinearAlgebra, Random, Statistics
 
-```
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
 ```
 
 ```{code-cell} julia
@@ -223,6 +215,7 @@ neighborhood_size = 10 # Number of agents regarded as neighbors
 preference = 0.5 # Want their kind to make at least this share of the neighborhood
 
 # Create a list of agents
+Random.seed!(42)
 agents = vcat([Agent(kind = 0) for i in 1:num_of_type_0],
               [Agent(kind = 1) for i in 1:num_of_type_1])
 

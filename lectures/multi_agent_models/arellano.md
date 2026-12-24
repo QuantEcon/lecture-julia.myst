@@ -300,9 +300,9 @@ The code can be found below:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["DataFrames", "Distributions", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using LaTeXStrings, DataFrames, Plots, Random
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Statistics
+using LaTeXStrings, Plots, Random
 using Distributions
 ```
 
@@ -608,11 +608,6 @@ To the extent that you can, replicate the figures shown above
 
 ## Solutions
 
-```{code-cell} julia
-using DataFrames, Plots
-
-```
-
 Compute the value function, policy and equilibrium prices
 
 ```{code-cell} julia
@@ -701,7 +696,6 @@ plot!(xlabel = L"B^\prime", ylabel = L"y", title = "Probability of default",
 Plot a time series of major variables simulated from the model
 
 ```{code-cell} julia
-using Random
 # set random seed for consistent result
 Random.seed!(348938)
 

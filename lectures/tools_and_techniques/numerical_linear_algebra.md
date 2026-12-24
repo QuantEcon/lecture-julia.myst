@@ -55,8 +55,8 @@ The theme of this lecture, and numerical linear algebra in general, comes down t
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["BandedMatrices", "BenchmarkTools", "Graphs", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, BenchmarkTools, SparseArrays, Random
-using BandedMatrices, Graphs, Plots
+using LinearAlgebra, BenchmarkTools, SparseArrays, Random
+using Graphs, Plots
 Random.seed!(42);  # seed random numbers for reproducibility
 ```
 
@@ -170,7 +170,6 @@ have a lower computational order than unstructured dense, or even unstructured s
 First, create a convenient function for benchmarking linear solvers
 
 ```{code-cell} julia
-using BenchmarkTools
 function benchmark_solve(A, b)
     println("A\\b for typeof(A) = $(string(typeof(A)))")
     @btime $A \ $b
@@ -632,7 +631,6 @@ In the above example, transitions occur only between adjacent states with the sa
 Implementing the $Q$ using its tridiagonal structure
 
 ```{code-cell} julia
-using LinearAlgebra
 alpha = 0.1
 N = 6
 Q = Tridiagonal(fill(alpha, N - 1), [-alpha; fill(-2alpha, N - 2); -alpha],
@@ -746,8 +744,6 @@ L |> Matrix  # display as a dense matrix
 This provides the combined Markov chain for the $(i,j)$ process.  To see the sparsity pattern,
 
 ```{code-cell} julia
-using Plots
-
 spy(L, markersize = 10)
 ```
 
@@ -813,7 +809,6 @@ As with the discrete-time Markov chains, a key question is whether CTMCs are red
 is isomorphic to determining whether the directed graph of the Markov chain is [strongly connected](https://en.wikipedia.org/wiki/Strongly_connected_component).
 
 ```{code-cell} julia
-using Graphs
 alpha = 0.1
 N = 6
 Q = Tridiagonal(fill(alpha, N - 1), [-alpha; fill(-2alpha, N - 2); -alpha],
@@ -941,7 +936,6 @@ smaller matrices/vectors since it can lead to better [cache locality](https://en
 To see this, a convenient tool is the benchmarking
 
 ```{code-cell} julia
-using BenchmarkTools
 A = rand(10, 10)
 B = rand(10, 10)
 C = similar(A)

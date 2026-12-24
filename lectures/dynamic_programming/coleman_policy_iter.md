@@ -488,7 +488,6 @@ m = Model();
 We also need some shock draws for Monte Carlo integration
 
 ```{code-cell} julia
-using Random
 Random.seed!(42) # for reproducible results.
 
 shock_size = 250 # number of shock draws in Monte Carlo integral
@@ -600,8 +599,6 @@ end
 
 function compare_error(m, shocks, g_init = m.grid, w_init = m.u.(m.grid);
                        sim_length = 20)
-    @assert isone(m.gamma)
-    @assert sim_length >= 1
     (; alpha, beta, grid, u, u_prime, f, f_prime) = m
     c_star = (1 - alpha * beta) * grid
 
@@ -762,7 +759,6 @@ m_ex = Model(gamma = 1.5);
 ```{code-cell} julia
 function exercise3(m, shocks, g_init = m.grid, w_init = m.u.(m.grid);
                    sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u, u_prime, f, f_prime) = m
     bellman_single_arg(w) = T(w, grid, beta, u, f, shocks).w
     coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
@@ -792,7 +788,6 @@ It assumes that you've just run the code from the previous exercise
 
 ```{code-cell} julia
 function bellman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u, f) = m
     bellman_single_arg(w) = T(w, grid, beta, u, f, shocks).w
     w = iterate_updating(bellman_single_arg, u.(grid);
@@ -800,7 +795,6 @@ function bellman(m, shocks; sim_length = 20)
     return T(w, grid, beta, u, f, shocks).sigma
 end
 function coleman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
     return iterate_updating(coleman_single_arg, grid; sim_length)

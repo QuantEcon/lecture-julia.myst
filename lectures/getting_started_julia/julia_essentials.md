@@ -41,8 +41,7 @@ Topics:
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using BenchmarkTools
+using LinearAlgebra
 using Plots
 ```
 

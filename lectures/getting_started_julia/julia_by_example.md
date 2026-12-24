@@ -70,7 +70,7 @@ tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "FixedPointAcceleration", "ForwardDiff", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, Plots, LaTeXStrings
-using Distributions, ForwardDiff, StaticArrays
+using ForwardDiff, StaticArrays
 using FixedPointAcceleration, NonlinearSolve
 using SciMLBase: successful_retcode
 ```
@@ -899,8 +899,6 @@ For those impatient to use more advanced features of Julia, implement a version 
 See {doc}`auto-differentiation <../more_julia/auto_differentiation>` for more.
 
 ```{code-cell} julia
-using ForwardDiff
-
 # operator to get the derivative of this function using AD
 D(f) = x -> ForwardDiff.derivative(f, x)
 
@@ -1046,7 +1044,6 @@ println("\npayoff = $payoff")
 Here's one solution
 
 ```{code-cell} julia
-using Plots
 alpha = 0.9
 n = 200
 x = zeros(n + 1)

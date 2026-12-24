@@ -47,7 +47,7 @@ Once separation enters the picture, the agent comes to view
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using LinearAlgebra
 using Distributions, LaTeXStrings, NonlinearSolve, Plots
 using SciMLBase: successful_retcode
 ```
@@ -254,10 +254,6 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
                             alg = NewtonRaphson(), abstol = 1e-10,
                             maxiters = 500)
     (; alpha, beta, c, gamma, w, u, p) = mcm
-
-    # parameter validation
-    @assert c > 0.0
-    @assert minimum(w) > 0.0 # perhaps not strictly necessary, but useful here
 
     # solve fixed point T(x, params) = x
     params = (; alpha, beta, gamma, u_w = u.(w), u_c = u(c), p)

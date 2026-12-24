@@ -67,9 +67,9 @@ others covered in previous lectures
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["LaTeXStrings", "OrdinaryDiffEq", "Plots", "StochasticDiffEq"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LaTeXStrings, LinearAlgebra, Random, SparseArrays, Statistics
-using OrdinaryDiffEq, StochasticDiffEq
+using Pkg; pkgs = ["LaTeXStrings", "Plots", "StochasticDiffEq"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LaTeXStrings, Random
+using StochasticDiffEq
 using Plots
 ```
 

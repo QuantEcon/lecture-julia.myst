@@ -226,8 +226,7 @@ The method to evaluate the number of active firms generates $F_1,
 ---
 tags: [remove-cell]
 ---
-using Test, Random
-using DataFrames, LaTeXStrings, LinearAlgebra, Plots, Statistics
+using Test
 ```
 
 ```{code-cell} julia
@@ -235,7 +234,7 @@ using DataFrames, LaTeXStrings, LinearAlgebra, Plots, Statistics
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["DataFrames", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using Random, Statistics
 using DataFrames, LaTeXStrings, Plots
 
 ```
@@ -464,13 +463,7 @@ First let's see how well $\mu$ tracks $\theta$ in these
 simulations
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # set random seed for reproducible results
-```
-
-```{code-cell} julia
+Random.seed!(42) # set random seed for reproducible results
 df = simulate(econ)
 
 plot(eachindex(df.mu), df.mu, lw = 2, label = L"\mu")

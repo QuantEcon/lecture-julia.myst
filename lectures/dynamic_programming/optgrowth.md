@@ -464,7 +464,7 @@ The next figure illustrates piecewise linear interpolation of an arbitrary funct
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Interpolations", "LaTeXStrings", "NonlinearSolve", "Optimization", "OptimizationNLopt", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using Statistics
 using LaTeXStrings, Interpolations, NonlinearSolve, Optimization
 using OptimizationNLopt, Random
 using SciMLBase: successful_retcode
@@ -759,15 +759,9 @@ We have also dialed down the shocks a bit.
 
 ```{code-cell} julia
 ---
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
----
 tags: [hide-output]
 ---
+Random.seed!(42)
 p = OptimalGrowthModel(s = 0.05)
 p.Xi
 ```
