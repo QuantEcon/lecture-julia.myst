@@ -502,8 +502,8 @@ end
 
 w, b, c = time_path2()
 p = plot(0:T, mu .+ sigma .* w, color = :green, label = "non-financial income")
-plot!(c, color = :black, label = "consumption")
-plot!(b, color = :blue, label = "debt")
+plot!(0:T, c, color = :black, label = "consumption")
+plot!(0:T, b, color = :blue, label = "debt")
 plot!(xlabel = "Time", linewidth = 2, alpha = 0.7,
       xlims = (0, T), legend = :bottom)
 ```
@@ -534,7 +534,7 @@ for i in 1:n
     push!(time_paths, time_path2()[3])
 end
 
-p = plot(time_paths, linewidth = 0.8, alpha = 0.7, legend = :none)
+p = plot(0:T, time_paths, linewidth = 0.8, alpha = 0.7, legend = :none)
 plot!(xlabel = "Time", ylabel = "Consumption", xlims = (0, T))
 ```
 

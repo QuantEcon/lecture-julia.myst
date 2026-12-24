@@ -705,7 +705,7 @@ income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
-         xaxis = "Time", layout = (2, 1),
+         xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
          bottom_margin = 20mm, size = (600, 600))
 ```
 
@@ -718,6 +718,7 @@ tags: [remove-cell]
     @test up[4] ≈ -1.0053910031945128 # test downstream invariance
     @test assets[end] ≈ 0.24141396102800722 # canary: terminal assets depend on full path
     @test c[1] ≈ 1.0000000065749655 # canary: initial consumption from LQ policy
+    @test finite_horizon_values(lq, T, Rf).d ≈ 6956.131943243505
 end
 ```
 
@@ -771,7 +772,7 @@ income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
-         xaxis = "Time", layout = (2, 1),
+         xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
          bottom_margin = 20mm, size = (600, 600))
 ```
 
@@ -1546,11 +1547,11 @@ P, _, F = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 lq = (; Q, R, A, B, C, beta)
 x0 = [m0, 2, 1]
 xp, up, wp = compute_sequence(lq, x0, fill(F, 150))
-q̄ = vec(xp[1, :])
+q_bar = vec(xp[1, :])
 q = vec(xp[2, :])
 
 # plot simulation results
-p3 = plot(eachindex(q), [q̄ q],
+p3 = plot(eachindex(q), [q_bar q],
           lab = [L"\overline{q}" L"q"],
           color = [:black :blue],
           xaxis = "Time", title = L"Dynamics with $\gamma = %$gamma$",
@@ -1564,7 +1565,7 @@ tags: [remove-cell]
 ---
 @testset "Monopolist Tests" begin
     @test xp[20] ≈ 3.042478574488359
-    @test q̄[25] ≈ 3.4037395663905183
+    @test q_bar[25] ≈ 3.4037395663905183
     @test P[1, 1] ≈ 0.8516135671263027 # canary: deterministic Riccati solution
     @test F[2] ≈ 0.48286167035535027 # canary: deterministic policy coefficient
 end

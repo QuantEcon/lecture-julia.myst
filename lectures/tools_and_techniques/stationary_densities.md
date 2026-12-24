@@ -430,6 +430,7 @@ In fact much stronger convergence results are true (see, for example, [this pape
 ### Implementation
 We'll implement a function `lae_est(p, X, ygrid)` that returns the right-hand side of {eq}`statd_lae1`, averaging the kernel $p$ over simulated draws `X` on a grid `ygrid` (see [here](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lae.jl) for the original implementation)
 
+(stoch_growth)=
 ### Example
 
 The following code is example of usage for the stochastic growth model {ref}`described above <solow_swan>`
@@ -803,7 +804,7 @@ Replicate the figure on global convergence {ref}`shown above <statd_egs>`.
 
 The densities come from the stochastic growth model treated {ref}`at the start of the lecture <solow_swan>`.
 
-Begin with the code found in [stochasticgrowth.jl](https://github.com/QuantEcon/QuantEcon.lectures.code/blob/master/stationary_densities/stochasticgrowth.jl).
+Begin with the code found {ref}`above <stoch_growth>`.
 
 Use the same parameters.
 
