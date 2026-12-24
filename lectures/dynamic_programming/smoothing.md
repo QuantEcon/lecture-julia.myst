@@ -355,9 +355,8 @@ using Test
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using Random, QuantEcon
+using Pkg; pkgs = ["Distributions", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Random
 using Distributions
 using Plots
 ```
@@ -939,28 +938,16 @@ Here's an example that shows how in this setting the availability of insurance a
 allows the consumer completely to smooth consumption across time and across states of the world.
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
 function complete_ss(beta, b0, x0, A, C, S_y, T = 12)
 
-    # Create a linear state space for simulation purposes
-    # This adds "b" as a state to the linear state space system
-    # so that setting the seed places shocks in same place for
-    # both the complete and incomplete markets economy
-    # Atilde = vcat(hcat(A, zeros(size(A,1), 1)),
-    #               zeros(1, size(A,2) + 1))
-    # Ctilde = vcat(C, zeros(1, 1))
-    # S_ytilde = hcat(S_y, zeros(1, 1))
-
-    lss = LSS(A, C, S_y, mu_0 = x0)
-
-    # Add extra state to initial condition
-    # x0 = hcat(x0, 0)
+    # Simulate the linear state space system
+    w = randn(T - 1)
+    x_hist = zeros(length(x0), T)
+    x_hist[:, 1] = x0
+    for t in 1:(T - 1)
+        x_hist[:, t + 1] = A * x_hist[:, t] + C * w[t]
+    end
+    y_hist = S_y * x_hist
 
     # Compute the (I - beta*A)^{-1}
     rm = inv(I - beta * A)
@@ -970,7 +957,6 @@ function complete_ss(beta, b0, x0, A, C, S_y, T = 12)
     c_hist = ones(T) * cbar[1]
 
     # Debt
-    x_hist, y_hist = simulate(lss, T)
     b_hist = (S_y * rm * x_hist .- cbar[1] / (1.0 - beta))
 
     return c_hist, vec(b_hist), vec(y_hist), x_hist
@@ -992,6 +978,7 @@ beta, b0 = 0.95, -10.0
 x0 = [1.0, alpha / (1 - rho1), alpha / (1 - rho1)]
 
 # Do simulation for complete markets
+Random.seed!(42)
 out = complete_ss(beta, b0, x0, A, C, S_y, 150)
 c_hist_com, b_hist_com, y_hist_com, x_hist_com = out
 
@@ -1017,11 +1004,11 @@ plot!(legend = :bottomleft)
 tags: [remove-cell]
 ---
 @testset "Final Plot Tests" begin
-    @test y_hist_com[3] ≈ 101.53617960374036
+    @test y_hist_com[3] ≈ 100.92471548226766
     @test c_hist_com[3] ≈ 101.50000000000003
-    @test b_hist_com[3] ≈ -6.3022096293768755
+    @test b_hist_com[3] ≈ -10.519203570568152
     @test x_hist_com[3] ≈ 100.00000000000003
-    @test b_hist_com[end] ≈ -2.214816359101178  # canary: endpoint debt
+    @test b_hist_com[end] ≈ -17.204118389504174  # canary: endpoint debt
 end
 ```
 

@@ -48,9 +48,9 @@ Required knowledge: Familiarity with matrix manipulations, multivariate normal d
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using Distributions, LaTeXStrings, Plots, QuantEcon, Random
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "MatrixEquations", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Random
+using Distributions, LaTeXStrings, MatrixEquations, Plots
 ```
 
 ## The Basic Idea
@@ -113,10 +113,6 @@ This density $p(x)$ is shown below as a contour map, with the center of the red 
 tags: [remove-cell]
 ---
 using Test
-```
-
-```{code-cell} julia
-using LaTeXStrings, Plots, Distributions
 ```
 
 ```{code-cell} julia
@@ -466,19 +462,13 @@ In this case, for any initial choice of $\Sigma_0$ that is both nonnegative and 
 ```{index} single: Kalman Filter; Programming Implementation
 ```
 
-The [QuantEcon.jl](http://quantecon.org/quantecon-jl) package is able to implement the Kalman filter by using methods for the type `Kalman`
+The solutions below implement the Kalman filter directly from the equations above
 
-* Instance data consists of:
+* The code keeps track of:
     * The parameters $A, G, Q, R$ of a given model
     * the moments $(\hat x_t, \Sigma_t)$ of the current prior
-* The type `Kalman` from the [QuantEcon.jl](http://quantecon.org/quantecon-jl) package has a number of methods, some that we will wait to use until we study more advanced applications in subsequent lectures.
-* Methods pertinent for this lecture  are:
-    * `prior_to_filtered`, which updates $(\hat x_t, \Sigma_t)$ to $(\hat x_t^F, \Sigma_t^F)$
-    * `filtered_to_forecast`, which updates the filtering distribution to the predictive distribution -- which becomes the new prior $(\hat x_{t+1}, \Sigma_{t+1})$
-    * `update`, which combines the last two methods
-    * a `stationary_values`, which computes the solution to {eq}`kalman_dare` and the corresponding (stationary) Kalman gain
-
-You can view the program [on GitHub](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/kalman.jl).
+* Each observation $y_t$ updates the prior to $(\hat x_{t+1}, \Sigma_{t+1})$ with the Kalman gain $K_{\Sigma_t}$ and {eq}`kalman_lom`.
+* The solution to {eq}`kalman_dare` is `ared(A', G', R, Q)` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl), which also returns the transpose of the corresponding (stationary) Kalman gain.
 
 ## Exercises
 
@@ -497,7 +487,7 @@ State dynamics are therefore given by {eq}`kl_xdynam` with $A=1$, $Q=0$ and $x_0
 
 The measurement equation is $y_t = \theta + v_t$ where $v_t$ is $N(0,1)$ and iid.
 
-The task of this exercise to simulate the model and, using the code from `kalman.jl`, plot the first five predictive densities $p_t(x) = N(\hat x_t, \Sigma_t)$.
+The task of this exercise to simulate the model and, using the recursion {eq}`kalman_lom`, plot the first five predictive densities $p_t(x) = N(\hat x_t, \Sigma_t)$.
 
 As shown in {cite}`Ljungqvist2012`, sections 2.9.1--2.9.2, these distributions asymptotically put all mass on the unknown value $\theta$.
 
@@ -523,7 +513,7 @@ $$
 
 for $t = 0, 1, 2, \ldots, T$.
 
-Plot $z_t$ against $T$, setting $\epsilon = 0.1$ and $T = 600$.
+Plot $z_t$ against $t$, setting $\epsilon = 0.1$ and $T = 600$.
 
 Your figure should show error erratically declining something like this
 
@@ -604,37 +594,33 @@ The interpretation is that more randomness in the law of motion for $x_t$ causes
 
 ## Solutions
 
-```{code-cell} julia
-using QuantEcon
-```
-
 ### Exercise 1
 
 ```{code-cell} julia
 # parameters
 theta = 10
 A, G, Q, R = 1.0, 1.0, 0.0, 1.0
-x_hat_0, Sigma_0 = 8.0, 1.0
 
-# initialize Kalman filter
-kalman = Kalman(A, G, Q, R)
-set_state!(kalman, x_hat_0, Sigma_0)
+# initialize the prior
+x_hat, Sigma = 8.0, 1.0
 
+Random.seed!(42)
 xgrid = range(theta - 5, theta + 2, length = 200)
 densities = zeros(200, 5) # one column per round of updating
 for i in 1:5
     # record the current predicted mean and variance, and plot their densities
-    m, v = kalman.cur_x_hat, kalman.cur_sigma
-    densities[:, i] = pdf.(Normal(m, sqrt(v)), xgrid)
+    densities[:, i] = pdf.(Normal(x_hat, sqrt(Sigma)), xgrid)
 
     # generate the noisy signal
     y = theta + randn()
 
     # update the Kalman filter
-    update!(kalman, y)
+    K = A * Sigma * G' / (G * Sigma * G' + R)
+    x_hat = A * x_hat + K * (y - G * x_hat)
+    Sigma = A * Sigma * A' - K * G * Sigma * A' + Q
 end
 
-labels = [L"t=1" L"t=2" L"t=3" L"t=4" L"t=5"]
+labels = [L"t=0" L"t=1" L"t=2" L"t=3" L"t=4"]
 plot(xgrid, densities, label = labels, legend = :topleft, grid = false,
      title = L"First 5 densities when $\theta = %$theta$")
 ```
@@ -646,18 +632,11 @@ tags: [remove-cell]
 @testset "Solution 1 Tests" begin
     @test length(xgrid) == 200 && xgrid[1] ≈ 5.0 && xgrid[end] ≈ 12.0
     @test densities[4, 1] ≈ 0.006048628905320978
+    @test densities[150, 5] ≈ 0.08048281174920816  # canary: depends on all updates
 end
 ```
 
 ### Exercise 3
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-using Random
-Random.seed!(42);  # reproducible results
-```
 
 ```{code-cell} julia
 # define A, Q, G, R
@@ -672,10 +651,6 @@ Sigma = [0.9 0.3
          0.3 0.9]
 x_hat = [8, 8]
 
-# initialize the Kalman filter
-kn = Kalman(A, G, Q, R)
-set_state!(kn, x_hat, Sigma)
-
 # set the true initial value of the state
 x = zeros(2)
 
@@ -683,10 +658,12 @@ x = zeros(2)
 println("Eigenvalues of A:\n$(eigvals(A))")
 
 # print stationary Sigma
-S, K = stationary_values(kn)
+S, _, F = ared(A', G', R, Q)
+K_inf = F' # stationary Kalman gain
 println("Stationary prediction error variance:\n$S")
 
 # generate the plot
+Random.seed!(42)
 T = 50
 e1 = zeros(T)
 e2 = similar(e1)
@@ -695,12 +672,14 @@ for t in 1:T
     # generate signal and update prediction
     dist = MultivariateNormal(G * x, R)
     y = rand(dist)
-    update!(kn, y)
+    K = A * Sigma * G' / (G * Sigma * G' + R)
+    x_hat = A * x_hat + K * (y - G * x_hat)
+    Sigma = A * Sigma * A' - K * G * Sigma * A' + Q
 
     # update state and record error
     Ax = A * x
     x = rand(MultivariateNormal(Ax, Q))
-    e1[t] = sum((a - b)^2 for (a, b) in zip(x, kn.cur_x_hat))
+    e1[t] = sum((a - b)^2 for (a, b) in zip(x, x_hat))
     e2[t] = sum((a - b)^2 for (a, b) in zip(x, Ax))
 end
 
@@ -722,6 +701,9 @@ tags: [remove-cell]
     # canary: cumulative errors depend on entire trajectory
     @test sum(e1) ≈ 53.64698853548485
     @test e1[end] ≈ 0.5147066720719895
+    # canary: the recursion converges to the solution of the Riccati equation
+    @test Sigma ≈ S
+    @test K_inf ≈ A * S * G' / (G * S * G' + R)
 end
 ```
 
