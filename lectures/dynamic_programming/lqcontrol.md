@@ -80,7 +80,7 @@ x_{t+1} = A x_t + B u_t + C w_{t+1},
 Here
 
 * $u_t$ is a "control" vector, incorporating choices available to a decision maker confronting the current state $x_t$.
-* $\{w_t\}$ is an uncorrelated zero mean shock process satisfying $\mathbb E w_t w_t' = I$, where the right-hand side is the identity matrix.
+* $\{w_t\}$ is an iid zero mean shock process satisfying $\mathbb E w_t w_t' = I$, where the right-hand side is the identity matrix.
 
 Regarding the dimensions
 
@@ -702,7 +702,8 @@ c = vec(up .+ c_bar) # c_t
 income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 
 # plot results
-p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
+p = plot([0:T, 0:(T - 1), 0:T, 0:(T - 1), 0:(T - 1)],
+         [assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
          xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
@@ -728,7 +729,7 @@ As anticipated by the discussion on consumption smoothing, the time path of
 consumption is much smoother than that for income.
 
 (But note that  consumption becomes more irregular towards the end of life,
-when the zero final asset requirement impinges more on consumption choices).
+when the zero final asset target impinges more on consumption choices).
 
 The second panel in the figure shows that the time path of assets $a_t$ is
 closely correlated with cumulative unanticipated income, where the latter is defined as
@@ -740,7 +741,7 @@ $$
 A key message is that unanticipated windfall gains are saved rather
 than consumed, while unanticipated negative shocks are met by reducing assets.
 
-(Again, this relationship breaks down towards the end of life due to the zero final asset requirement).
+(Again, this relationship breaks down towards the end of life due to the zero final asset target).
 
 These results are relatively robust to changes in parameters.
 
@@ -769,7 +770,8 @@ c = vec(up .+ c_bar) # c_t
 income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 
 # plot results
-p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
+p = plot([0:T, 0:(T - 1), 0:T, 0:(T - 1), 0:(T - 1)],
+         [assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
          xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
@@ -813,7 +815,7 @@ In some LQ problems, preferences include a cross-product term $u_t' N x_t$, so t
 \right\}
 ```
 
-Our results extend to this case in a straightforward way.
+Our results extend to this case in a straightforward way, provided that $R - N' Q^{-1} N$ is nonnegative definite.
 
 The sequence $\{P_t\}$ from {eq}`lq_pr` becomes
 
@@ -837,7 +839,7 @@ u_t  = - F_t x_t
 F_t := (Q + \beta B' P_{t+1} B)^{-1} (\beta B' P_{t+1} A + N)
 ```
 
-The sequence $\{d_t\}$ is unchanged from {eq}`lq_dd`.
+The recursion for $\{d_t\}$ is unchanged from {eq}`lq_dd`.
 
 We leave interested readers to confirm these results (the calculations are long but not overly difficult).
 
@@ -858,6 +860,8 @@ objective function given by
     \sum_{t=0}^{\infty} \beta^t (x_t' R x_t + u_t' Q u_t + 2 u_t' N x_t)
 \right\}
 ```
+
+Here we assume that $\beta < 1$ and that some policy makes this objective finite.
 
 In the infinite horizon case, optimal policies can depend on time
 only if time itself is a component of the  state vector $x_t$.
@@ -1214,6 +1218,8 @@ The key to this conversion is to choose the right state --- which can be a bit o
 
 Here we take $x_t = (\bar q_t \;\, q_t \;\, 1)'$, while the control is chosen as $u_t = q_{t+1} - q_t$.
 
+(Since $q_{t+1}$ is chosen at date $t$, before $d_{t+1}$ is observed, the solution with $\gamma = 0$ is $q_{t+1} = \mathbb E_t \bar q_{t+1}$ rather than $\bar q_{t+1}$ itself.)
+
 We also manipulated the profit function slightly.
 
 In {eq}`lq_object_mp`, current profits are $\pi_t := p_t q_t - c q_t - \gamma (q_{t+1} - q_t)^2$.
@@ -1364,7 +1370,8 @@ time = 0:(T - 1)
 income = sigma * vec(wp[1, 2:end]) + m1 * time + m2 * time .^ 2 # income
 
 # plot results
-p1 = plot(Vector[income, ap, c, zeros(T + 1)],
+p1 = plot([0:(T - 1), 0:T, 0:(T - 1), 0:T],
+          Vector[income, ap, c, zeros(T + 1)],
           lab = ["non-financial income" "assets" "consumption" ""],
           color = [:orange :blue :green :black],
           xaxis = "Time", layout = (2, 1),
@@ -1458,7 +1465,8 @@ income_r = ones(T - K) * s
 income = [income_w; income_r]
 
 # plot results
-p2 = plot([income, assets, c, zeros(T + 1)],
+p2 = plot([0:(T - 1), 0:T, 0:(T - 1), 0:T],
+          [income, assets, c, zeros(T + 1)],
           lab = ["non-financial income" "assets" "consumption" ""],
           color = [:orange :blue :green :black],
           xaxis = "Time", layout = (2, 1),
@@ -1551,7 +1559,7 @@ q_bar = vec(xp[1, :])
 q = vec(xp[2, :])
 
 # plot simulation results
-p3 = plot(eachindex(q), [q_bar q],
+p3 = plot(0:(length(q) - 1), [q_bar q],
           lab = [L"\overline{q}" L"q"],
           color = [:black :blue],
           xaxis = "Time", title = L"Dynamics with $\gamma = %$gamma$",

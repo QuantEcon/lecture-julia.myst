@@ -106,7 +106,7 @@ $2 \times 2$ covariance matrix.  In our simulations, we will suppose that
   \right)
 ```
 
-This density $p(x)$ is shown below as a contour map, with the center of the red ellipse being equal to $\hat x$
+This density $p(x)$ is shown below as a contour map, with the center of the ellipses being equal to $\hat x$
 
 ```{code-cell} julia
 ---
@@ -228,7 +228,7 @@ where
 
 Here  $\Sigma G' (G \Sigma G' + R)^{-1}$ is the matrix of population regression coefficients of the hidden object $x - \hat x$ on the surprise $y - G \hat x$.
 
-This new density $p(x \,|\, y) = N(\hat x^F, \Sigma^F)$ is shown in the next figure via contour lines and the color map.
+This new density $p(x \,|\, y) = N(\hat x^F, \Sigma^F)$ is shown in the next figure via colored contour lines.
 
 The original density is left in as contour lines for comparison
 
@@ -239,7 +239,7 @@ x_hat_F = x_hat + M * (y - G * x_hat)
 Sigma_F = Sigma - M * G * Sigma
 
 # plot the new density on the old plot
-newdist = MvNormal(x_hat_F, Symmetric(Sigma_F)) # because Sigma_F
+newdist = MvNormal(x_hat_F, Symmetric(Sigma_F))
 contour!(x_grid, y_grid, two_args_to_pdf(newdist), fill = false,
          color = :lighttest, cbar = false)
 contour!(x_grid, y_grid, two_args_to_pdf(newdist), fill = false, levels = 7,
@@ -261,7 +261,7 @@ tags: [remove-cell]
 end
 ```
 
-Our new density twists the prior $p(x)$ in a direction determined by  the new
+Our new density shifts the prior $p(x)$ in a direction determined by  the new
 information $y - G \hat x$.
 
 In generating the figure, we set $G$ to the identity matrix and $R = 0.5 \Sigma$ for $\Sigma$ defined in {eq}`kalman_dhxs`.
@@ -391,11 +391,11 @@ Finally, we used the law of motion {eq}`kl_xdynam` for $\{x_t\}$ to update to $p
 If we now step into the next period, we are ready to go round again, taking $p_{new}(x)$
 as the current prior.
 
-Swapping notation $p_t(x)$ for $p(x)$ and $p_{t+1}(x)$ for $p_{new}(x)$, the full recursive procedure is:
+Swapping notation $p_t(x)$ for $p(x)$ and $p_{t+1}(x)$ for $p_{new}(x)$, and assuming that the shocks $\{v_t\}$ and $\{w_t\}$ are iid and independent of each other and of $x_0$, the full recursive procedure is:
 
 1. Start the current period with prior $p_t(x) = N(\hat x_t, \Sigma_t)$.
 1. Observe current measurement $y_t$.
-1. Compute the filtering distribution $p_t(x \,|\, y) = N(\hat x_t^F, \Sigma_t^F)$ from $p_t(x)$ and $y_t$, applying Bayes rule and the conditional distribution {eq}`kl_measurement_model`.
+1. Compute the filtering distribution $p_t(x \,|\, y_t) = N(\hat x_t^F, \Sigma_t^F)$ from $p_t(x)$ and $y_t$, applying Bayes rule and the conditional distribution {eq}`kl_measurement_model`.
 1. Compute the predictive distribution $p_{t+1}(x) = N(\hat x_{t+1}, \Sigma_{t+1})$ from the filtering distribution and {eq}`kl_xdynam`.
 1. Increment $t$ by one and go to step 1.
 
@@ -410,7 +410,7 @@ Repeating {eq}`kl_mlom0`, the dynamics for $\hat x_t$ and $\Sigma_t$ are as foll
 \end{aligned}
 ```
 
-These are the standard dynamic equations for the Kalman filter (see, for example, {cite}`Ljungqvist2012`, page 58).
+These are the standard dynamic equations for the Kalman filter (see, for example, {cite}`Ljungqvist2012`, page 59).
 
 (kalman_convergence)=
 ## Convergence
@@ -468,7 +468,7 @@ The solutions below implement the Kalman filter directly from the equations abov
     * The parameters $A, G, Q, R$ of a given model
     * the moments $(\hat x_t, \Sigma_t)$ of the current prior
 * Each observation $y_t$ updates the prior to $(\hat x_{t+1}, \Sigma_{t+1})$ with the Kalman gain $K_{\Sigma_t}$ and {eq}`kalman_lom`.
-* The solution to {eq}`kalman_dare` is `ared(A', G', R, Q)` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl), which also returns the transpose of the corresponding (stationary) Kalman gain.
+* When all eigenvalues of $A$ are less than one in modulus, the solution to {eq}`kalman_dare` is `ared(A', G', R, Q)` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl), which also returns the transpose of the corresponding (stationary) Kalman gain.
 
 ## Exercises
 
@@ -476,7 +476,7 @@ The solutions below implement the Kalman filter directly from the equations abov
 ### Exercise 1
 
 Consider the following simple application of the Kalman filter, loosely based
-on {cite}`Ljungqvist2012`, section 2.9.2.
+on {cite}`Ljungqvist2012`, section 2.10.2.
 
 Suppose that
 
@@ -489,7 +489,7 @@ The measurement equation is $y_t = \theta + v_t$ where $v_t$ is $N(0,1)$ and iid
 
 The task of this exercise to simulate the model and, using the recursion {eq}`kalman_lom`, plot the first five predictive densities $p_t(x) = N(\hat x_t, \Sigma_t)$.
 
-As shown in {cite}`Ljungqvist2012`, sections 2.9.1--2.9.2, these distributions asymptotically put all mass on the unknown value $\theta$.
+As shown in {cite}`Ljungqvist2012`, section 2.10.2, these distributions asymptotically put all mass on the unknown value $\theta$.
 
 In the simulation, take $\theta = 10$, $\hat x_0 = 8$ and $\Sigma_0 = 1$.
 
@@ -636,6 +636,47 @@ tags: [remove-cell]
 end
 ```
 
+### Exercise 2
+
+The parameters are those of Exercise 1, and the integral in $z_t$ is a difference between two values of the cdf of $N(\hat x_t, \Sigma_t)$.
+
+```{code-cell} julia
+epsilon = 0.1
+T = 600
+
+# initialize the prior
+x_hat, Sigma = 8.0, 1.0
+
+Random.seed!(42)
+z = zeros(T + 1)
+for t in 0:T
+    # record the probability mass outside the interval around theta
+    prior = Normal(x_hat, sqrt(Sigma))
+    z[t + 1] = 1 - (cdf(prior, theta + epsilon) - cdf(prior, theta - epsilon))
+
+    # generate the noisy signal
+    y = theta + randn()
+
+    # update the Kalman filter
+    K = A * Sigma * G' / (G * Sigma * G' + R)
+    x_hat = A * x_hat + K * (y - G * x_hat)
+    Sigma = A * Sigma * A' - K * G * Sigma * A' + Q
+end
+
+plot(0:T, z, color = :blue, fillrange = 0, fillalpha = 0.2, legend = :none,
+     xlims = (0, T), ylims = (0, 1))
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Solution 2 Tests" begin
+    @test Sigma ≈ 1 / (T + 2) # posterior variance after T + 1 signals
+    @test z[end] ≈ 0.2614180809008373
+end
+```
+
 ### Exercise 3
 
 ```{code-cell} julia
@@ -659,7 +700,6 @@ println("Eigenvalues of A:\n$(eigvals(A))")
 
 # print stationary Sigma
 S, _, F = ared(A', G', R, Q)
-K_inf = F' # stationary Kalman gain
 println("Stationary prediction error variance:\n$S")
 
 # generate the plot
@@ -703,7 +743,7 @@ tags: [remove-cell]
     @test e1[end] ≈ 0.5147066720719895
     # canary: the recursion converges to the solution of the Riccati equation
     @test Sigma ≈ S
-    @test K_inf ≈ A * S * G' / (G * S * G' + R)
+    @test F' ≈ A * S * G' / (G * S * G' + R)
 end
 ```
 

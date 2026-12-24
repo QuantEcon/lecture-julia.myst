@@ -35,7 +35,7 @@ This lecture continues our analysis of the linear-quadratic (LQ) permanent incom
 
 As we saw in our {doc}`previous lecture <../dynamic_programming/perm_income>` on this topic, Robert Hall {cite}`Hall1978` used the LQ permanent income model to restrict and interpret intertemporal comovements of nondurable consumption, nonfinancial income, and financial wealth.
 
-For example, we saw how the model asserts that for any covariance stationary process for nonfinancial income
+For example, we saw how the model asserts that for any covariance stationary process for nonfinancial income whose present value has nonzero innovations
 
 - consumption is a random walk
 - financial wealth has a unit root and is cointegrated with consumption
@@ -234,9 +234,9 @@ where $w_{t+1}$ is iid with mean vector zero and $\mathbb E w_t w'_t= I$.
 
 The tildes in $\tilde A, \tilde B, \tilde C$ are to avoid clashing with notation in {eq}`sprob15ab2`.
 
-The value function for this problem is $v(x) = - x'Px - d$, where
+The value function for this problem is $v(x) = x'Px + d$, where
 
-* $P$ is the unique positive semidefinite solution of the {ref}`corresponding matrix Riccati equation <riccati_equation>`.
+* $P$ is the stabilizing positive semidefinite solution of the {ref}`corresponding matrix Riccati equation <riccati_equation>`.
 * The scalar $d$ is given by $d=\beta (1-\beta)^{-1} {\rm trace} ( P \tilde C \tilde C')$.
 
 The optimal policy is $u_t = -Fx_t$, where $F := \beta (Q+\beta \tilde B'P \tilde B)^{-1} \tilde B'P \tilde A$.
@@ -352,7 +352,7 @@ Sigma_z[2:3, 2:3] = lyapd(A[2:3, 2:3], C[2:3] * C[2:3]')
 # Mean vector of state for the savings problem
 mxo = [mu_z; 0.0]
 
-# Create stationary covariance matrix of x -- start everyone off at b=0
+# Create covariance matrix of x with stationary income -- start everyone off at b=0
 a1 = zeros(3, 1)
 aa = hcat(Sigma_z, a1)
 bb = zeros(1, 4)
@@ -475,7 +475,7 @@ mu_0 = [1.0, 0.0, 0.0, 0.0]
 Sigma_0 = zeros(4, 4)
 ```
 
-A_LSS calculated as we have here should equal ABF calculated above using the LQ model
+A_LSS calculated as we have here should be close to ABF calculated above using the LQ model
 
 ```{code-cell} julia
 ABF - A_LSS
@@ -487,7 +487,7 @@ Now compare pertinent elements of c_pol and F
 println(c_pol, -F)
 ```
 
-We have verified that the two methods give the same solution.
+The two methods give the same solution up to the small approximation error induced by the penalty on $b_t^2$.
 
 Now let's use the implied linear state space system to do some interesting experiments.
 
@@ -531,8 +531,8 @@ In the code below, we
 
 - compute and plot population quantiles of the distributions of
   consumption and debt for a population of consumers, iterating on {eq}`lss_mut_linear_models` and {eq}`eqsigmalaw_linear_models`
-- simulate a group of 25 consumers and plot sample paths on the same
-  graph as the population distribution
+- simulate a group of 25 consumers by iterating on {eq}`st_space_rep` and plot sample paths
+  on the same graph as the population distribution
 
 ```{code-cell} julia
 function income_consumption_debt_series(A, C, G, mu_0, Sigma_0, T = 150,
@@ -572,18 +572,19 @@ function income_consumption_debt_series(A, C, G, mu_0, Sigma_0, T = 150,
 end
 
 function consumption_income_debt_figure(bsim, csim, ysim)
+    xvals = 0:(size(bsim, 2) - 1)
 
     # plot consumption and income
-    plt_1 = plot(csim[1, :], label = L"c", color = :blue, lw = 2)
-    plot!(plt_1, ysim[1, :], label = L"y", color = :green, lw = 2)
-    plot!(plt_1, csim', alpha = 0.1, color = :blue, label = "")
-    plot!(plt_1, ysim', alpha = 0.1, color = :green, label = "")
+    plt_1 = plot(xvals, csim[1, :], label = L"c", color = :blue, lw = 2)
+    plot!(plt_1, xvals, ysim[1, :], label = L"y", color = :green, lw = 2)
+    plot!(plt_1, xvals, csim', alpha = 0.1, color = :blue, label = "")
+    plot!(plt_1, xvals, ysim', alpha = 0.1, color = :green, label = "")
     plot!(plt_1, title = "Nonfinancial Income, Consumption, and Debt",
           xlabel = L"t", ylabel = L"$y$ and $c$", legend = :bottomright)
 
     # plot debt
-    plt_2 = plot(bsim[1, :], label = L"b", color = :red, lw = 2)
-    plot!(plt_2, bsim', alpha = 0.1, color = :red, label = "")
+    plt_2 = plot(xvals, bsim[1, :], label = L"b", color = :red, lw = 2)
+    plot!(plt_2, xvals, bsim', alpha = 0.1, color = :red, label = "")
     plot!(plt_2, xlabel = L"t", ylabel = "debt", legend = :bottomright)
 
     plot(plt_1, plt_2, layout = (2, 1), size = (800, 600))
@@ -603,7 +604,7 @@ function consumption_debt_fanchart(csim, cons_mean, cons_var,
     d90 = 1.65 * sqrt.(debt_var)
     d95 = 1.96 * sqrt.(debt_var)
 
-    xvals = 1:T
+    xvals = 0:(T - 1)
 
     # first fanchart
     plt_1 = plot(xvals, cons_mean, color = :black, lw = 2, label = "")
@@ -646,9 +647,9 @@ consumption_debt_fanchart(csim0, cons_mean0, cons_var0,
 
 Here is what is going on in the above graphs.
 
-For our simulation, we have set initial conditions $b_0 = y_{-1} = y_{-2} = 0$.
+For our simulation, we have set initial conditions $b_0 = y_0 = y_{-1} = 0$.
 
-Because $y_{-1} = y_{-2} = 0$, nonfinancial income $y_t$ starts far below its stationary mean $\mu_{y, \infty}$ and rises early in each simulation.
+Because $y_0 = y_{-1} = 0$, nonfinancial income $y_t$ starts far below its stationary mean $\mu_{y, \infty}$ and rises early in each simulation.
 
 Recall from  the {doc}`previous lecture <../dynamic_programming/perm_income>` that we can represent the optimal decision rule for consumption in terms of the **co-integrating relationship**.
 
@@ -668,7 +669,7 @@ This tells us that consumption starts at the income that would be paid by an ann
 
 To support that level of consumption, the consumer borrows a lot early and consequently builds up substantial debt.
 
-In fact, he or she incurs so much debt that eventually, in the stochastic steady state, he consumes less each period than his nonfinancial income.
+In fact, he or she incurs so much debt that eventually, on average across consumers, consumption is below nonfinancial income.
 
 He uses the gap between consumption and nonfinancial income mostly to service the interest payments due on his debt.
 
@@ -676,7 +677,7 @@ Thus, when we look at the panel of debt in the accompanying graph, we see that t
 
 All of them accumulate debt in anticipation of rising nonfinancial income.
 
-They expect their nonfinancial income to rise toward the invariant distribution of income, a consequence of our having started them at $y_{-1} = y_{-2} = 0$.
+They expect their nonfinancial income to rise toward the invariant distribution of income, a consequence of our having started them at $y_0 = y_{-1} = 0$.
 
 #### Cointegration residual
 
@@ -705,10 +706,13 @@ By altering initial conditions, we shall remove this transient in our second exa
 
 ```{code-cell} julia
 function cointegration_figure(bsim, csim)
+    xvals = 0:(size(bsim, 2) - 1)
+
     # create figure
-    plot((1 - beta) * bsim[1, :] + csim[1, :], color = :black, lw = 2,
+    plot(xvals, (1 - beta) * bsim[1, :] + csim[1, :], color = :black, lw = 2,
          label = "")
-    plot!((1 - beta) * bsim' + csim', color = :black, alpha = 0.1, label = "")
+    plot!(xvals, (1 - beta) * bsim' + csim', color = :black, alpha = 0.1,
+          label = "")
     plot!(title = "Cointegration of Assets and Consumption", xlabel = L"t")
 end
 
@@ -717,7 +721,7 @@ cointegration_figure(bsim0, csim0)
 
 ### A "borrowers and lenders" closed economy
 
-When we set $y_{-1} = y_{-2} = 0$ and $b_0 =0$ in the
+When we set $y_0 = y_{-1} = 0$ and $b_0 =0$ in the
 preceding exercise, we make debt "head north" early in the sample.
 
 Average debt in the cross-section rises and approaches asymptote.
@@ -727,16 +731,16 @@ borrows from abroad at the fixed gross interest rate $R = r+1$ in
 anticipation of rising incomes.
 
 So with the economic primitives set as above, the economy converges to a
-steady state in which there is an excess aggregate supply of risk-free
+steady state in which there is an excess aggregate demand for risk-free
 loans at a gross interest rate of $R$.
 
-This excess supply is filled by "foreigner lenders" willing to make those loans.
+This excess demand is met by "foreign lenders" willing to make those loans.
 
 We can use virtually the same code to rig a "poor man's Bewley {cite}`Bewley86` model" in the following way
 
 - as before, we start everyone at $b_0 = 0$
-- But instead of starting everyone at $y_{-1} = y_{-2} = 0$, we
-  draw $\begin{bmatrix} y_{-1} \\ y_{-2}   \end{bmatrix}$ from
+- But instead of starting everyone at $y_0 = y_{-1} = 0$, we
+  draw $\begin{bmatrix} y_0 \\ y_{-1}   \end{bmatrix}$ from
   the invariant distribution of the $\{y_t\}$ process
 
 This rigs a closed economy in which people are borrowing and lending
@@ -771,7 +775,7 @@ The graphs confirm the following outcomes:
 
 - As before, the consumption distribution spreads out over time.
 
-But now there is some initial dispersion because there is *ex ante* heterogeneity in the initial draws of $\begin{bmatrix} y_{-1} \\ y_{-2}   \end{bmatrix}$.
+But now there is some initial dispersion because there is *ex ante* heterogeneity in the initial draws of $\begin{bmatrix} y_0 \\ y_{-1}   \end{bmatrix}$.
 
 - As before, the cross-section distribution of debt spreads out over time.
 - Unlike before, the average level of debt stays at zero, confirming that this is a closed borrower-and-lender economy.

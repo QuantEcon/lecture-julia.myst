@@ -531,9 +531,7 @@ is not quite as good as knowing the full distribution.
 However, there are some situations where these moments alone tell us all we
 need to know.
 
-These are situations in which the mean vector and covariance matrix are **sufficient statistics** for the population distribution.
-
-(Sufficient statistics form a list of objects that characterize a population distribution)
+These are situations in which the mean vector and covariance matrix are all of the **parameters** that pin down the population distribution.
 
 One such situation is when the vector in question is Gaussian (i.e., normally
 distributed).
@@ -606,7 +604,7 @@ The values of $y_T$ are represented by black dots in the left-hand figure
 In the right-hand figure, these values are converted into a rotated histogram
 that shows relative frequencies from our sample of 20 $y_T$'s.
 
-Here is another figure, this time with 100 observations
+Here is another figure, this time with $T = 100$
 
 ```{figure} /_static/figures/tsh.png
 
@@ -624,7 +622,7 @@ The histogram and population distribution are close, as expected.
 
 By looking at the figures and experimenting with parameters, you will gain a
 feel for how the population distribution depends on the model primitives {ref}`listed above <lss_pgs>`, as intermediated by
-the distribution's sufficient statistics.
+the distribution's parameters.
 
 #### Ensemble means
 
@@ -643,7 +641,7 @@ $$
 
 approximates the expectation $\mathbb{E} [y_T] = G \mu_T$ (as implied by the law of large numbers).
 
-Here's a simulation comparing the ensemble averages and population means at time points $t=0,\ldots,50$.
+Here's a simulation comparing the ensemble averages and population means at time points $t=0,\ldots,49$.
 
 The parameters are the same as for the preceding figures,
 and the sample size is relatively small ($I=20$).
@@ -702,7 +700,7 @@ $$
 
 The marginal $p(x_0)$ is just the primitive $N(\mu_0, \Sigma_0)$.
 
-In view of {eq}`st_space_rep`, the conditional densities are
+In view of {eq}`st_space_rep`, the conditional distributions are
 
 $$
 p(x_{t+1} \,|\, x_t) = N(Ax_t, C C')
@@ -971,10 +969,10 @@ expectation under the stationary distribution.
 In particular,
 
 * $\frac{1}{T} \sum_{t=1}^T x_t \to \mu_{\infty}$
-* $\frac{1}{T} \sum_{t=1}^T (x_t -\bar x_T) (x_t - \bar x_T)' \to \Sigma_\infty$
-* $\frac{1}{T} \sum_{t=1}^T (x_{t+j} -\bar x_T) (x_t - \bar x_T)' \to A^j \Sigma_\infty$
+* $\frac{1}{T} \sum_{t=1}^T (x_t -\bar x) (x_t - \bar x)' \to \Sigma_\infty$
+* $\frac{1}{T} \sum_{t=1}^T (x_{t+j} -\bar x) (x_t - \bar x)' \to A^j \Sigma_\infty$
 
-In our linear Gaussian setting, any covariance stationary process is also ergodic.
+In our linear Gaussian setting, a covariance stationary process is also ergodic when the eigenvalues of $A$ (or of $A_1$, if there is a constant state component) are all strictly less than one in modulus.
 
 ## Noisy Observations
 
@@ -1133,8 +1131,6 @@ Equation {eq}`eqob10` is an example of a *discrete Lyapunov* equation in the cov
 
 A sufficient condition for $V_j$ to converge is that the eigenvalues of $A$ be strictly less than one in modulus.
 
-Weaker sufficient conditions for convergence  associate eigenvalues equaling or exceeding one in modulus with elements of $C$ that equal $0$.
-
 (lm_fgs)=
 ### Forecasts of Geometric Sums
 
@@ -1156,7 +1152,7 @@ For example,
 
 Fortunately, it is easy to use a little matrix algebra to compute these objects.
 
-Suppose that every eigenvalue of $A$ has modulus strictly less than $\frac{1}{\beta}$.
+Suppose that $0 < \beta < 1$ and that every eigenvalue of $A$ has modulus strictly less than $\frac{1}{\beta}$.
 
 It {ref}`then follows <la_neumann_remarks>` that $I + \beta A + \beta^2 A^2 + \cdots = \left[I - \beta A \right]^{-1}$.
 
@@ -1257,7 +1253,7 @@ model = (; A, C, G)
 x_0 = ones(3)
 w = zeros(1, 49) # the shocks play no role since C = 0
 (; x, y) = simulate_lss(model, x_0, w)
-plot(dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
+plot(0:49, dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
 plot!(xlabel = "time", ylabel = L"y_t", legend = :none)
 ```
 
@@ -1292,7 +1288,7 @@ x_0 = ones(4)
 w = randn(1, 199)
 (; x, y) = simulate_lss(model, x_0, w)
 
-plot(dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
+plot(0:199, dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
 plot!(xlabel = "time", ylabel = L"y_t", legend = :none)
 ```
 
@@ -1339,8 +1335,8 @@ for i in 1:I
 end
 
 ensemble_mean = ensemble_mean ./ I
-plot(ys, color = :blue, alpha = 0.2, linewidth = 0.8, label = "")
-plot!(ensemble_mean, color = :blue, linewidth = 2, label = L"\overline{y_t}")
+plot(0:(T - 1), ys, color = :blue, alpha = 0.2, linewidth = 0.8, label = "")
+plot!(0:(T - 1), ensemble_mean, color = :blue, linewidth = 2, label = L"\overline{y_t}")
 
 pop_means = zeros(T)
 mu = x_0
@@ -1348,7 +1344,7 @@ for t in 1:T
     pop_means[t] = (G * mu)[1]
     mu = A * mu
 end
-plot!(pop_means, color = :green, linewidth = 2, label = L"G \mu_t")
+plot!(0:(T - 1), pop_means, color = :green, linewidth = 2, label = L"G \mu_t")
 plot!(ylims = (ymin, ymax), xlabel = "time", ylabel = L"y_t", legendfont = font(12))
 ```
 
@@ -1402,10 +1398,10 @@ for i in 1:80
     y = dropdims(y, dims = 1)
     push!(ys, y)
     x_scatter = [x_scatter; T0; T1; T2]
-    y_scatter = [y_scatter; y[T0]; y[T1]; y[T2]]
+    y_scatter = [y_scatter; y[T0 + 1]; y[T1 + 1]; y[T2 + 1]]
 end
 
-plot(ys, linewidth = 0.8, alpha = 0.5)
+plot(0:(T4 - 1), ys, linewidth = 0.8, alpha = 0.5)
 plot!([T0 T1 T2; T0 T1 T2], [-1 -1 -1; 1 1 1], color = :black, legend = :none)
 scatter!(x_scatter, y_scatter, color = :black, alpha = 0.5)
 plot!(ylims = (ymin, ymax), ylabel = L"y_t", xticks = [], yticks = ymin:0.2:ymax)

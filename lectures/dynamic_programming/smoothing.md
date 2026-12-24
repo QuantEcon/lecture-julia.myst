@@ -33,8 +33,10 @@ This lecture describes two types of consumption-smoothing  and tax-smoothing mod
 
 * One is in the **complete markets** tradition of Lucas and Stokey {cite}`LucasStokey1983`.
 * The other is in the **incomplete markets** tradition  of Hall {cite}`Hall1978` and Barro {cite}`Barro1979`.
-* Complete markets* allow a consumer or government to buy or sell claims contingent on all possible states of the world.
-* Incomplete markets* allow a consumer or government to buy or sell only a limited set of securities, often only a single risk-free security.
+
+*Complete markets* allow a consumer or government to buy or sell claims contingent on all possible states of the world.
+
+*Incomplete markets* allow a consumer or government to buy or sell only a limited set of securities, often only a single risk-free security.
 
 Hall {cite}`Hall1978` and Barro {cite}`Barro1979` both assumed that the only asset that can be traded is a risk-free one period bond.
 
@@ -78,12 +80,6 @@ We'll spend most of this lecture studying the finite-state Markov specification,
 ### Relationship to Other Lectures
 
 This lecture can be viewed as a followup to {doc}`Optimal Savings II: LQ Techniques <perm_income_cons>`.
-
-The key differences between those lectures and this one are
-
-* Here the decision maker takes all prices as exogenous, meaning that his decisions do not affect them.
-
-So these later lectures are partly about how the government should  manipulate prices of government debt.
 
 ## Background
 
@@ -197,6 +193,8 @@ $$
 
 where $b_t$ is the consumer's one-period debt that falls due at time $t$ and  $b_{t+1}(\bar s_j\,|\, s_t)$ are the consumer's time
 $t$ sales of the  time $t+1$ consumption good in Markov state $\bar s_j$, a source of time $t$ revenues.
+
+As in the {doc}`permanent income model <../dynamic_programming/perm_income>`, we rule out Ponzi schemes, and we take $\gamma$ to be large enough that the budget constraint binds.
 
 An analogue of Hall's assumption that the one-period risk-free gross
 interest rate is $\beta^{-1}$ is
@@ -377,10 +375,10 @@ function consumption_complete(cp)
     b1 = b0                                 # b1 is known to be equal to b0
     Q = beta * P                               # assumed price system
 
-    # Using equation (7) calculate b2
+    # b2 from the budget constraint in state 2
     b2 = (y2 - y1 - (Q[1, 1] - Q[2, 1] - 1) * b1) / (Q[1, 2] + 1 - Q[2, 2])
 
-    # Using equation (5) calculate c_bar
+    # c_bar from the budget constraint at t = 0
     c_bar = y1 - b0 + ([b1 b2] * Q[1, :])[1]
 
     return c_bar, b1, b2
@@ -413,7 +411,7 @@ function consumption_incomplete(cp; N_simul = 150)
     b_path, c_path = ones(N_simul + 1), ones(N_simul)
     b_path[1] = b0
 
-    # optimal decisions from (12) and (13)
+    # increment in debt
     db = ((1 - beta) * v - y) / beta
 
     for (i, s) in enumerate(s_path)
@@ -482,7 +480,7 @@ For our assumed quadratic utility function this implies
 \sum_j c_{t+1,j} P_{ij} = c_{t,i}    ,
 ```
 
-which is Hall's (1978) conclusion that consumption follows a random walk.
+which is Hall's (1978) conclusion that consumption is a martingale.
 
 As we saw in our first lecture on the {doc}`permanent income model <../dynamic_programming/perm_income>`, this leads to
 
@@ -571,7 +569,7 @@ b_{t+1} - b_t = \beta^{-1} [ (1- \beta) v(i) - y(i) ]
 In contrast to outcomes in the complete markets model, in the incomplete
 markets model
 
-- consumption drifts over time as a random walk; the level of
+- consumption drifts over time as a martingale; the level of
   consumption at time $t$ depends on the level of debt that the
   consumer brings into the period as well as the expected discounted
   present value of nonfinancial income at $t$
@@ -584,10 +582,9 @@ markets model
 
 ### The Incomplete Markets Model
 
-The code above also contains a function called consumption_incomplete() that uses {eq}`cs_12` and {eq}`cs_13` to
+The code above also contains a function called consumption_incomplete() that uses {eq}`cs_12` and {eq}`cs_13` to simulate paths of $y_t, c_t, b_t$.
 
-* simulate paths of $y_t, c_t, b_{t+1}$
-* plot these against values of of $\bar c, b(s_1), b(s_2)$ found in a corresponding  complete markets economy
+Below we plot these against values of $\bar c, b(\bar s_1), b(\bar s_2)$ found in a corresponding complete markets economy.
 
 Let's try this, using the same parameters in both complete and incomplete markets economies
 
@@ -604,18 +601,18 @@ c_path, debt_path, y_path, s_path = consumption_incomplete(cp,
 
 plt_cons = plot(title = "Consumption paths", xlabel = "Periods",
                 ylim = [1.4, 2.1])
-plot!(plt_cons, 1:N_simul, c_path, label = "incomplete market", lw = 2)
-plot!(plt_cons, 1:N_simul, fill(c_bar, N_simul), label = "complete market",
+plot!(plt_cons, 0:(N_simul - 1), c_path, label = "incomplete market", lw = 2)
+plot!(plt_cons, 0:(N_simul - 1), fill(c_bar, N_simul), label = "complete market",
       lw = 2)
-plot!(plt_cons, 1:N_simul, y_path, label = "income", lw = 2, alpha = 0.6,
+plot!(plt_cons, 0:(N_simul - 1), y_path, label = "income", lw = 2, alpha = 0.6,
       linestyle = :dash)
 plot!(plt_cons, legend = :bottom)
 
 plt_debt = plot(title = "Debt paths", xlabel = "Periods")
-plot!(plt_debt, 1:N_simul, debt_path, label = "incomplete market")
-plot!(plt_debt, 1:N_simul, debt_complete[s_path], label = "complete market",
+plot!(plt_debt, 0:(N_simul - 1), debt_path, label = "incomplete market")
+plot!(plt_debt, 0:(N_simul - 1), debt_complete[s_path], label = "complete market",
       lw = 2)
-plot!(plt_debt, 1:N_simul, y_path, label = "income", lw = 2, alpha = 0.6,
+plot!(plt_debt, 0:(N_simul - 1), y_path, label = "income", lw = 2, alpha = 0.6,
       linestyle = :dash)
 plot!(plt_debt, legend = :bottomleft)
 
@@ -638,10 +635,10 @@ tags: [remove-cell]
 end
 ```
 
-In the graph on the left, for the same sample path of nonfinancial
+In the graphs above, for the same sample path of nonfinancial
 income $y_t$, notice that
 
-* consumption is constant when there are complete markets, but it takes a random walk in the incomplete markets version of the model
+* consumption is constant when there are complete markets, but it is a martingale in the incomplete markets version of the model
 * the consumer's debt oscillates between two values that are functions
   of the Markov state in the complete markets model, while the
   consumer's debt drifts in a "unit root" fashion in the incomplete
@@ -652,20 +649,20 @@ income $y_t$, notice that
 We can simply relabel variables to acquire tax-smoothing interpretations of our two models
 
 ```{code-cell} julia
-plt_tax = plot(title = "Tax collection paths", x_label = "Periods",
+plt_tax = plot(title = "Tax collection paths", xlabel = "Periods",
                ylim = [1.4, 2.1])
-plot!(plt_tax, 1:N_simul, c_path, label = "incomplete market", lw = 2)
-plot!(plt_tax, 1:N_simul, fill(c_bar, N_simul), label = "complete market",
+plot!(plt_tax, 0:(N_simul - 1), c_path, label = "incomplete market", lw = 2)
+plot!(plt_tax, 0:(N_simul - 1), fill(c_bar, N_simul), label = "complete market",
       lw = 2)
-plot!(plt_tax, 1:N_simul, y_path, label = "govt expenditures", alpha = 0.6,
+plot!(plt_tax, 0:(N_simul - 1), y_path, label = "govt expenditures", alpha = 0.6,
       linestyle = :dash,
       lw = 2)
 
-plt_gov = plot(title = "Government assets paths", x_label = "Periods")
-plot!(plt_gov, 1:N_simul, debt_path, label = "incomplete market", lw = 2)
-plot!(plt_gov, 1:N_simul, debt_complete[s_path], label = "complete market",
+plt_gov = plot(title = "Government assets paths", xlabel = "Periods")
+plot!(plt_gov, 0:(N_simul - 1), debt_path, label = "incomplete market", lw = 2)
+plot!(plt_gov, 0:(N_simul - 1), debt_complete[s_path], label = "complete market",
       lw = 2)
-plot!(plt_gov, 1:N_simul, y_path, label = "govt expenditures", alpha = 0.6,
+plot!(plt_gov, 0:(N_simul - 1), y_path, label = "govt expenditures", alpha = 0.6,
       linestyle = :dash,
       lw = 2)
 hline!(plt_gov, [0], linestyle = :dash, color = :black, lw = 2, label = "")
@@ -863,7 +860,7 @@ Using the pricing function assumed in {eq}`cs_14`, the value at
 $t$ of $b(x_{t+1})$ is
 
 $$
-\beta \int b(x_{t+1}) \phi(x_{t+1} \,|\, A x_t, CC') d x_{t+1} = \beta  \mathbb E_t b_{t+1}
+\beta \int b(x_{t+1}) \phi(d x_{t+1} \,|\, A x_t, CC') = \beta  \mathbb E_t b_{t+1}
 $$
 
 In the complete markets setting, the consumer faces a sequence of budget
@@ -985,14 +982,14 @@ c_hist_com, b_hist_com, y_hist_com, x_hist_com = out
 # Consumption plots
 plt_cons = plot(title = "Cons and income", xlabel = "Periods",
                 ylim = [-5.0, 110])
-plot!(plt_cons, 1:N_simul, c_hist_com, label = "consumption", lw = 2)
-plot!(plt_cons, 1:N_simul, y_hist_com, label = "income",
+plot!(plt_cons, 0:(N_simul - 1), c_hist_com, label = "consumption", lw = 2)
+plot!(plt_cons, 0:(N_simul - 1), y_hist_com, label = "income",
       lw = 2, alpha = 0.6, linestyle = :dash)
 
 # Debt plots
 plt_debt = plot(title = "Debt and income", xlabel = "Periods")
-plot!(plt_debt, 1:N_simul, b_hist_com, label = "debt", lw = 2)
-plot!(plt_debt, 1:N_simul, y_hist_com, label = "Income",
+plot!(plt_debt, 0:(N_simul - 1), b_hist_com, label = "debt", lw = 2)
+plot!(plt_debt, 0:(N_simul - 1), y_hist_com, label = "Income",
       lw = 2, alpha = 0.6, linestyle = :dash)
 hline!(plt_debt, [0], color = :black, linestyle = :dash, lw = 2, label = "")
 plot(plt_cons, plt_debt, layout = (1, 2), size = (800, 400))
@@ -1016,9 +1013,9 @@ end
 
 In the above graph, please note that:
 
-- nonfinancial income fluctuates in a stationary manner
+- nonfinancial income fluctuates around a constant mean
 - consumption is completely constant
-- the consumer's debt fluctuates in a stationary manner; in fact, in
+- the consumer's debt also fluctuates around a constant mean; in fact, in
   this case because nonfinancial income is a first-order
   autoregressive process, the consumer's debt is an exact affine function
   (meaning linear plus a constant) of the consumer's nonfinancial
