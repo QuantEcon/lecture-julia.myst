@@ -740,6 +740,7 @@ the true policy.
 
 ## Exercises
 
+(og_ex1)=
 ### Exercise 1
 
 Once an optimal consumption policy $\sigma$ is given, income follows {eq}`firstp0_og2`.

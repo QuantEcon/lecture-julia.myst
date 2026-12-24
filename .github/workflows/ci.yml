@@ -67,6 +67,16 @@ jobs:
             rm -f "_build/html/_sources/${base}.ipynb"
             echo "Invalidated cache for ${base}"
           done
+          for f in $(git diff --name-only origin/main -- 'lectures/_static/**'); do
+            bn="$(basename "$f")"
+            rm -f "_build/html/_images/${bn}"
+            for md in $(grep -rl "${bn}" lectures/ --include='*.md' || true); do
+              base="${md#lectures/}"
+              base="${base%.md}"
+              rm -f "_build/.doctrees/${base}.doctree" "_build/html/${base}.html"
+              echo "Invalidated cache for ${base} (references ${bn})"
+            done
+          done
       # Build Assets (Download Notebooks and PDF via LaTeX)
       # - name: Build PDF from LaTeX
       #   shell: bash -l {0}
@@ -78,6 +88,61 @@ jobs:
         shell: bash -l {0}
         run: |
           jb build lectures --path-output ./ --builder=custom --custom-builder=jupyter -W --keep-going
+      - name: Normalize sphinx-tojupyter URLs in exported notebooks
+        shell: python
+        run: |
+          import glob, json, os, posixpath, re
+
+          def main():
+              jroot, lroot = "_build/jupyter", "lectures"
+              pat = re.compile(r"(https://julia\.quantecon\.org/)([^\s()\[\]\"'>#]+)(#[^\s()\[\]\"'>]+)?")
+              skip = ("_static/", "_images/", "_notebooks/", "_downloads/")
+              n_links = n_nbs = 0
+              for nb_path in sorted(glob.glob(f"{jroot}/**/*.ipynb", recursive=True)):
+                  rel_nb = os.path.relpath(nb_path, jroot).replace(os.sep, "/")
+                  nb_dir = posixpath.dirname(rel_nb)
+                  if not nb_dir:
+                      continue
+                  with open(nb_path, "r", encoding="utf-8") as f:
+                      nb = json.load(f)
+                  changed = False
+                  def fix(text):
+                      nonlocal n_links, changed
+                      def repl(m):
+                          nonlocal n_links, changed
+                          pre, path_part, frag = m.group(1), m.group(2), m.group(3) or ""
+                          cand = path_part
+                          if not path_part.startswith(skip):
+                              if path_part.startswith("../"):
+                                  cand = posixpath.normpath(posixpath.join(nb_dir, path_part))
+                              elif path_part.endswith(".html"):
+                                  stem = path_part[:-5]
+                                  if not os.path.exists(os.path.join(lroot, f"{stem}.md")) and os.path.exists(os.path.join(lroot, nb_dir, f"{stem}.md")):
+                                      cand = posixpath.normpath(posixpath.join(nb_dir, path_part))
+                          if cand != path_part:
+                              n_links += 1
+                              changed = True
+                          return f"{pre}{cand}{frag}"
+                      return pat.sub(repl, text)
+                  for cell in nb.get("cells", []):
+                      if cell.get("cell_type") != "markdown":
+                          continue
+                      src = cell.get("source", [])
+                      if isinstance(src, list):
+                          cell["source"] = [fix(line) for line in src]
+                      elif isinstance(src, str):
+                          cell["source"] = fix(src)
+                  if changed:
+                      n_nbs += 1
+                      with open(nb_path, "w", encoding="utf-8") as f:
+                          json.dump(nb, f, indent=1, sort_keys=True, ensure_ascii=False)
+                          f.write("\n")
+              print(f"Normalized {n_links} sphinx-tojupyter URLs across {n_nbs} notebooks.")
+
+          main()
+      - name: Copy Download Notebooks for Preview
+        shell: bash -l {0}
+        run: |
           mkdir -p _build/html/_notebooks
           rsync -r  _build/jupyter/ _build/html/_notebooks/
       # Build HTML (Website)

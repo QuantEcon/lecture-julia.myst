@@ -85,7 +85,7 @@ Since these lecture notes are intended to provide a minimal path to using the te
 
 The fundamental object in GitHub is a *repository* (or "repo") -- this is the master directory for a project.
 
-One example of a repo is the Distributions [Distributions.jl](https://github.com/JuliaStats/Distributions.jl) package.
+One example of a repo is the [Distributions.jl](https://github.com/JuliaStats/Distributions.jl) package.
 
 On the machine, a repo is a normal directory, along with a subdirectory called `.git` which contains the history of changes.
 
@@ -140,7 +140,7 @@ In this case, we're making a public repo `github.com/USERNAME/example_repository
 - Add in a `README.md`.
 - License under the MIT open-source License.
 - Ignore Julia compilation byproducts in the `.gitignore`.
-- Leave off support for the Marketplace Apps `Codecov`, which we will discuss further in the {doc}`testing lecture <../software_engineering/testing>` lecture.
+- Leave off support for the Marketplace Apps `Codecov`, which we will discuss further in the {doc}`testing lecture <../software_engineering/testing>`.
 
 ```{note}
 You can also add an existing folder as a new repository on github, where you can use the VS Code features to [initialize and publish](https://code.visualstudio.com/docs/editor/versioncontrol#_initialize-a-repository) a repository to GitHub.  Otherwise, the [instructions are more involved](https://docs.github.com/en/github/importing-your-projects-to-github/importing-source-code-to-github/).
@@ -251,7 +251,7 @@ You will then see a nearly transparent description of (1) who made the last modi
 :width: 50%
 ```
 
-You can see more detail on that commit in a variety of ways - such as clicking on that popup.  One convenient approach is in the main Explorer pane (not the Git pane), which as an expandable `Timeline`.  Select this for the `README.md` to compare the current version to another in the timeline,
+You can see more detail on that commit in a variety of ways - such as clicking on that popup.  One convenient approach is in the main Explorer pane (not the Git pane), which has an expandable `Timeline`.  Select this for the `README.md` to compare the current version to another in the timeline,
 
 ```{figure} /_static/figures/vs-code-edits-7.png
 :width: 100%
@@ -267,7 +267,7 @@ To see this workflow, we will make an external modification and bring the change
 
 Start in the GitHub webpage for your repository and choose the `README.md` file.
 
-You can edit this online by choosing the pen icon, or on some platforms by just typing a `.` and it will open in an online version of VS Code on that repository (which can also be accessed by a change in the url from `github.com` to `github.dev`, e.g.  `https://github.come/USERNAME/example_repository/blob/main/README.md` to  `https://github.dev/USERNAME/example_repository/blob/main/README.md`)
+You can edit this online by choosing the pen icon, or on some platforms by just typing a `.` and it will open in an online version of VS Code on that repository (which can also be accessed by a change in the url from `github.com` to `github.dev`, e.g.  `https://github.com/USERNAME/example_repository/blob/main/README.md` to  `https://github.dev/USERNAME/example_repository/blob/main/README.md`)
 
 Here is what that UI looks like in that case after editing the text and choosing the Git pane on the webpage (just as in any other VS Code installation)
 
@@ -286,7 +286,7 @@ Notice that the direction of the arrow is the opposite of when we made local mod
 
 But before we pull these changes, we will show how Git can automatically merge them (often on the same file, but at different lines of code).
 
-On your local VS Code, open the `README.txt` and change the title from `# example_repository` to `# example_repository_modified`.  Then save and commit this change with a commit message such as `Local Modification`.  It is important that you modified the top line, and not the same one that you changed in the online editor.
+On your local VS Code, open the `README.md` and change the title from `# example_repository` to `# example_repository_modified`.  Then save and commit this change with a commit message such as `Local Modification`.  It is important that you modified the top line, and not the same one that you changed in the online editor.
 
 You will notice that at the bottom it now shows one commit coming from the server, and one going back up.
 
@@ -350,10 +350,6 @@ Then in your desktop, change the same line of code and commit it, but don't push
 
 As before, at the bottom of the window, it shows a commit going to the server, and another coming down.  Click on that button to push and pull the changes.
 
-```{figure} /_static/figures/vs-code-edits-14.png
-:width: 75%
-```
-
 As expected, it was unable to automatically merge the changes, and requires manual intervention to merge.
 
 It should bring you to the editor to deal with these [merge conflicts](https://code.visualstudio.com/docs/editor/versioncontrol#_merge-conflicts)
@@ -362,7 +358,7 @@ It should bring you to the editor to deal with these [merge conflicts](https://c
 :width: 100%
 ```
 
-Since the change on the server occured before your local change, you will need to address this conflict before pushing your change.  While you can manually modify the files, the user interface lets you navigate and choose which changes to accept.
+Since the change on the server occurred before your local change, you will need to address this conflict before pushing your change.  While you can manually modify the files, the user interface lets you navigate and choose which changes to accept.
 
 In that view, choose "Accept Current Change" within the editing screen, and right above the line of code that is highlighted.  This will use your local change and overwrite the one of the server.  Or choose "Accept Incoming Change" to use the server's version.
 
@@ -397,7 +393,7 @@ We have already seen how Git features (e.g. automatic merging of changes, and to
 Here we will look at further GitHub and VS Code functionality to support collaboration.
 ### Adding Collaborators
 
-First, add a collaborator to the `USERNAME/example_repository` lecture we created earlier.
+First, add a collaborator to the `USERNAME/example_repository` repository we created earlier.
 
 We can do this by choosing `Settings` then `Manage Access`, and finally `Invite a Collaborator`.
 
@@ -437,7 +433,7 @@ The checkboxes are common in GitHub to manage project tasks.
 
 Whenever people push to a project you're working on, you'll receive an email notification.
 
-You review individual commits by opening a commits and commenting.
+You review individual commits by opening a commit and commenting.
 
 ```{figure} /_static/figures/git-review.png
 :width: 100%
@@ -588,7 +584,7 @@ If we refresh the github website, it prompts us to create a PR.
 :width: 100%
 ```
 
-We can choose `Compare and Pull Request` at this point, giving the PR a name a description, or we can create one later with the `branches` tab on the repository.  If we create the PR, we will see this in our `Pull Requests` tab at the top of the webpage
+We can choose `Compare and Pull Request` at this point, giving the PR a name and description, or we can create one later with the `branches` tab on the repository.  If we create the PR, we will see this in our `Pull Requests` tab at the top of the webpage
 
 
 ```{figure} /_static/figures/new-branch-8.png
