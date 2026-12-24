@@ -50,9 +50,9 @@ Other references include chapter 7 of {cite}`Ljungqvist2012`.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["LaTeXStrings", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, QuantEcon
-using LaTeXStrings, Plots
+using Pkg; pkgs = ["LaTeXStrings", "MatrixEquations", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra
+using LaTeXStrings, MatrixEquations, Plots
 ```
 
 ## Background
@@ -328,7 +328,40 @@ This is the approach we adopt in the next section.
 
 ### Implementation
 
-We use the function [nnash](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lqnash.jl) from [QuantEcon.jl](http://quantecon.org/quantecon-jl) that computes a Markov perfect equilibrium of the infinite horizon linear quadratic dynamic game in the manner described above.
+The function `nnash`, adapted from [QuantEcon.jl's `nnash`](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lqnash.jl), computes a Markov perfect equilibrium of the infinite horizon linear quadratic dynamic game in the manner described above.
+
+Starting from $P_1 = P_2 = 0$, each step solves {eq}`orig-3` and {eq}`orig-5` jointly for the stacked policies and then updates {eq}`orig-4` and {eq}`orig-6`, until the policies settle down.
+
+```{code-cell} julia
+function nnash(A, B1, B2, R1, R2, Q1, Q2, S1, S2, W1, W2, M1, M2;
+               beta = 1.0, abstol = 1e-8, maxiters = 1000)
+    n, k1, k2 = size(A, 1), size(B1, 2), size(B2, 2)
+    P1, P2 = zeros(n, n), zeros(n, n)
+    F1, F2 = fill(Inf, k1, n), fill(Inf, k2, n) # no convergence on the first step
+    for i in 1:maxiters
+        F1_old, F2_old = F1, F2
+
+        # policies: linear system in [F1; F2]
+        F = [(Q1 .+ beta * B1' * P1 * B1) (beta * B1' * P1 * B2 .+ M1');
+             (beta * B2' * P2 * B1 .+ M2') (Q2 .+ beta * B2' * P2 * B2)] \
+            [beta * B1' * P1 * A .+ W1'; beta * B2' * P2 * A .+ W2']
+        F1, F2 = F[1:k1, :], F[(k1 + 1):end, :]
+
+        # Riccati updates, given both policies
+        Lambda1, Lambda2 = A - B2 * F2, A - B1 * F1
+        Gamma1, Gamma2 = W1' .- M1' * F2, W2' .- M2' * F1
+        P1 = R1 + F2' * S1 * F2 - (beta * B1' * P1 * Lambda1 .+ Gamma1)' * F1 +
+             beta * Lambda1' * P1 * Lambda1
+        P2 = R2 + F1' * S2 * F1 - (beta * B2' * P2 * Lambda2 .+ Gamma2)' * F2 +
+             beta * Lambda2' * P2 * Lambda2
+
+        if maximum(abs, F1 - F1_old) + maximum(abs, F2 - F2_old) < abstol
+            return (; F1, F2, P1, P2)
+        end
+    end
+    error("Failed to converge")
+end
+```
 
 ## Application
 
@@ -378,7 +411,7 @@ R_2 :=
 \end{bmatrix}
 $$
 
-then we recover the  one-period  payoffs in expression {eq}`game3`.
+then we recover the negative of the one-period payoffs in expression {eq}`game3`.
 
 The law of motion for the state $x_t$ is $x_{t+1} = A x_t + B_1 u_{1t} + B_2 u_{2t}$ where
 
@@ -410,7 +443,7 @@ The optimal decision rule of firm $i$ will take the form $u_{it} = - F_i x_t$, i
 ```{math}
 :label: eq_mpe_cle
 
-x_{t+1} = (A - B_1 F_1 -B_1 F_2 ) x_t
+x_{t+1} = (A - B_1 F_1 - B_2 F_2 ) x_t
 ```
 
 ### Parameters and Solution
@@ -432,8 +465,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using QuantEcon, LinearAlgebra
-
 # parameters
 a0 = 10.0
 a1 = 2.0
@@ -456,7 +487,7 @@ R2 = [0.0 0.0 -a0/2.0;
 Q1 = Q2 = gamma
 S1 = S2 = W1 = W2 = M1 = M2 = 0.0
 
-# solve using QE's nnash function
+# solve for the Markov perfect equilibrium
 F1, F2, P1, P2 = nnash(A, B1, B2, R1, R2, Q1, Q2, S1, S2, W1, W2, M1, M2,
                        beta = beta)
 
@@ -480,16 +511,15 @@ end
 
 Running the code produces the following output.
 
-One way to see that $F_i$ is indeed optimal for firm $i$ taking $F_2$ as given is to use [QuantEcon.jl](http://quantecon.org/quantecon-jl)'s LQ type.
+One way to see that $F_1$ is indeed optimal for firm 1 taking $F_2$ as given is to solve firm 1's problem as a single-agent LQ problem.
 
-In particular, let's take F2 as computed above, plug it into {eq}`eq_mpe_p1p` and {eq}`eq_mpe_p1d` to get firm 1's problem and solve it using LQ.
+In particular, let's take F2 as computed above, plug it into {eq}`eq_mpe_p1p` and {eq}`eq_mpe_p1d` to get firm 1's problem and solve its Riccati equation using `ared` from MatrixEquations.jl.
 
 We hope that the resulting policy will agree with F1 as computed above
 
 ```{code-cell} julia
 Lambda1 = A - (B2 * F2)
-lq1 = QuantEcon.LQ(Q1, R1, Lambda1, B1, bet = beta)
-P1_ih, F1_ih, d = stationary_values(lq1)
+P1_ih, _, F1_ih = ared(sqrt(beta) * Lambda1, sqrt(beta) * B1, Q1, R1)
 F1_ih
 ```
 
@@ -499,7 +529,6 @@ tags: [remove-cell]
 ---
 @testset begin
   @test P1_ih[2, 2] ≈ 5.441368459897164
-  @test d ≈ 0.0
   @test Lambda1[1, 1] ≈ 1.0 && Lambda1[3, 2] ≈ -0.07584666305807419
   @test F1_ih ≈ [-0.6684661291052371 0.29512481789806305 0.07584666292394007]
   @test isapprox(F1, F1_ih, atol=1e-7) # Make sure the test below comes up true.
@@ -581,9 +610,9 @@ As expected, output is higher and prices are lower under duopoly than monopoly.
 
 Replicate the {ref}`pair of figures <mpe_vs_monopolist>` showing the comparison of output and prices for the monopolist and duopoly under MPE.
 
-Parameters are as in duopoly_mpe.jl and you can use that code to compute MPE policies under duopoly.
+Parameters are as in the duopoly model above and you can use that code to compute MPE policies under duopoly.
 
-The optimal policy in the monopolist case can be computed using [QuantEcon.jl](http://quantecon.org/quantecon-jl)'s LQ type.
+The optimal policy in the monopolist case can be computed by solving a single-agent LQ problem with `ared`, as above.
 
 ### Exercise 2
 
@@ -610,18 +639,18 @@ The firms' cost functions are
 Inventories obey the laws of motion
 
 $$
-I_{i,t+1} = (1 - \delta)  I_{it} + q_{it} - S_{it}
+I_{i,t+1} = (1 - \delta) (I_{it} + q_{it} - S_{it})
 $$
 
 Demand is governed by the linear schedule
 
 $$
-S_t = D p_{it} + b
+S_t = D p_t + b
 $$
 
 where
 
-* $S_t = \begin{bmatrix} S_{1t} & S_{2t} \end{bmatrix}'$
+* $S_t = \begin{bmatrix} S_{1t} & S_{2t} \end{bmatrix}'$ and $p_t = \begin{bmatrix} p_{1t} & p_{2t} \end{bmatrix}'$
 * $D$ is a $2\times 2$ negative definite matrix and
 * $b$ is a vector of constants
 
@@ -636,8 +665,8 @@ We can convert this to a linear quadratic problem by taking
 $$
 u_{it} =
 \begin{bmatrix}
-    p_{it} \\
-    q_{it}
+    q_{it} \\
+    p_{it}
 \end{bmatrix}
 \quad \text{and} \quad
 x_t =
@@ -648,7 +677,7 @@ x_t =
 \end{bmatrix}
 $$
 
-Decision rules for price and quantity take the form $u_{it} = -F_i  x_t$.
+Decision rules for quantity and price take the form $u_{it} = -F_i  x_t$.
 
 The Markov perfect equilibrium of Judd’s model can be computed by filling in the matrices appropriately.
 
@@ -708,7 +737,7 @@ R2 = [0.0 0.0 -a0/2.0;
 Q1 = Q2 = gamma
 S1 = S2 = W1 = W2 = M1 = M2 = 0.0
 
-# solve using QE's nnash function
+# solve for the Markov perfect equilibrium
 F1, F2, P1, P2 = nnash(A, B1, B2, R1, R2, Q1, Q2, S1, S2, W1, W2, M1, M2,
                        beta = beta)
 ```
@@ -791,8 +820,7 @@ tags: [hide-output]
 R = a1
 Q = gamma
 A = B = 1
-lq_alt = QuantEcon.LQ(Q, R, A, B, bet=beta)
-P, F, d = stationary_values(lq_alt)
+P, _, F = ared(sqrt(beta) * [A;;], sqrt(beta) * [B;;], Q, [R;;])  # as 1x1 matrices
 q̄ = a0 / (2.0 * a1)
 qm = zeros(n)
 qm[1] = 2
@@ -814,6 +842,7 @@ tags: [remove-cell]
   @test pm[12] ≈ 5.015048683853457
   @test pm[end] ≈ 5.000711283764278
   @test length(pm) == 20
+  @test F[1] ≈ 0.31716142533659736  # canary: monopolist policy
 end
 ```
 
@@ -854,8 +883,8 @@ Recalling that the control and state are
 $$
 u_{it} =
 \begin{bmatrix}
-    p_{it} \\
-    q_{it}
+    q_{it} \\
+    p_{it}
 \end{bmatrix}
 \quad \text{and} \quad
 x_t =
@@ -921,7 +950,7 @@ tags: [remove-cell]
 end
 ```
 
-We can now compute the equilibrium using `qe.nnash`
+We can now compute the equilibrium using `nnash`
 
 ```{code-cell} julia
 F1, F2, P1, P2 = nnash(A, B1, B2, R1, R2, Q1, Q2, S1, S2, W1, W2, M1, M2)
