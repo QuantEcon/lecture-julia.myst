@@ -198,8 +198,6 @@ $$
 
 Obviously every globally stable steady state is also locally stable.
 
-We will see examples below where the converse is not true.
-
 ## Graphical Analysis
 
 As we saw above, analyzing the dynamics for nonlinear models is nontrivial.

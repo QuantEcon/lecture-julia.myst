@@ -48,7 +48,7 @@ Dynamic programming is an extremely powerful optimization technique that we appl
 
 ## Outline of the Problem
 
-The shortest path problem is one of finding how to traverse a [graph](https://en.wikipedia.org/wiki/Graph_%28mathematics%29) from one specified node to another at minimum cost.
+The shortest path problem is one of finding how to traverse a [graph](https://en.wikipedia.org/wiki/Graph_%28discrete_mathematics%29) from one specified node to another at minimum cost.
 
 Consider the following graph
 
