@@ -34,7 +34,7 @@ In the model,
 
 * Fundamentals  vary stochastically and are not fully observable.
 * At any moment there are both active and inactive entrepreneurs; only active entrepreneurs produce.
-* Agents -- active and inactive entrepreuneurs --  have beliefs about the fundamentals expressed as probability distributions.
+* Agents -- active and inactive entrepreneurs --  have beliefs about the fundamentals expressed as probability distributions.
 * Greater uncertainty means greater dispersions of these distributions.
 * Entrepreneurs are risk averse and hence less inclined to be active  when uncertainty is high.
 * The output of active entrepreneurs is observable, supplying a noisy signal that helps everyone inside the model infer fundamentals.

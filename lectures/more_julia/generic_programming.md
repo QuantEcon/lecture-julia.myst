@@ -84,7 +84,7 @@ z = "foo"
 @show typeof(x), typeof(y), typeof(z)
 @show supertype(typeof(x))
 
-# pipe operator, |>, is is equivalent
+# pipe operator, |>, is equivalent
 @show typeof(x) |> supertype
 @show supertype(typeof(y))
 @show typeof(z) |> supertype
@@ -268,7 +268,7 @@ This approach is in direct contrast to object-oriented design and analysis ([OOA
 
 With that, where you specify a taxonomies of types, add operations to those types, and then move down to various levels of specialization (where algorithms are embedded at points within the taxonomy, and potentially specialized with inheritance).
 
-In the examples that follow, we will show for exposition the hierarchy of types and the algorithms operating on them, but the reality is that the algorithms are often designed first, and the abstact types came later.
+In the examples that follow, we will show for exposition the hierarchy of types and the algorithms operating on them, but the reality is that the algorithms are often designed first, and the abstract types came later.
 
 ## Distributions
 
@@ -602,7 +602,7 @@ b = 4 // 6
 
 **Remark:** Here we see where and how the precise connection to the mathematics for number types breaks down for practical reasons, in particular
 
-* `Integer` types (i.e., `Int64 <: Integer`) do not have a a multiplicative inverse with closure in the set.
+* `Integer` types (i.e., `Int64 <: Integer`) do not have a multiplicative inverse with closure in the set.
 * However, it is necessary in practice for integer division to be defined, and return back a member of the `Real`'s.
 * This is called [type promotion](https://docs.julialang.org/en/v1/manual/conversion-and-promotion/#Promotion-1), where a type can be converted to another to ensure an operation is possible by direct conversion between types (i.e., it can be independent of the type hierarchy).
 

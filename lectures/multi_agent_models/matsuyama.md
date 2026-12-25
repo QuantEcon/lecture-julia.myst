@@ -44,7 +44,7 @@ In particular, as trade costs fall and international competition increases, inno
 
 ### Background
 
-The model builds on work by Judd {cite}`Judd1985`, Deneckner and Judd {cite}`Deneckere1992` and Helpman and Krugman {cite}`Helpman1985` by developing a two country model with trade and innovation.
+The model builds on work by Judd {cite}`Judd1985`, Deneckere and Judd {cite}`Deneckere1992` and Helpman and Krugman {cite}`Helpman1985` by developing a two country model with trade and innovation.
 
 On the technical side, the paper introduces the concept of [coupled oscillators](https://en.wikipedia.org/wiki/Oscillation#Coupled_oscillations) to economic modeling.
 
@@ -86,7 +86,7 @@ This will be the case when trade costs are prohibitively high.
 
 If trade costs fall, then goods produced in each country penetrate each other's markets.
 
-As illustrated below, this leads to synchonization of business cycles across the two countries.
+As illustrated below, this leads to synchronization of business cycles across the two countries.
 
 ## Model
 

@@ -77,7 +77,7 @@ using Plots
 
 To demonstrate another common [compartmentalized model](https://en.wikipedia.org/wiki/Compartmental_models_in_epidemiology#Elaborations_on_the_basic_SIR_model) we will change the {doc}`previous SEIR <seir_model>` model to remove the exposed state, and more carefully manage the death state, D.
 
-The states are are now: susceptible (S), infected (I), resistant (R), or dead (D).
+The states are now: susceptible (S), infected (I), resistant (R), or dead (D).
 
 Comments:
 
@@ -356,7 +356,7 @@ plot(plot_1, plot_2, plot_3, plot_4, size = (800, 600), titlefontsize = 11)
 See [here](https://diffeq.sciml.ai/stable/solvers/sde_solve/#Recommended-Methods-1) for comments on finding the appropriate SDE algorithm given the structure of $F(x, t)$ and $G(x, t)$
 
 * If $G$ has diagonal noise (i.e. $G(x, t)$ is a diagonal, and possibly a function of the state), then `SOSRI` is the typical choice.
-* If $G$ has additive (i.e. $G(t)$ is a independent from the state), then `SOSRA` is usually the best algorithm for even mildly stiff $F$.
+* If $G$ is additive (i.e. $G(t)$ is independent from the state), then `SOSRA` is usually the best algorithm for even mildly stiff $F$.
 * If the noise process is more general, `LambaEM` and `RKMilGeneral` are flexible to all noise processes.
 * If high accuracy and adaptivity are not required, then `EM` (i.e. Euler-Maruyama method typically used by economists) is flexible in its ability to handle different noise processes.
 
@@ -450,7 +450,7 @@ plot!(summ_2; idxs = (4, 5), legend = :topleft,
       fillalpha = 0.5)
 ```
 
-While the the mean of the $d(t)$ increases, unsurprisingly, we see that the 95% quantile for later time periods is also much larger - even after the $R_0$ has converged.
+While the mean of the $d(t)$ increases, unsurprisingly, we see that the 95% quantile for later time periods is also much larger - even after the $R_0$ has converged.
 
 That is, volatile contact rates (and hence $R_0$) can interact to make catastrophic worst-case scenarios due to the nonlinear dynamics of the system.
 

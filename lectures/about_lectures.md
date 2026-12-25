@@ -131,7 +131,7 @@ yourself; or (3) use unreliable and manual ways to share code (e.g. email or dow
 If you are a structural engineer or designing a microcontroller, then Matlab provides a coherent set of packages that takes care of all of your needs.
 
 For economists, on the other hand, the expansion in complexity of numerical methods, the need for researchers to
-collaborate on code, fix bugs, deploy improvements, and have dependencies (i.e. packages relying on other packges) has increased past what Matlab can handle.
+collaborate on code, fix bugs, deploy improvements, and have dependencies (i.e. packages relying on other packages) has increased past what Matlab can handle.
 
 Given what’s available now, it’s hard to find any good reasons to invest in MATLAB.
 

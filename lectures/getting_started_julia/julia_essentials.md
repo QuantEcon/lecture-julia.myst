@@ -322,7 +322,7 @@ The flexibility (i.e. can store anything and use anything as a key) frequently
 comes at the cost of performance if misused.
 
 It is usually better to have collections of parameters and results in a named
-tuple, which both provide the compiler with more opportunties to optimize the
+tuple, which both provide the compiler with more opportunities to optimize the
 performance, and also makes the code more safe.
 
 (iterating_version_1)=
@@ -492,7 +492,7 @@ f_x2 = [f(x) for x in xs]
 @show sum([f(x) for x in xs]); # still allocates temporary
 ```
 
-Note, that if you were hand-code this, you would be able to calculate the sum by simply
+Note, that if you were to hand-code this, you would be able to calculate the sum by simply
 iterating to 10000, applying `f` to each number, and accumulating the results.  No temporary
 vectors would be necessary.
 
@@ -515,7 +515,7 @@ using BenchmarkTools
 Notice that the first two cases are nearly identical, and allocate a temporary array, while the
 final case using generators has no allocations.
 
-In this example you may see a speedup of over 1000x.  Whether using generators leads to code that is faster or slower depends on the cirumstances, and you should (1) always profile rather than guess; and (2) worry about code clarify first, and performance second---if ever.
+In this example you may see a speedup of over 1000x.  Whether using generators leads to code that is faster or slower depends on the circumstances, and you should (1) always profile rather than guess; and (2) worry about code clarity first, and performance second---if ever.
 
 ## Comparisons and Logical Operators
 
@@ -691,7 +691,7 @@ f(pi; a) # equivalent to f(pi; a = a)
 
 While it may seem terse at first, this pattern is common across Julia and is worth getting used to.
 
-If you see an argument in in julia to the right of the `;` assume it is a keyword argument with the name matching the value.
+If you see an argument in Julia to the right of the `;` assume it is a keyword argument with the name matching the value.
 
 
 The automatic naming of keyword arguments is also picked up automatically when they are fields in named tuples or structs.

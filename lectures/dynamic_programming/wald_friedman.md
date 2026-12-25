@@ -78,9 +78,9 @@ regarded as superior; if the percentage is between 47% and 53%, neither
 can be so regarded.
 
 "When Allen Wallis was discussing such a problem with (Navy) Captain
-Garret L. Schyler, the captain objected that such a test, to quote from
+Garret L. Schuyler, the captain objected that such a test, to quote from
 Allen's account, may prove wasteful. If a wise and seasoned ordnance
-officer like Schyler were on the premises, he would see after the first
+officer like Schuyler were on the premises, he would see after the first
 few thousand or even few hundred [rounds] that the experiment need not
 be completed either because the new method is obviously inferior or
 because it is obviously superior beyond what was hoped for
@@ -601,8 +601,8 @@ This leads to him having a higher expected loss when he puts equal weight on bot
 ## Comparison with Neyman-Pearson formulation
 
 For several reasons, it is useful to describe the theory underlying the test
-that Navy Captain G. S. Schuyler had been told to use and that led him
-to approach Milton Friedman and Allan Wallis to convey his conjecture
+that Navy Captain G. L. Schuyler had been told to use and that led him
+to approach Milton Friedman and Allen Wallis to convey his conjecture
 that superior practical procedures existed.
 
 Evidently, the Navy had told Captain Schuyler to use what it knew to be a
