@@ -28,7 +28,7 @@ Co-authored with Chase Coleman
 
 ## Overview
 
-In this lecture, we review the paper [Globalization and Synchronization of Innovation Cycles](https://www.lse.ac.uk/CFM/assets/pdf/CFM-Discussion-Papers-2015/CFMDP2015-27-Paper.pdf) by [Kiminori Matsuyama](http://faculty.wcas.northwestern.edu/~kmatsu/), [Laura Gardini](http://www.mdef.it/index.php?id=32) and [Iryna Sushko](http://irynasushko.altervista.org/).
+In this lecture, we review the paper [Globalization and Synchronization of Innovation Cycles](https://www.lse.ac.uk/CFM/assets/pdf/CFM-Discussion-Papers-2015/CFMDP2015-27-Paper.pdf) by [Kiminori Matsuyama](http://faculty.wcas.northwestern.edu/~kmatsu/), Iryna Sushko and [Laura Gardini](http://www.mdef.it/index.php?id=32).
 
 This model helps us understand several interesting stylized facts about the world economy.
 

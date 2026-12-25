@@ -213,7 +213,7 @@ The simulation shows that the fit is good.
 
 When working with large vectors and matrices, a performance advantage of Julia is its ability to manage allocations and perform in-place operations.
 
-As always, don't prematurely optimize your code - but in cases where the datastructures are large and the code is of equivalent complexity, don't be afraid to use in-place operations.
+As always, don't prematurely optimize your code - but in cases where the data structures are large and the code is of equivalent complexity, don't be afraid to use in-place operations.
 
 To demonstrate this, we will compare an inplace Lorenz calculation with the one above. 
 
