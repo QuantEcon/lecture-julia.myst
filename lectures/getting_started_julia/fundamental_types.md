@@ -1214,7 +1214,7 @@ catch err
 end  # catches the exception and prints it
 ```
 
-Another example you will see is when the compiler cannot convert between types.
+Another example you will see is when a value cannot be converted to another type.
 
 ```{code-cell} julia
 # throws exception, turned off to prevent breaking notebook
@@ -1294,7 +1294,7 @@ x = [1.0, missing, 2.0, missing, missing, 5.0]
 @show coalesce.(x, 0.0);  # replace missing with 0.0;
 ```
 
-As `missing` is similar to R's `NA` type, we will see more of `missing` when we cover `DataFrames`.
+As `missing` is similar to R's `NA`, we will see more of `missing` when we cover `DataFrames`.
 
 ## Exercises
 

@@ -948,7 +948,7 @@ The [Polynomials.jl](https://github.com/JuliaMath/Polynomials.jl) package provid
 ```{code-cell} julia
 using Polynomials
 
-p = Polynomial([2, -5, 2], :x)  # :x just gives a symbol for display
+p = Polynomial([2, -5, 2], :x)  # :x gives a symbol for display
 
 @show p
 p′ = derivative(p)   # gives the derivative of p, another polynomial

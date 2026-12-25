@@ -316,7 +316,7 @@ The keys are mapped to **values** (in this case `"Frodo"` and `33`).
 They can be accessed via `keys(d)` and `values(d)` respectively.
 
 **Note** Unlike in Python and some other dynamic languages, dictionaries
-are rarely the right approach (ie. often referred to as "the devil's datastructure").
+are rarely the right approach (ie. often referred to as "the devil's data structure").
 
 The flexibility (i.e. can store anything and use anything as a key) frequently
 comes at the cost of performance if misused.
@@ -822,7 +822,7 @@ f.(Ref([3, 4, 5]), [2, 3])   # broadcasting over 2nd parameter, fixing first
 
 Since global variables are usually a bad idea, we will concentrate on understanding the role of good local scoping practice.
 
-That said, while many of the variables in these Jupyter notebook are global, we have been careful to write the code so that the entire code could be copied inside of a function.
+That said, while many of the variables in these Jupyter notebooks are global, we have been careful to write the code so that the entire code could be copied inside of a function.
 
 When copied inside a function, variables become local and functions become closures.
 
