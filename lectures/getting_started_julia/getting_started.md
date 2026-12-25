@@ -40,12 +40,12 @@ Julia and the lecture notebooks can be installed without Jupyter or Python:
 1. Install [Git](https://git-scm.com/install/)
 2. Install [VS Code](https://code.visualstudio.com/)
 3. Install Julia following the [Juliaup instructions](https://github.com/JuliaLang/juliaup#installation)
-   - Windows: `winget install julia -s msstore` in a terminal
+   - Windows: `winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore` in a terminal
    - Linux/Mac: `curl -fsSL https://install.julialang.org | sh` in a terminal
 4. Install the [VS Code Julia extension](https://marketplace.visualstudio.com/items?itemName=julialang.language-julia)
 5. In VS Code, open the command palette with `<Ctrl+Shift+P>` and type `> Git: Clone` to clone the repository `https://github.com/quantecon/lecture-julia.notebooks` in a new window
 6. Start a Julia REPL in the integrated terminal with `> Julia: Start REPL` from the command palette, then enter package mode with `]` and then type `instantiate`.
-  - That process will take several minutes to download and compile all of the packages used in the lectures.
+   - That process will take several minutes to download and compile all of the packages used in the lectures.
 7. Open any of the `.ipynb` files in VS Code and select the `Julia` channel (i.e., not the Jupyter channels if you have them installed) when prompted to run the notebooks directly within VS Code
 
 At that point, you can directly move to the {doc}`julia by example <../getting_started_julia/julia_by_example>` lecture.
@@ -85,7 +85,7 @@ The "official" installation for Julia is now [Juliaup](https://github.com/JuliaL
 ```
 
 1. Download and install Julia following the [Juliaup instructions](https://github.com/JuliaLang/juliaup#installation)
-    - Windows: `winget install julia -s msstore` in a terminal
+    - Windows: `winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore` in a terminal
     - Linux/Mac: `curl -fsSL https://install.julialang.org | sh` in a terminal
     - If you have previously installed Julia manually, you will need to uninstall previous versions before switching to `juliaup`
 
@@ -104,6 +104,8 @@ The "official" installation for Julia is now [Juliaup](https://github.com/JuliaL
 3. In the Julia REPL, hit `]` to enter package mode and then enter:
 
    ```{code-block} julia
+   :class: no-execute
+
    add IJulia
    ```
 
@@ -289,7 +291,7 @@ y = [3, 4]
 
 ### Shell and Package Commands
 
-You can execute shell commands in the REPL or a notebook cell by prepending `;` (e.g., `; ls`), and package operations by prepending `]` (e.g., `] st`).  Cells using `;` or `]` must be one-liners.
+You can execute shell commands in the REPL or an IJulia notebook cell by prepending `;` (e.g., `; ls`), and package operations by prepending `]` (e.g., `] st`).  Cells using `;` or `]` must be one-liners.
 
 (running_vscode_kernel)=
 ## Running the VS Code Julia Kernel

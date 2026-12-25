@@ -87,7 +87,7 @@ The composition of packages is especially important, and is made possible throug
 
 ## Open Source
 
-All the computing environments we work with are free and open source.
+Julia and the packages we work with are free and open source.
 
 This means that you, your coauthors and your students can install them and their libraries on all of your computers without cost or concern about licenses.
 
@@ -100,7 +100,7 @@ No problem: You can go ahead and [read the code](https://github.com/JuliaStats/D
 
 This goes even further since most of Julia is written in Julia.  For example, you could see the code for how the standard library calculates the [eigenvalues of a triangular matrix](https://github.com/JuliaLang/LinearAlgebra.jl/blob/a13fc45f43db53fcf06defd32f46a22744eb5b3c/src/triangular.jl#L2813)  or calculates the [mean of a range](https://github.com/JuliaStats/Statistics.jl/blob/59c5fece0f641364caf14f91e7d18afc3b33403d/src/Statistics.jl#L200)
 
-Those two examples also provide examples where the "multiple dispatch" allows exploitation of the structure of a problem, leading to specialized algorithms (e.g. if the user calls  `eigvals` on a matrix that happens to be triangular, it just needs to return the diagonal).
+Those two examples also provide examples where the "multiple dispatch" allows exploitation of the structure of a problem, leading to specialized algorithms (e.g. if the user calls  `eigvals` on an `UpperTriangular` matrix, it just needs to read the eigenvalues off the diagonal).
 
 While dipping into external code libraries takes a bit of coding maturity, it’s very useful for
 

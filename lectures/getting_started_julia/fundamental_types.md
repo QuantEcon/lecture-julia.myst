@@ -651,7 +651,7 @@ b == a  # tests if have the same values
 ```
 
 ```{code-cell} julia
-b === a  # tests if arrays are identical (i.e share same memory)
+b === a  # tests if both names refer to the same array
 ```
 
 ### Matrix Algebra
@@ -1270,7 +1270,7 @@ f(x) = x^2
 @show mean(x);
 ```
 
-The purpose of this is to ensure that failures do not silently fail and provide meaningless numerical results.
+The purpose of this is to ensure that calculations with missing data do not silently provide meaningless numerical results.
 
 This even applies for the comparison of values
 

@@ -88,7 +88,7 @@ Some functions are built into the base Julia, such as `randn`, which returns a s
 randn()
 ```
 
-Other functions require importing all of the names from an external library
+Other functions, such as `plot`, require loading an external library
 
 ```{code-cell} julia
 n = 100
@@ -145,6 +145,8 @@ Notice from the above that
 To get **help and examples** in Jupyter or other julia editors, use the `?` before a function name or syntax.
 
 ```{code-block} julia
+:class: no-execute
+
 ?typeof
 
 search: typeof typejoin TypeError
@@ -724,7 +726,7 @@ println("Fixed point = $(sol.u)
 
 Here, `BigFloat("0.8")` parses the decimal string directly in arbitrary precision (avoiding rounding a `Float64` literal `0.8` first).
 
-The result is that the residual is now **exactly** `0.0` (or at machine precision for `BigFloat`) since it is able to use arbitrary precision in the calculations.
+The result is that the solution is now accurate to more than 70 digits, compared to roughly 15 digits with `Float64`.
 
 ### Multivariate Fixed Point Maps
 

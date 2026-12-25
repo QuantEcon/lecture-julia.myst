@@ -606,7 +606,7 @@ x = BigFloat(2)
 ```
   
 
-This last example is subtle, because of something called [type promotion](https://docs.julialang.org/en/v1/manual/conversion-and-promotion/#Promotion-1)
+The next example is subtle, because of something called [type promotion](https://docs.julialang.org/en/v1/manual/conversion-and-promotion/#Promotion-1)
 
 * Assume reasonable type promotion exists for numeric types
   
@@ -837,6 +837,8 @@ show_supertypes(typeof(f_x))
 There are also many functions that can use any `AbstractArray`, such as `diff`.
 
 ```{code-block} julia
+:class: no-execute
+
 ?diff
 
 search: diff symdiff setdiff symdiff! setdiff! Cptrdiff_t
