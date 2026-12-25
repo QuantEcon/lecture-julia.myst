@@ -134,7 +134,7 @@ To implement these sorts of randomness, we will add on a diffusion term with an 
 
 * This equation is used in the [Cox-Ingersoll-Ross](https://en.wikipedia.org/wiki/Cox%E2%80%93Ingersoll%E2%80%93Ross_model) and [Heston](https://en.wikipedia.org/wiki/Heston_model) models of interest rates and stochastic volatility.
 * The scaling by the $\sqrt{R_0}$ ensures that the process stays weakly positive.  The heuristic explanation is that the variance of the shocks converges to zero as R₀ goes to zero, enabling the upwards drift to dominate.
-* See [here](https://en.wikipedia.org/wiki/Cox%E2%80%93Ingersoll%E2%80%93Ross_model#Distribution) for a heuristic description of when the process is weakly and strictly positive.
+* See [here](https://en.wikipedia.org/wiki/Cox%E2%80%93Ingersoll%E2%80%93Ross_model#The_model) for a heuristic description of when the process is weakly and strictly positive.
 
 The notation for this [SDE](https://en.wikipedia.org/wiki/Stochastic_differential_equation#Use_in_probability_and_mathematical_finance) is then
 
@@ -357,7 +357,7 @@ See [here](https://docs.sciml.ai/DiffEqDocs/stable/solvers/sde_solve/#Recommende
 
 * If $G$ has diagonal noise (i.e. $G(x, t)$ is a diagonal, and possibly a function of the state), then `SOSRI` is the typical choice.
 * If $G$ is additive (i.e. $G(t)$ is independent from the state), then `SOSRA` is usually the best algorithm for even mildly stiff $F$.
-* If the noise process is more general, `LambaEM` and `RKMilGeneral` are flexible to all noise processes.
+* If the noise process is more general, `LambaEM` and `RKMilGeneral` handle non-diagonal $G$.
 * If high accuracy and adaptivity are not required, then `EM` (i.e. Euler-Maruyama method typically used by economists) is flexible in its ability to handle different noise processes.
 
 ### Ensembles
@@ -583,7 +583,7 @@ histogram!(hist_2, [ensemble_sol_late.u[i][4, end] for i in 1:trajectories],
 plot(hist_1, hist_2, size = (600, 600), layout = (2, 1))
 ```
 
-This shows that there are significant differences after a year, but by 550 days the graphs largely coincide.
+This shows that there are significant differences at 350 days, but by 550 days the graphs largely coincide.
 
 In the above code given the return from `solve` on an `EnsembleProblem` , e.g. `ensemble_sol = solve(...)`
 
