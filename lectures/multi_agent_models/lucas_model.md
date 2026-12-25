@@ -317,7 +317,7 @@ This means that we can use fixed point theory to obtain and compute the solution
 
 Let $cb\mathbb{R}_+$ be the set of continuous bounded functions $f \colon \mathbb{R}_+ \to \mathbb{R}_+$.
 
-We now show that
+We now show that, when $h$ is continuous and bounded,
 
 1. $T$ has exactly one fixed point $f^*$ in $cb\mathbb{R}_+$.
 1. For any $f \in cb\mathbb{R}_+$, the sequence $T^k f$ converges
@@ -367,7 +367,7 @@ on the left hand side gives {eq}`ltbc` with $\alpha := \beta$.
 ```{index} single: Lucas Model; Computation
 ```
 
-The preceding discussion tells that we can compute $f^*$ by picking any arbitrary $f \in cb\mathbb{R}_+$ and then iterating with $T$.
+The preceding discussion tells us that we can compute $f^*$ by picking any arbitrary $f \in cb\mathbb{R}_+$ and then iterating with $T$.
 
 The equilibrium price function $p^*$ can then be recovered by $p^*(y) = f^*(y) / u'(y)$.
 
@@ -375,7 +375,7 @@ Let's try this when $\ln y_{t+1} = \alpha \ln y_t + \sigma \epsilon_{t+1}$ where
 
 Utility will take the isoelastic form $u(c) = c^{1-\gamma}/(1-\gamma)$, where $\gamma > 0$ is the coefficient of relative risk aversion.
 
-Some code to implement the iterative computational procedure can be found below:
+Some code to compute the fixed point of $T$ and recover $p^*$ can be found below:
 
 
 ```{code-cell} julia

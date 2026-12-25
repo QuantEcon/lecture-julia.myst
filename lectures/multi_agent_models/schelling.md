@@ -160,20 +160,15 @@ Agent(; kind, location = rand(2)) = (; kind, location)
 
 draw_location!(a) = a.location .= rand(2)
 
-# distance is just 2 norm: uses our subtraction function
+# distance is just the 2 norm
 get_distance(a, agent) = norm(a.location - agent.location)
 
 function is_happy(a)
-    distances = [(get_distance(a, agent), agent) for agent in agents]
+    distances = [(get_distance(a, agent), agent)
+                 for agent in agents if agent !== a]
     sort!(distances)
     neighbors = [agent for (d, agent) in distances[1:neighborhood_size]]
     share = mean(isequal(a.kind), other.kind for other in neighbors)
-
-    # can also do
-    # share = mean(isequal(a.kind),
-    #              first(agents[idx]) for idx in
-    #              partialsortperm(get_distance.(Ref(a), agents),
-    #                              1:neighborhood_size))
 
     return share >= preference
 end
@@ -240,7 +235,7 @@ n = length(plot_array)
 plot(plot_array...,
      layout = (n, 1),
      size = (600, 400n),
-     title = reshape(["Cycle $i" for i in 1:n], 1, n))
+     title = reshape(["Cycle $(i - 1)" for i in 1:n], 1, n))
 ```
 
 ```{code-cell} julia
@@ -250,7 +245,7 @@ tags: [remove-cell]
 @test sum(agent.kind for agent in agents) == 250
 @test all(is_happy(a) for a in agents)  # all agents reach happiness
 @test length(plot_array) == 4  # simulation converges in 4 cycles
-@test agents[1].location ≈ [0.2320787147900396, 0.8628736413754278]  # canary: first agent final position
+@test agents[1].location ≈ [0.5187060065489837, 0.7476639843184882]  # canary: first agent final position
 @test agents[300].location ≈ [0.9556195633385127, 0.024356371098195773]  # canary: mid-sim agent final position
 ```
 

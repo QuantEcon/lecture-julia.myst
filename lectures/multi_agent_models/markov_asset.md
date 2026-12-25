@@ -82,9 +82,8 @@ Our first scenario is risk-neutral pricing.
 Let $\beta = 1/(1+\rho)$ be an intertemporal discount factor, where
 $\rho$ is the rate at which agents discount the future.
 
-The basic risk-neutral asset pricing equation for pricing one unit of an ex-dividend asset is.
+The basic risk-neutral asset pricing equation for pricing one unit of an ex-dividend asset is
 
-(mass_pra)=
 ```{math}
 :label: rnapex
 
@@ -192,7 +191,7 @@ $$
         \\
         & \quad \vdots
         \\
-        & = \beta (d + \beta d + \beta^2 d +  \cdots + \beta^{k-2} d + \beta^{k-1} p_{t+k})
+        & = \beta (d + \beta d + \beta^2 d +  \cdots + \beta^{k-1} d + \beta^{k-1} p_{t+k})
 \end{aligned}
 $$
 
@@ -214,8 +213,8 @@ satisfies the equilibrium condition $p_t = \beta (d + p_{t+1})$.
 Consider a growing, non-random dividend process $d_{t+1} = g d_t$
 where $0 < g \beta < 1$.
 
-While prices are not usually constant when dividends grow over time, the price
-dividend-ratio might be.
+While prices are not usually constant when dividends grow over time, the price-dividend
+ratio might be.
 
 If we guess this, substituting $v_t = v$ into {eq}`pdex` as well as our
 other assumptions, we get $v = \beta g (1 + v)$.
@@ -276,7 +275,7 @@ You can think of
   current state
 * $g$ as a function that maps a given state $X_t$ into a growth
   factor $g_t = g(X_t)$ for the endowment
-* $\ln g_t = \ln (d_{t+1} / d_t)$ is the growth rate of dividends
+* $\ln g_{t+1} = \ln (d_{t+1} / d_t)$ is the growth rate of dividends
 
 (For a refresher on notation and theory for finite Markov chains see {doc}`this lecture <../introduction_dynamics/finite_markov>`)
 
@@ -435,6 +434,7 @@ beta = 0.9
 (; P, x) = tauchen(n, 0.96, 0.02, 0.0)
 
 K = P .* exp.(x)'
+@assert maximum(abs, eigvals(K)) < 1 / beta # check stability
 
 v = (I - beta * K) \ (beta * K * ones(n, 1))
 
@@ -472,6 +472,7 @@ We'll price several distinct assets, including
 * A consol (a variety of bond issued by the UK government in the 19th century).
 * Call options on a consol.
 
+(mass_pra)=
 ### Pricing a Lucas tree
 
 ```{index} single: Finite Markov Asset Pricing; Lucas Tree
@@ -705,10 +706,10 @@ Let's now price options of varying maturity that give the right to purchase a co
 
 We want to price an infinite horizon  option to purchase a consol at a price $p_S$.
 
-The option entitles the owner at the beginning of a period either to
+The option entitles the owner at the beginning of a period either
 
-1. purchase the bond at price $p_S$ now, or
-1. Not to exercise the option now but to retain the right to exercise it later
+1. to purchase the bond at price $p_S$ now, or
+1. not to exercise the option now but to retain the right to exercise it later
 
 Thus, the owner either *exercises* the option now, or chooses *not to exercise* and wait until next period.
 
@@ -747,7 +748,7 @@ w(x, p_S)
 ```
 
 With $M(x, y) = P(x, y) g(y)^{-\gamma}$ and $w$ as the vector of
-values $(w(x_i), p_S)_{i = 1}^n$, we can express {eq}`FEoption0` as the nonlinear vector equation
+values $(w(x_i, p_S))_{i = 1}^n$, we can express {eq}`FEoption0` as the nonlinear vector equation
 
 ```{math}
 :label: FEoption
@@ -888,7 +889,7 @@ zeta = 1.0
 
 Let $g$ be defined by $g(x) = x$  (that is, $g$ is the identity map).
 
-Compute the price of the Lucas tree.
+Compute the price-dividend ratio of the Lucas tree.
 
 Do the same for
 
@@ -958,7 +959,7 @@ Next we'll create a parameter NamedTuple (matching `asset_price_model`) to feed 
 ap = (; beta, gamma, g, P, x = s)
 ```
 
-Lucas tree prices are 
+Lucas tree price-dividend ratios are
 ```{code-cell} julia
 tree_price(ap)
 ```
@@ -988,7 +989,7 @@ tags: [remove-cell]
 ---
 @testset begin
     @test consol_price(ap, 1.0)[1] ≈ 753.8710047641985
-    @test w[2] ≈ 176.83933430191294
+    @test w[2] ≈ 176.83933601332484
 end
 ```
 
@@ -1008,7 +1009,7 @@ function finite_horizon_call_option(ap, zeta, p_s, k)
 
     w = zeros(length(y), 1)
     for i in 1:k
-        # Maximize across columns
+        # Elementwise maximum of the values of waiting and exercising
         w = max.(beta * M * w, p .- p_s)
     end
 
@@ -1026,7 +1027,7 @@ end
 ```
 
 ```{code-cell} julia
-p = plot(title = "Value Finite Horizon Call Option", xlabel = L"x",
+p = plot(title = "Value of Finite Horizon Call Option", xlabel = L"x",
          ylabel = "value")
 for k in [5, 25]
     w = finite_horizon_call_option(ap, zeta, p_s, k)
