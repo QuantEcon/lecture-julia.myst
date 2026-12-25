@@ -461,7 +461,7 @@ Here's an object containing parameters for the log-linear growth model
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
-function Model(; alpha = 0.65,            # Productivity parameter
+function Model(; alpha = 0.65,            # Production function parameter
                beta = 0.95,             # Discount factor
                gamma = 1.0,             # Risk aversion
                mu = 0.0,                # First parameter in lognorm(mu, s)

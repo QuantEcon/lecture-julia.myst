@@ -223,7 +223,7 @@ The first step is to bring in the model that we used in the {doc}`time iteration
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
-function Model(; alpha = 0.65,            # Productivity parameter
+function Model(; alpha = 0.65,            # Production function parameter
                beta = 0.95,             # Discount factor
                gamma = 1.0,             # Risk aversion
                mu = 0.0,                # First parameter in lognorm(mu, s)

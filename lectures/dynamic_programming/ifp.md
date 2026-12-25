@@ -43,12 +43,12 @@ Our presentation of the model will be relatively brief.
 
 ```{only} html
 * For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of all mathematical results stated below can be found in <a href="/_static/pdfs/pi2.pdf" download>this paper</a>
+* Proofs of mathematical results stated below can be found in <a href="/_static/pdfs/pi2.pdf" download>this paper</a>
 ```
 
 ```{only} latex
 * For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of all mathematical results stated below can be found in [this paper](https://julia.quantecon.org/_static/pdfs/pi2.pdf)
+* Proofs of mathematical results stated below can be found in [this paper](https://julia.quantecon.org/_static/pdfs/pi2.pdf)
 ```
 
 To solve the model we will use Euler equation based time iteration, similar to {doc}`this lecture <../dynamic_programming/coleman_policy_iter>`.

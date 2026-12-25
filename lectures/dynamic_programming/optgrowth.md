@@ -701,7 +701,7 @@ plot!(plt, p.y, v_star.(p.y; p), linewidth = 2, alpha = 0.6,
 plot!(plt, legend = :bottomright)
 ```
 
-The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws, amplified by $1 / (1 - \beta)$).
+The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws).
 
 Note that Broyden's quasi-Newton method converges in far fewer Bellman evaluations than naive value function iteration.
 

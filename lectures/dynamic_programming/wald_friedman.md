@@ -599,12 +599,7 @@ This leads to him having a higher expected loss when he puts equal weight on bot
 ## Comparison with Neyman-Pearson formulation
 
 For several reasons, it is useful to describe the theory underlying the test
-that Navy Captain G. L. Schuyler had been told to use and that led him
-to approach Milton Friedman and Allen Wallis to convey his conjecture
-that superior practical procedures existed.
-
-Evidently, the Navy had told Captain Schuyler to use what it knew to be a
-state-of-the-art Neyman-Pearson test.
+to which Navy Captain G. L. Schuyler objected.
 
 We'll rely on Abraham Wald's {cite}`Wald47` elegant summary of Neyman-Pearson theory.
 
