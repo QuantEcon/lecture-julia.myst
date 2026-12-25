@@ -77,7 +77,7 @@ In this version of the SEIR model, all individuals in the population are assumed
 
 The states are: susceptible (S), exposed (E), infected (I) and removed (R).
 
-This type of [compartmentalized model](https://en.wikipedia.org/wiki/Compartmental_models_in_epidemiology#Elaborations_on_the_basic_SIR_model)  has many extensions (e.g. SEIRS relaxes lifetime immunity and allows transitions from $R \to S$).
+This type of [compartmentalized model](https://en.wikipedia.org/wiki/Compartmental_models_in_epidemiology#Variations_on_the_basic_SIR_model)  has many extensions (e.g. SEIRS relaxes lifetime immunity and allows transitions from $R \to S$).
 
 Comments:
 
@@ -231,7 +231,7 @@ While maintaining the core system of ODEs in $(s, e, i, r)$, we will extend the 
 
 First, we can consider some additional calculations such as the cumulative caseload (i.e., all those who have or have had the infection) as $c = i + r$.  Differentiating that expression and substituting from the time-derivatives of $i(t)$ and $r(t)$ yields $\frac{d c}{d t} = \sigma e$.
 
-We will assume that the transmission rate follows a process with a reversion to a value $\bar{R}_0(t)$ which could conceivably be influenced by policy.  The intuition is that even if the targeted $\bar{R}_0(t)$ was changed through social distancing/etc., lags in behavior and implementation would smooth out the transition, where $\eta$ governs the speed at which $R_0(t)$ moves towards $\bar{R}_0(t)$.
+We will assume that the basic reproduction number, $R_0(t)$, follows a process with a reversion to a value $\bar{R}_0(t)$ which could conceivably be influenced by policy.  The intuition is that even if the targeted $\bar{R}_0(t)$ was changed through social distancing/etc., lags in behavior and implementation would smooth out the transition, where $\eta$ governs the speed at which $R_0(t)$ moves towards $\bar{R}_0(t)$.
 
 ```{math}
 :label: Rode

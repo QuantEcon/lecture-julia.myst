@@ -75,7 +75,7 @@ using Plots
 
 ## The Basic SIR/SIRD Model
 
-To demonstrate another common [compartmentalized model](https://en.wikipedia.org/wiki/Compartmental_models_in_epidemiology#Elaborations_on_the_basic_SIR_model) we will change the {doc}`previous SEIR <seir_model>` model to remove the exposed state, and more carefully manage the death state, D.
+To demonstrate another common [compartmentalized model](https://en.wikipedia.org/wiki/Compartmental_models_in_epidemiology#Variations_on_the_basic_SIR_model) we will change the {doc}`previous SEIR <seir_model>` model to remove the exposed state, and more carefully manage the death state, D.
 
 The states are now: susceptible (S), infected (I), resistant (R), or dead (D).
 
@@ -92,7 +92,7 @@ See the {doc}`previous lecture <seir_model>`, for a more detailed development of
 * $\beta(t)$ is called the *transmission rate* or *effective contact rate* (the rate at which individuals bump into others and expose them to the virus)
 * $\gamma$ is called the *resolution rate* (the rate at which infected people recover or die)
 * $\delta(t) \in [0, 1]$ is the *death probability*
-* As before, we re-parameterize as $R_0(t) := \beta(t) / \gamma$, where $R_0$ has previous interpretation
+* As before, we re-parameterize as $R_0(t) := \beta(t) / \gamma$, where $R_0$ has the previous interpretation
 
 Jumping directly to the equations in $s, i, r, d$ already normalized by $N$,
 
@@ -212,7 +212,7 @@ F(x,t;p) := \begin{bmatrix}
 \end{bmatrix}
 ```
 
-Here, it is convenient but not necessary for $d W$ to have the same dimension as $x$.  If so, then we can use a square matrix $G(x,t;p)$ to associate the shocks with the appropriate $x$ (e.g. diagonal noise, or using a covariance matrix).
+Here, it is convenient but not necessary for $d W$ to have the same dimension as $x$.  If so, then we can use a square matrix $G(x,t;p)$ to associate the shocks with the appropriate $x$ (e.g. diagonal noise, or a non-diagonal matrix for correlated noise).
 
 As the two independent sources of Brownian motion only affect the $d R_0$ and $d \delta$ terms (i.e. the 5th and 6th equations), define the diffusion matrix as
 
