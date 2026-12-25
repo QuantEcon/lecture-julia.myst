@@ -309,13 +309,6 @@ end
 verify_true_policy(mlog, shocks, c_star)
 ```
 
-```{code-cell} julia
----
-tags: [remove-cell]
----
-# This should look like a 45-degree line.
-```
-
 Notice that we're passing `u_prime` to `coleman_egm` twice.
 
 The reason is that, in the case of log utility, $u'(c) = (u')^{-1}(c) = 1/c$.
@@ -384,7 +377,7 @@ We see that the policy has converged nicely, in only a few steps.
 
 ## Speed
 
-Now let's compare the clock times per iteration for the standard Coleman
+Now let's compare the clock times of 20 iterations for the standard Coleman
 operator (with exogenous grid) and the EGM version.
 
 We'll do so using the CRRA model adopted in the exercises of the {doc}`Euler equation time iteration lecture <../dynamic_programming/coleman_policy_iter>`.

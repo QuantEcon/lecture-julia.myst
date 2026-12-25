@@ -329,7 +329,7 @@ $$
 
 Although we omit details, for any $v \in \mathscr V$, the policy $\sigma := M(Tv)$ is actually the unique $v$-greedy policy (and at the fixed point $v^*$, $M v^* = c^*$).
 
-* See proposition 12.1.18 of [EDTC](http://johnstachurski.net/edtc.html)
+* See proposition 12.1.9 of [EDTC](http://johnstachurski.net/edtc.html)
 
 Setting $(Mv)(0) := 0$, it turns out that $M$ is a bijection from $\mathscr V$ onto the set of policies $\sigma \in \mathscr P$ satisfying $\int_0^y u'(\sigma(x)) \, dx < \infty$ for all $y > 0$.
 
@@ -538,7 +538,6 @@ tags: [remove-cell]
     @test c_star[4] ≈ 0.023065703366834174
     @test c_star[200] ≈ 1.5300000000000002
     @test length(c_star) == 200
-    # The plot should look like a 45-degree line.
 end
 ```
 

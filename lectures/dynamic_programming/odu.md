@@ -66,7 +66,8 @@ At time $t$, our worker either
 
 The wage sequence $\{W_t\}$ is iid and generated from known density $h$.
 
-The worker aims to maximize the expected discounted sum of earnings $\mathbb{E} \sum_{t=0}^{\infty} \beta^t y_t$
+The worker aims to maximize the expected discounted sum of earnings $\mathbb{E} \sum_{t=0}^{\infty} \beta^t y_t$.
+
 The function $V$ satisfies the recursion
 
 ```{math}
@@ -386,7 +387,7 @@ We will use iteration with an operator that has the same contraction rate as the
 * one dimensional rather than two dimensional
 * no maximization step
 
-As a consequence, the algorithm is orders of magnitude faster than VFI.
+As a consequence, the algorithm is much faster than VFI.
 
 This section illustrates the point that when it comes to programming, a bit of
 mathematical analysis goes a long way.
@@ -643,11 +644,10 @@ Agent(_pi = 1e-3) = Agent(_pi, 1)
 function update!(ag, H)
     if ag.employed == 0
         w = rand(H) * sp.w_max   # account for scale in julia
+        ag._pi = 1.0 /
+                 (1 + ((1 - ag._pi) * sp.g(w)) / (ag._pi * sp.f(w)))
         if w >= w_bar(ag._pi)
             ag.employed = 1
-        else
-            ag._pi = 1.0 /
-                     (1 + ((1 - ag._pi) * sp.g(w)) / (ag._pi * sp.f(w)))
         end
     end
     nothing
@@ -660,7 +660,7 @@ agent_indices = collect(1:num_agents)
 agents = [Agent() for i in 1:num_agents]
 sim_length = 600
 H = sp.G                 # Start with distribution G
-change_date = 200        # Change to F after this many periods
+change_date = 200        # first period with distribution F
 unempl_rate = zeros(sim_length)
 
 for i in 1:sim_length
@@ -698,13 +698,13 @@ tags: [remove-cell]
 ---
 @testset "Unemployment Simulation" begin
     # Pre-change mean unemployment (distribution switches to F at period 200)
-    @test mean(unempl_rate[1:200]) ≈ 0.045484 atol = 1e-6
-    # Post-change mean unemployment (periods 201–600, distribution F is worse)
-    @test mean(unempl_rate[201:600]) ≈ 0.086135 atol = 1e-6
+    @test mean(unempl_rate[1:199]) ≈ 0.04510452261306532
+    # Post-change mean unemployment (periods 200–600, distribution F is worse)
+    @test mean(unempl_rate[200:600]) ≈ 0.08984339152119702
     # Spot checks at specific periods
-    @test unempl_rate[100] ≈ 0.0498
-    @test unempl_rate[300] ≈ 0.0938
+    @test unempl_rate[100] ≈ 0.048
+    @test unempl_rate[300] ≈ 0.0972
     # Post-change unemployment should be higher on average
-    @test mean(unempl_rate[201:600]) > mean(unempl_rate[1:200])
+    @test mean(unempl_rate[200:600]) > mean(unempl_rate[1:199])
 end
 ```

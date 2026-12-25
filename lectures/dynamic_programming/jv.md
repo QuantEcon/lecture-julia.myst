@@ -321,7 +321,7 @@ p = plot(wp.x_grid, [phi_policy s_policy sol_V],
 
 The horizontal axis is the state $x$, while the vertical axis gives $s(x)$ and $\phi(x)$.
 
-Overall, the policies match well with our predictions from {ref}`section <jvboecalc>`.
+Overall, the policies match well with our predictions from {ref}`above <jvboecalc>`.
 
 * Worker switches from one investment strategy to the other depending on relative return.
 * For low values of $x$, the best option is to search for a new job.
@@ -479,8 +479,7 @@ Looking at the dynamics, we can see that
 - As $x_t$ increases the dynamics become deterministic, and
   $x_t$ converges to a steady state value close to 1
 
-Referring back to the figure {ref}`here <jv_solve>`
-
+Referring back to the figure {ref}`here <jv_solve>`,
 we see that $x_t \approx 1$ means that
 $s_t = s(x_t) \approx 0$ and
 $\phi_t = \phi(x_t) \approx 0.6$.

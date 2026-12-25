@@ -78,7 +78,7 @@ The smaller is $\beta$, the more the worker discounts future utility relative to
 
 The variable  $Y_t$ is income, equal to
 
-* his wage $W_t$ when employed
+* his wage when employed
 * unemployment compensation $c$ when unemployed
 
 ### A Trade Off
@@ -125,7 +125,7 @@ V(w)
     \right\}
 ```
 
-for every possible $w_i$  in $w_1, \ldots, w_n$.
+for every possible $w$ in $w_1, \ldots, w_n$.
 
 This important equation is a version of the **Bellman equation**, which is
 ubiquitous in economic dynamics and other fields involving planning over time.
@@ -337,8 +337,6 @@ E_w_2 = dot(p, w .^ 2) - E_w^2 # variance
 To implement our algorithm, let's have a look at the sequence of approximate value functions that
 this fixed point algorithm generates.
 
-Default parameter values are embedded in the function.
-
 Our initial guess $v$ is the value of accepting at every given wage
 
 ```{code-cell} julia
@@ -376,20 +374,20 @@ function compute_reservation_wage_direct(params;
     (; c, beta, w, p) = params
 
     # create a closure for the T operator
-    T(v) = max.(w / (1 - beta), c + beta * dot(v, p)) # (5) fixing the parameter values
+    T(v) = max.(w / (1 - beta), c + beta * dot(v, p)) # fixing the parameter values
 
     v = copy(v_iv) # copy to prevent v_iv modification
     v_next = similar(v)
     i = 0
     error = Inf
     while i < max_iter && error > tol
-        v_next .= T(v) # (4)
+        v_next .= T(v)
         error = norm(v_next - v)
         i += 1
         v .= v_next  # copy contents into v
     end
     # now compute the reservation wage
-    return (1 - beta) * (c + beta * dot(v, p)) # (2)
+    return (1 - beta) * (c + beta * dot(v, p))
 end
 ```
 
@@ -402,8 +400,6 @@ To understand why, first recall that `v_iv` is a function argument -- either def
 * Hence, we would be modifying the `v_iv` vector we were passed in, which may not be what the caller of the function wanted.
 * The big issue this creates are "side-effects" where you can call a function and strange things can happen outside of the function that you didn't expect.
 * If you intended for the modification to potentially occur, then the Julia style guide says that we should call the function `compute_reservation_wage_direct!` to make the possible side-effects clear.
-
-> 
 
 As usual, we are better off using a package, which may give a better algorithm and is likely to be less error prone.
 
@@ -421,7 +417,7 @@ function compute_reservation_wage(params;
     prob = NonlinearProblem((v, params) -> T(v, params) .- v, v_iv, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    return (1 - beta) * (c + beta * dot(sol.u, p)) # (3)
+    return (1 - beta) * (c + beta * dot(sol.u, p))
 end
 ```
 
@@ -593,7 +589,7 @@ function compute_reservation_wage_psi(params;
                             psi_iv, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    return (1 - params.beta) * sol.u # (2)
+    return (1 - params.beta) * sol.u
 end
 compute_reservation_wage_psi(mccall_model())
 ```
@@ -611,7 +607,7 @@ function compute_reservation_wage_psi2(params; alg = ModAB(),
                                     span, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    return (1 - beta) * sol.u # (2)
+    return (1 - beta) * sol.u
 end
 compute_reservation_wage_psi2(mccall_model())
 ```

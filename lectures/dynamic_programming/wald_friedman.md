@@ -84,7 +84,7 @@ officer like Schuyler were on the premises, he would see after the first
 few thousand or even few hundred [rounds] that the experiment need not
 be completed either because the new method is obviously inferior or
 because it is obviously superior beyond what was hoped for
-$\ldots$ ''
+$\ldots$"
 
 Friedman and Wallis struggled with the problem but, after realizing that
 they were not able to solve it,  described the problem to  Abraham Wald.
@@ -95,7 +95,7 @@ We'll formulate the problem using dynamic programming.
 
 ## A dynamic programming approach
 
-The following presentation of the problem closely follows Dmitri
+The following presentation of the problem closely follows Dimitri
 Bertsekas's treatment in **Dynamic Programming and Stochastic Control** {cite}`Bertekas75`.
 
 A decision maker observes iid draws of a random variable $z$.
@@ -152,9 +152,7 @@ f(z; a, b) = \frac{\Gamma(a+b) z^{a-1} (1-z)^{b-1}}{\Gamma(a) \Gamma(b)}
 \Gamma(t) := \int_{0}^{\infty} x^{t-1} e^{-x} dx
 $$
 
-We'll discretize this distribution to make it more straightforward to work with.
-
-The next figure shows two discretized beta distributions in the top panel.
+The next figure shows two beta distributions in the top panel.
 
 The bottom panel presents mixtures of these distributions, with various mixing probabilities $p_k$.
 
@@ -322,7 +320,7 @@ The optimal decision rule is characterized by two numbers $\alpha, \beta \in (0,
 ```{math}
 :label: new6
 
-(1- p) L_0 < \min \{ p L_1, c + A(p) \}  \textrm { if } p \geq \alpha
+(1- p) L_0 < \min \{ p L_1, c + A(p) \}  \textrm { if } p > \alpha
 ```
 
 and
@@ -330,7 +328,7 @@ and
 ```{math}
 :label: new7
 
-p L_1 < \min \{ (1-p) L_0,  c + A(p) \} \textrm { if } p \leq \beta
+p L_1 < \min \{ (1-p) L_0,  c + A(p) \} \textrm { if } p < \beta
 ```
 
 The optimal decision rule is then
@@ -405,8 +403,8 @@ function continuation_value(params, p, vf)
 end
 ```
 
-Next we solve a problem by applying value iteration to compute the value
-function and the associated decision rule.
+Next we solve the Bellman equation for the value function and compute the
+associated decision rule.
 
 ```{code-cell} julia
 function T(v, params)
@@ -610,14 +608,14 @@ state-of-the-art Neyman-Pearson test.
 
 We'll rely on Abraham Wald's {cite}`Wald47` elegant summary of Neyman-Pearson theory.
 
-For our purposes, watch for three features of the setup:
+For our purposes, watch for these features of the setup:
 
 - the assumption of a *fixed* sample size $n$
 - the application of laws of large numbers, conditioned on alternative
   probability models, to interpret the probabilities $\alpha$ and
   $\beta$ defined in the Neyman-Pearson theory
 
-Recall that in the sequential analytic formulation above, that
+Recall that in the sequential analytic formulation above
 
 - The sample size $n$ is not fixed but rather an object to be
   chosen; technically $n$ is a random variable.
@@ -682,7 +680,7 @@ Let's listen to Wald longer:
   included in the critical region $W$. The probability of
   committing an error of the second kind is equal to the probability,
   determined on the assumption that $H_1$ is true, that the
-  probability will fall outside the critical region $W$. For any
+  observed sample will fall outside the critical region $W$. For any
   given critical region $W$ we shall denote the probability of an
   error of the first kind by $\alpha$ and the probability of an
   error of the second kind by $\beta$.
@@ -742,8 +740,8 @@ powerful* test.
 Here is how Wald introduces the notion of a sequential test
 
 - A rule is given for making one of the following three decisions at any stage of
-  the experiment (at the m th trial for each integral value of m ): (1) to
-  accept the hypothesis H , (2) to reject the hypothesis H , (3) to
+  the experiment (at the $m$th trial for each integral value of $m$): (1) to
+  accept the hypothesis $H$, (2) to reject the hypothesis $H$, (3) to
   continue the experiment by making an additional observation. Thus, such
   a test procedure is carried out sequentially. On the basis of the first
   observation one of the aforementioned decisions is made. If the first or
@@ -751,9 +749,9 @@ Here is how Wald introduces the notion of a sequential test
   decision is made, a second trial is performed. Again, on the basis of
   the first two observations one of the three decisions is made. If the
   third decision is made, a third trial is performed, and so on. The
-  process is continued until either the first or the second decisions is
-  made. The number n of observations required by such a test procedure is
-  a random variable, since the value of n depends on the outcome of the
+  process is continued until either the first or the second decision is
+  made. The number $n$ of observations required by such a test procedure is
+  a random variable, since the value of $n$ depends on the outcome of the
   observations.
 
 [^f1]: Because the decision maker believes that $z_{k+1}$ is

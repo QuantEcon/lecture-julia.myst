@@ -32,7 +32,7 @@ The model is a version of the standard one sector infinite horizon growth model 
 
 * {cite}`StokeyLucas1989`, chapter 2
 * {cite}`Ljungqvist2012`, section 3.1
-* [EDTC](http://johnstachurski.net/edtc.html), chapter 1
+* [EDTC](http://johnstachurski.net/edtc.html), section 6.2
 * {cite}`Sundaram1996`, chapter 12
 
 The technique we use to solve the model is dynamic programming.
@@ -149,7 +149,7 @@ For dynamic programming problems such as this one (in fact for any [Markov decis
 In other words, the current state $y_t$ provides a sufficient statistic
 for the history in terms of making an optimal decision today.
 
-This is quite intuitive but if you wish you can find proofs in texts such as {cite}`StokeyLucas1989` (section 4.1).
+This is quite intuitive but if you wish you can find proofs in texts such as {cite}`StokeyLucas1989` (section 9.1).
 
 Hereafter we focus on finding the best Markov policy.
 
@@ -258,7 +258,7 @@ The term $\int w(f(y - c) z) \phi(dz)$ can be understood as the expected next pe
 * the state is $y$
 * consumption is set to $c$
 
-As shown in [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.11 and a range of other texts.
+As shown in [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.8 and a range of other texts,
 
 > *The value function* $v^*$ *satisfies the Bellman equation*
 
@@ -303,7 +303,7 @@ In our setting, we have the following key result
 The intuition is similar to the intuition for the Bellman equation, which was
 provided after {eq}`fpb30`.
 
-See, for example, theorem 10.1.11 of [EDTC](http://johnstachurski.net/edtc.html).
+See, for example, theorem 10.1.8 of [EDTC](http://johnstachurski.net/edtc.html).
 
 Hence, once we have a good approximation to $v^*$, we can compute the (approximately) optimal policy by computing the corresponding greedy policy.
 
@@ -331,7 +331,7 @@ Tw(y) := \max_{0 \leq c \leq y}
 ```
 
 In other words, $T$ sends the function $w$ into the new function
-$Tw$ defined {eq}`fcbell20_optgrowth`.
+$Tw$ defined by {eq}`fcbell20_optgrowth`.
 
 By construction, the set of solutions to the Bellman equation {eq}`fpb30` *exactly coincides with* the set of fixed points of $T$.
 
@@ -361,7 +361,7 @@ $$
 \rho(g, h) = \sup_{y \geq 0} |g(y) - h(y)|
 $$
 
-See  [EDTC](http://johnstachurski.net/edtc.html), lemma 10.1.18.
+See  [EDTC](http://johnstachurski.net/edtc.html), lemma 10.1.13.
 
 Hence it has exactly one fixed point in this set, which we know is equal to the value function.
 
@@ -374,7 +374,7 @@ This iterative method is called **value function iteration**.
 
 We also know that a feasible policy is optimal if and only if it is $v^*$-greedy.
 
-It's not too hard to show that a $v^*$-greedy policy exists (see  [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.11 if you get stuck).
+It's not too hard to show that a $v^*$-greedy policy exists (see  [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.8 if you get stuck).
 
 Hence at least one optimal policy exists.
 
@@ -670,7 +670,7 @@ The sequence of iterates converges towards $v^*$.
 
 We are clearly getting closer.
 
-We can write a function that computes the exact fixed point
+We can write a function that computes the fixed point
 
 ```{code-cell} julia
 function solve_optgrowth(initial_w; p, alg = Broyden(; alpha = -1.0),

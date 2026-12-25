@@ -26,7 +26,7 @@ kernelspec:
 
 ## Overview
 
-Next we study an optimal savings problem for an infinitely lived consumer---the "common ancestor" described in {cite}`Ljungqvist2012`, section 1.3.
+Next we study an optimal savings problem for an infinitely lived consumer---the "common ancestor" described in {cite}`Ljungqvist2012`, sections 1.2 and 1.3.
 
 This is an essential sub-problem for many representative macroeconomic models
 
@@ -109,7 +109,7 @@ $$
 
 We further assume that
 
-1. $r > 0$ and $\beta R < 1$
+1. $r > 0$, $\beta R < 1$ and $r b < \min Z$
 1. $u$ is smooth, strictly increasing and strictly concave with $\lim_{c \to 0} u'(c) = \infty$ and $\lim_{c \to \infty} u'(c) = 0$
 
 The asset space is $[-b, \infty)$ and the state is the pair $(a,z) \in S := [-b,\infty) \times Z$.
@@ -259,7 +259,7 @@ Equation {eq}`eqeul1` is a functional equation in $c$.
 In order to identify a solution, let $\mathscr{C}$ be the set of candidate consumption functions $c \colon S \to \mathbb R$ such that
 
 * each $c \in \mathscr{C}$ is continuous and (weakly) increasing
-* $\min Z \leq c(a,z) \leq Ra + z + b$ for all $(a,z) \in S$
+* $\min Z - r b \leq c(a,z) \leq Ra + z + b$ for all $(a,z) \in S$
 
 In addition, let $K \colon \mathscr{C} \to \mathscr{C}$ be defined as follows:
 
@@ -282,7 +282,7 @@ where
 ```{math}
 :label: eqbos
 
-J(a,z) := \{t \in \mathbb{R} \,:\, \min Z \leq t \leq Ra+ z + b\}
+J(a,z) := \{t \in \mathbb{R} \,:\, \min Z - r b \leq t \leq Ra+ z + b\}
 ```
 
 We refer to $K$ as Coleman's policy function operator {cite}`Coleman1990`.
@@ -363,7 +363,7 @@ Here's the code for a named-tuple constructor called `consumer_problem` that sto
 
 * a `T` function, which implements the Bellman operator $T$ specified above
 * a `K` function, which implements the Coleman operator $K$ specified above
-* an `initialize`, which generates suitable initial conditions for iteration
+* an `initialize` function, which generates suitable initial conditions for iteration
 
 
 
@@ -620,9 +620,9 @@ plot!(xlabel = "Current assets", ylabel = "Next period assets",
 tags: [remove-cell]
 ---
 @testset begin
-    @test c[3,1] ≈ 0.6425652598985643 rtol = 1e-3
-    @test c[end,end] ≈ 1.283999183488841 rtol = 1e-3
-    @test c[25,1] ≈ 1.0307188403814795 rtol = 1e-3  # canary: mid-grid converged policy
+    @test c[3,1] ≈ 0.6425623026591307
+    @test c[end,end] ≈ 1.283417483056258
+    @test c[25,1] ≈ 1.0307188356291195  # canary: mid-grid converged policy
 end
 ```
 
@@ -754,8 +754,8 @@ plot!(legend = :topleft)
 tags: [remove-cell]
 ---
 @testset begin
-    @test traces[2][5] ≈ 0.9859378883165114 atol = 1e-3
-    @test traces[3][10] ≈ 1.1440806582742995 atol = 1e-3
+    @test traces[2][5] ≈ 0.9859377458549231
+    @test traces[3][10] ≈ 1.1440788064701144
 end
 ```
 
@@ -838,8 +838,8 @@ plot!(legend = :bottomright)
 tags: [remove-cell]
 ---
 @testset begin
-    @test xs[1][10] ≈ -0.7842525469134315 atol = 1e-3
-    @test xs[2][5] ≈ -2.857179797124988 atol = 1e-3
-    @test ys[1] ≈ 0.0:0.0016666666666666668:0.04 atol = 1e-3
+    @test xs[1][10] ≈ -0.7833222972484064
+    @test xs[2][5] ≈ -2.8579469782715
+    @test ys[1] ≈ 0.0:0.0016666666666666668:0.04
 end
 ```
