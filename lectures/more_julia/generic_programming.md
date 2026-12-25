@@ -103,7 +103,7 @@ show_supertypes(Int64)
 subtypes(Integer)
 ```
 
-Using the `subtypes` function, we can write an algorithm to traverse the type tree below any time `t` -- with the confidence that all types support `subtypes`
+Using the `subtypes` function, we can write an algorithm to traverse the type tree below any type `t` -- with the confidence that all types support `subtypes`
 
 ```{code-cell} julia
 #  from https://github.com/JuliaLang/julia/issues/24741
@@ -149,7 +149,7 @@ myval = MyType(2.0)
 
 Here we see another example of generic programming: every type `<: Any` supports the `@show` macro, which in turn, relies on the `show` function.
 
-The `@show` macro (1) prints the expression as a string; (2) evaluates the expression; and (3) calls the `show` function on the returned values.
+The `@show` macro (1) evaluates the expression; (2) calls the `show` function on the returned value; and (3) prints the expression as a string together with the result.
 
 To see this with built-in types
 
@@ -170,10 +170,7 @@ show(myval)
 The default fallback implementation used by Julia would be roughly equivalent to
 
 ```{code-block} julia
-function show(io::IO, x)
-    str = string(x)
-    print(io, str)
-end
+show(io::IO, x) = show_default(io, x)  # prints the type name and the fields
 ```
 
 To implement a specialized implementation of the `show` function for our type, rather than using this fallback
@@ -185,7 +182,7 @@ function show(io::IO, x::MyType)
     str = "(MyType.a = $(x.a))"  # custom display
     print(io, str)
 end
-show(myval)  # it creates an IO value first and then calls the above show
+show(myval)  # calls show(stdout, myval)
 ```
 
 At that point, we can use the `@show` macro, which in turn calls `show`
@@ -241,7 +238,7 @@ myalgorithm!(m, x)
 
 You may think to yourself that the above code is similar to OO, except that you
 * reverse the first argument, i.e., `myalgorithm!(m, x)` instead of the object-oriented `m.myalgorithm!(x)`
-* cannot control encapsulation of the fields `a`, `b`, but you can add getter/setters like `set_a`
+* cannot control encapsulation of the fields `a`, `b`, but you can add getter/setters like `set_a!`
 * do not have concrete inheritance
 
 While this sort of programming is possible, it is (verbosely) missing the point of Julia and the power of generic programming.
@@ -258,7 +255,7 @@ When programming in Julia
 
 #### Iterative Design of Abstractions
 
-As its essence, the design of generic software is that you will start with creating algorithms which are largely orthogonal to concrete types.
+At its essence, the design of generic software is that you will start with creating algorithms which are largely orthogonal to concrete types.
 
 In the process, you will discover commonality which leads to abstract types with informally defined functions operating on them.
 
@@ -266,9 +263,9 @@ Given the abstract types and commonality, you then refine the algorithms as they
 
 This approach is in direct contrast to object-oriented design and analysis ([OOAD](https://en.wikipedia.org/wiki/Object-oriented_analysis_and_design)).
 
-With that, where you specify a taxonomies of types, add operations to those types, and then move down to various levels of specialization (where algorithms are embedded at points within the taxonomy, and potentially specialized with inheritance).
+In that approach, you specify a taxonomy of types, add operations to those types, and then move down to various levels of specialization (where algorithms are embedded at points within the taxonomy, and potentially specialized with inheritance).
 
-In the examples that follow, we will show for exposition the hierarchy of types and the algorithms operating on them, but the reality is that the algorithms are often designed first, and the abstract types came later.
+In the examples that follow, we will show for exposition the hierarchy of types and the algorithms operating on them, but the reality is that the algorithms are often designed first, and the abstract types come later.
 
 ## Distributions
 
@@ -317,7 +314,7 @@ end
 
 The `Sampleable{Univariate,Continuous}` and, especially, the `Sampleable{Multivariate,Continuous}` abstract types are useful generic interfaces for Monte-Carlo and Bayesian methods.
 
-Moving down the tree, the `Distributions{Univariate, Continuous}` abstract type has other functions we can use for generic algorithms operating on distributions.
+Moving down the tree, the `Distribution{Univariate, Continuous}` abstract type has other functions we can use for generic algorithms operating on distributions.
 
 These match the mathematics, such as `pdf`, `cdf`, `quantile`, `support`, `minimum`, `maximum`, etc.
 
@@ -341,9 +338,9 @@ d2 = Exponential(0.1)
 @show maximum(d2);
 ```
 
-You could create your own `Distributions{Univariate, Continuous}` type by implementing those functions -- as is described in [the documentation](https://juliastats.github.io/Distributions.jl/latest/extends/).
+You could create your own `Distribution{Univariate, Continuous}` type by implementing those functions -- as is described in [the documentation](https://juliastats.github.io/Distributions.jl/latest/extends/).
 
-If you fulfill all of the conditions of a particular interface, you can use algorithms from the present, past, and future  that are written for the abstract `Distributions{Univariate, Continuous}` type.
+If you fulfill all of the conditions of a particular interface, you can use algorithms from the present, past, and future  that are written for the abstract `Distribution{Univariate, Continuous}` type.
 
 As an example, consider the [StatsPlots](https://github.com/JuliaPlots/StatsPlots.jl) package
 
@@ -353,8 +350,8 @@ d = Normal(2.0, 1.0)
 plot(d) # note no other arguments!
 ```
 
-Calling `plot` on any subtype of `Distributions{Univariate, Continuous}`
-displays the `pdf` and uses `minimum` and `maximum` to determine the range.
+Calling `plot` on any subtype of `Distribution{Univariate, Continuous}`
+displays the `pdf` and uses `minimum` and `maximum` (or extreme quantiles, if these are infinite) to determine the range.
 
 Let's create our own distribution type
 
@@ -364,7 +361,7 @@ struct OurTruncatedExponential <: Distribution{Univariate, Continuous}
     xmax::Float64
 end
 function Distributions.pdf(d::OurTruncatedExponential, x::Real)
-    d.alpha * exp(-d.alpha * x) / exp(-d.alpha * d.xmax)
+    d.alpha * exp(-d.alpha * x) / (1 - exp(-d.alpha * d.xmax))
 end
 Distributions.minimum(d::OurTruncatedExponential) = 0
 Distributions.maximum(d::OurTruncatedExponential) = d.xmax
@@ -406,7 +403,7 @@ A few things to point out
 * It turns out that there is a better way to do this precise thing already built into `Distributions`.
 
 ```{code-cell} julia
-d = Truncated(Exponential(0.1), 0.0, 2.0)
+d = Truncated(Exponential(1.0), 0.0, 2.0)
 @show typeof(d)
 plot(d)
 ```
@@ -432,7 +429,7 @@ In mathematics, a [ring](https://en.wikipedia.org/wiki/Ring_%28mathematics%29) i
 While this skips over some parts of the mathematical definition, this algebraic structure provides motivation for the abstract `Number` type in Julia
 
 * **Remark:** We use the term "motivation" because they are not formally connected and the mapping is imperfect.
-* The main difficulty when dealing with numbers that can be concretely created on a computer is that the requirement that the operators are closed in the set are difficult to ensure (e.g. floating points have finite numbers of bits of information).
+* The main difficulty when dealing with numbers that can be concretely created on a computer is that the requirement that the operators are closed in the set is difficult to ensure (e.g. floating points have finite numbers of bits of information).
 
 > 
 
@@ -489,7 +486,7 @@ This allows us to showcase further how different generic packages compose -- eve
 
 The `Complex` numbers require some sort of storage for their underlying real and imaginary parts, which is itself left generic.
 
-This data structure is defined to work with any type `<: Number`, and is parameterized (e.g. `Complex{Float64}` is a complex number storing the imaginary and real parts in `Float64`)
+This data structure is defined to work with any type `<: Real`, and is parameterized (e.g. `Complex{Float64}` is a complex number storing the imaginary and real parts in `Float64`)
 
 ```{code-cell} julia
 x = 4.0 + 1.0im
@@ -499,7 +496,7 @@ xbig = BigFloat(4.0) + 1.0im
 @show xbig, typeof(xbig);
 ```
 
-The implementation of the `Complex` numbers use the underlying operations of
+The implementation of the `Complex` numbers uses the underlying operations of
 storage type, so as long as `+`, `*` etc. are defined -- as they should be
 for any `Number` -- the complex operation can be defined
 
@@ -513,7 +510,7 @@ Following that link, the implementation of `+` for complex numbers is
 +(z::Complex, w::Complex) = Complex(real(z) + real(w), imag(z) + imag(w))
 ```
 
-`real(z)` and `imag(z)` returns the associated components of the complex number in the underlying storage type (e.g. `Float64` or `BigFloat`).
+`real(z)` and `imag(z)` return the associated components of the complex number in the underlying storage type (e.g. `Float64` or `BigFloat`).
 
 The rest of the function has been carefully written to use functions defined for any `Number` (e.g. `+` but not `<`, since it is not part of the generic number interface).
 
@@ -529,7 +526,7 @@ The source is
 abs(z::Complex)  = hypot(real(z), imag(z))
 ```
 
-In this case, if you look at the generic function to get the hypotenuse, `hypot`, you will see that it has the function signature `hypot(x::T, y::T) where T<:Number`, and hence works for any `Number`.
+In this case, if you look at the generic function to get the hypotenuse, `hypot`, you will see that it has the function signature `hypot(x::Number, y::Number)`, and hence works for any `Number`.
 
 That function, in turn, relies on the underlying `abs` for the type of `real(z)`.
 
@@ -547,7 +544,7 @@ With implementations
 
 ```{code-block} julia
 abs(x::Real) = ifelse(signbit(x), -x, x)
-abs(x::Float64) = abs_float(x)
+abs(x::Union{Float16, Float32, Float64}) = abs_float(x)
 ```
 
 For a `Real` number (which we will discuss in the next section) the fallback implementation calls a function `signbit` to determine if it should flip the sign of the number.
@@ -712,7 +709,7 @@ You will notice that types in Julia represent a tree with `Any` at the root.
 
 The tree structure has worked well for the above examples, but it doesn't allow us to associate multiple categorizations of types.
 
-For example, a semi-group type would be useful for a writing generic code (e.g.
+For example, a semi-group type would be useful for writing generic code (e.g.
 continuous-time solutions for ODEs and matrix-free methods), but cannot be
 implemented rigorously since the `Matrix` type is a semi-group as well
 as an `AbstractArray`, but not all semi-groups are `AbstractArray` s.
@@ -728,7 +725,7 @@ The main way to implement this in a generic language is with a design approach c
 
 In a previous exercise, we discussed the {ref}`trapezoidal rule <intro_types_ex_5>` for numerical integration.
 
-To summarize, the vector
+To summarize,
 
 $$
 \int_{\underline{x}}^{\bar{x}} f(x) \, dx \approx \omega \cdot \vec{f}
@@ -770,10 +767,8 @@ and then implement the function `Base.iterate(S::UniformTrapezoidal, state=1)`.
 
 ### Exercise 1b (Advanced)
 
-Make the `UniformTrapezoidal` type operate as an array with [interface definition for AbstractArray](https://docs.julialang.org/en/v1/manual/interfaces/#man-interface-array-1).  With this, you should be able it go `ω[2]` or `length(ω)` to access the quadrature weights.
+Make the `UniformTrapezoidal` type operate as an array with [interface definition for AbstractArray](https://docs.julialang.org/en/v1/manual/interfaces/#man-interface-array-1).  With this, you should be able to use `ω[2]` or `length(ω)` to access the quadrature weights.
 
 ### Exercise 2 (Advanced)
 
 Implement the same features as Exercise 1a and 1b, but for the  [non-uniform trapezoidal rule](https://en.wikipedia.org/wiki/Trapezoidal_rule#Non-uniform_grid).
-
-(spec_field_types)=

@@ -33,7 +33,7 @@ You cannot learn too much linear algebra. -- Benedict Gross
 In this lecture, we examine the structure of matrices and linear operators (e.g., dense, sparse, symmetric, tridiagonal, banded) and
 discuss how the structure can be exploited to radically increase the performance of solving large problems.
 
-We build on applications discussed in previous lectures: {doc}`linear algebra <linear_algebra>`, {doc}`orthogonal projections <orth_proj>`, and {doc}`Markov chains <../introduction_dynamics/finite_markov>`.
+We build on applications discussed in other lectures: {doc}`linear algebra <linear_algebra>`, {doc}`orthogonal projections <orth_proj>`, and {doc}`Markov chains <../introduction_dynamics/finite_markov>`.
 
 The methods in this section are called direct methods, and they are qualitatively similar to performing Gaussian elimination to factor matrices and solve systems of equations.  In {doc}`iterative methods and sparsity <iterative_methods_sparsity>` we examine a different approach, using iterative algorithms, where we can think of more general linear operators.
 
@@ -44,7 +44,7 @@ look at are [JuliaMatrices](https://github.com/JuliaMatrices) , [JuliaSparse](ht
 
 The theme of this lecture, and numerical linear algebra in general, comes down to three principles:
 
-1. **Identify structure** (e.g., [symmetric, sparse, diagonal](https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/index.html#Special-matrices-1)) matrices in order to use **specialized algorithms.**
+1. **Identify structure** (e.g., [symmetric, sparse, diagonal](https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/index.html#Special-matrices-1) matrices) in order to use **specialized algorithms.**
 1. **Do not lose structure** by applying the wrong numerical linear algebra operations at the wrong times (e.g., sparse matrix becoming dense)
 1. Understand the **computational complexity** of each algorithm, given the structure of the inputs.
 
@@ -160,7 +160,7 @@ A = sprand(20, 21, 0.3)
 @show nnz(A' * A) / 21^2;
 ```
 
-We see that a 30 percent dense matrix becomes almost full dense after the product is taken.
+We see that a 30 percent dense matrix becomes almost fully dense after the product is taken.
 
 *Sparsity/Structure is not just for storage*:  Matrix size can sometimes become important (e.g., a 1 million by 1 million tridiagonal matrix needs to store 3 million numbers (i.e., about 24MB of memory), where a dense one requires 1 trillion (i.e., about 8TB of memory)).
 
@@ -202,9 +202,9 @@ While we write matrix multiplications in our algebra with abundance, in practice
 
 Matrix multiplication is so important to modern computers that the constant of scaling is small using proper packages, but the order is still roughly $O(N^3)$ in practice (although smaller in theory, as discussed above).
 
-Sparse matrix multiplication, on the other hand, is $O(N M_A M_B)$ where $M_A$ is the number of nonzeros per row of $A$ and $M_B$ is the number of non-zeros per column of $B$.
+Sparse matrix multiplication, on the other hand, is $O(N M_A M_B)$ where $M_A$ is the number of nonzeros per column of $A$ and $M_B$ is the number of non-zeros per row of $B$.
 
-By the rules of computational order, that means any algorithm requiring a matrix multiplication of dense matrices requires at least $O(N^3)$ operation.
+By the rules of computational order, that means any algorithm requiring a matrix multiplication of dense matrices requires at least $O(N^3)$ operations.
 
 The other important question is what is the structure of the resulting matrix.  For example, multiplying an upper triangular matrix by a lower triangular matrix
 
@@ -340,8 +340,7 @@ The computational order of LU decomposition itself for a dense matrix is $O(N^3)
 to have a better constant term than others (e.g., half the number of operations of the QR decomposition).  For structured
 or sparse matrices, that order drops.
 
-We can see which algorithm Julia will use for the `\` operator by looking at the `factorize` function for a given
-matrix.
+The `factorize` function chooses a factorization based on the structure of a given matrix.
 
 ```{code-cell} julia
 N = 4
@@ -351,7 +350,7 @@ b = rand(N)
 Af = factorize(A)  # chooses the right factorization, LU here
 ```
 
-In this case, it provides an $L$ and $U$ factorization (with [pivoting](https://en.wikipedia.org/wiki/LU_decomposition#LU_factorization_with_full_pivoting) ).
+In this case, it provides an $L$ and $U$ factorization (with [pivoting](https://en.wikipedia.org/wiki/LU_decomposition#LU_factorization_with_partial_pivoting) ).
 
 With the factorization complete, we can solve different `b` right hand sides.
 
@@ -435,23 +434,23 @@ With sparsity, the computational order is related to the number of non-zeros rat
 
 ### Cholesky Decomposition
 
-For real, symmetric, [positive semi-definite](https://en.wikipedia.org/wiki/Definiteness_of_a_matrix) matrices, a Cholesky decomposition is a specialized example of an LU decomposition where $L = U'$.
+For real, symmetric, [positive definite](https://en.wikipedia.org/wiki/Definiteness_of_a_matrix) matrices, a Cholesky decomposition is a specialized example of an LU decomposition where $L = U'$.
 
-The Cholesky is directly useful on its own, but it is also an efficient factorization to use in solving symmetric positive semi-definite systems.
+The Cholesky is directly useful on its own, but it is also an efficient factorization to use in solving symmetric positive definite systems.
 
 As always, symmetry allows specialized algorithms.
 
 ```{code-cell} julia
 N = 500
 B = rand(N, N)
-A_dense = B' * B  # an easy way to generate a symmetric positive semi-definite matrix
+A_dense = B' * B  # an easy way to generate a symmetric positive definite matrix
 A = Symmetric(A_dense)  # flags the matrix as symmetric
 
 factorize(A) |> typeof
 ```
 
 Here, the $A$ decomposition is [Bunch-Kaufman](https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/index.html#LinearAlgebra.bunchkaufman) rather than
-Cholesky, because Julia doesn't know that the matrix is positive semi-definite.  We can manually factorize with a Cholesky,
+Cholesky, because Julia doesn't know that the matrix is positive definite.  We can manually factorize with a Cholesky,
 
 ```{code-cell} julia
 cholesky(A) |> typeof
@@ -480,7 +479,7 @@ $$
 
 is $x = (A'A)^{-1}A'b$, in practice note that $A'A$ becomes dense and calculating the inverse is rarely a good idea.
 
-The QR decomposition is a decomposition $A = Q R$ where $Q$ is an orthogonal matrix (i.e., $Q'Q = Q Q' = I$) and $R$ is
+The QR decomposition is a decomposition $A = Q R$ where $Q$ has orthonormal columns (i.e., $Q'Q = I$) and $R$ is
 an upper triangular matrix.
 
 Given the  previous derivation, we showed that we can write the least-squares problem as
@@ -539,8 +538,7 @@ order $O(N^2)$.  To see this, look at the order of each operation.
 - A matrix-vector product is also $O(N^2)$
 
 In all cases, the order would drop depending on the sparsity pattern of the
-matrix (and corresponding decomposition).  A key benefit of a QR decomposition is that it tends to
-maintain sparsity.
+matrix (and corresponding decomposition).
 
 Without implementing the full process, you can form a QR
 factorization with `qr` and then use it to solve a system
@@ -563,7 +561,7 @@ $$
 
 where $Q$ is a matrix made of the eigenvectors of $A$ as columns, and $\Lambda$ is a diagonal matrix of the eigenvalues.  Only square, [diagonalizable](https://en.wikipedia.org/wiki/Diagonalizable_matrix) matrices have an eigendecomposition (where a matrix is not diagonalizable if it does not have a full set of linearly independent eigenvectors).
 
-In Julia, whenever you ask for a full set of eigenvectors and eigenvalues, it  decomposes using an algorithm appropriate for the matrix type.  For example, symmetric, Hermitian, and tridiagonal matrices have specialized algorithms.
+In Julia, whenever you ask for a full set of eigenvectors and eigenvalues, it  decomposes using an algorithm appropriate for the matrix type.  For example, symmetric, Hermitian, and symmetric tridiagonal matrices have specialized algorithms.
 
 To see this,
 
@@ -575,7 +573,7 @@ Q = A_eig.vectors
 norm(Q * Λ * inv(Q) - A)
 ```
 
-Keep in mind that a real matrix may have complex eigenvalues and eigenvectors, so if you attempt  to check `Q * Λ * inv(Q) - A` - even for a positive-definite matrix - it may not be a real number due to numerical inaccuracy.
+Keep in mind that a real matrix may have complex eigenvalues and eigenvectors, so if you attempt to check `Q * Λ * inv(Q) - A` the result may be a complex matrix with tiny imaginary parts.
 
 ## Continuous-Time Markov Chains (CTMCs)
 
@@ -600,7 +598,7 @@ Heuristically, consider a time period $t$ and a small step forward, $\Delta$.  T
 state $j$ is
 
 $$
-\mathbb P \{ X(t + \Delta) = j  \,|\, X(t) \} = \begin{cases} q_{ij} \Delta + o(\Delta) & i \neq j\\
+\mathbb P \{ X(t + \Delta) = j  \,|\, X(t) = i \} = \begin{cases} q_{ij} \Delta + o(\Delta) & i \neq j\\
                                                               1 + q_{ii} \Delta + o(\Delta) & i = j \end{cases}
 $$
 
@@ -608,7 +606,7 @@ where the $q_{ij}$ are "intensity" parameters governing the transition rate, and
 
 Just as in the discrete case, we can summarize these parameters by an $N \times N$ matrix, $Q \in R^{N\times N}$.
 
-Recall that in the discrete case every element is weakly positive and every row must sum to one.   With continuous time, however, the rows of $Q$ sum to zero, where the diagonal contains the negative value of jumping out of the current state.  That is,
+Recall that in the discrete case every element is weakly positive and every row must sum to one.   With continuous time, however, the rows of $Q$ sum to zero, where the diagonal contains the negative of the intensity of jumping out of the current state.  That is,
 
 - $q_{ij} \geq 0$ for $i \neq j$
 - $q_{ii} \leq 0$
@@ -704,7 +702,7 @@ With our example, we can calculate all of the eigenvalues and eigenvectors
 lambda, vecs = eigen(Array(Q'))
 ```
 
-Indeed, there is a $\lambda = 0$ eigenvalue, which is associated with the last column in the eigenvector.  To turn that into a probability,
+Indeed, there is a $\lambda = 0$ eigenvalue, which is associated with the last column of `vecs`.  To turn that into a probability,
 we need to normalize it.
 
 ```{code-cell} julia
@@ -747,7 +745,7 @@ This provides the combined Markov chain for the $(i,j)$ process.  To see the spa
 spy(L, markersize = 10)
 ```
 
-To calculate a simple dynamic valuation, consider whether the payoff of being in state $(i,j)$ is $r_{ij} = i + 2j$
+To calculate a simple dynamic valuation, suppose the payoff of being in state $(i,j)$ is $r_{ij} = i + 2j$
 
 ```{code-cell} julia
 r = [i + 2.0j for i in 1:N, j in 1:M]
@@ -878,7 +876,7 @@ The factorization algorithm uses a specialized LU decomposition for banded matri
 (implementation_numerics)=
 ## Implementation Details and Performance
 
-Recall the famous quote from Knuth: "97% of the time, premature optimization is the root of all evil. Yet we should not pass up our opportunities in that critical 3%."  The most common example of premature optimization is trying to use your own mental model of a compiler while writing your code, worried about the efficiency of code, and (usually incorrectly) second-guessing the compiler.
+Recall the famous quote from Knuth: "We should forget about small efficiencies, say about 97% of the time: premature optimization is the root of all evil. Yet we should not pass up our opportunities in that critical 3%."  The most common example of premature optimization is trying to use your own mental model of a compiler while writing your code, worried about the efficiency of code, and (usually incorrectly) second-guessing the compiler.
 
 Concretely, the lessons in this section are:
 
@@ -898,9 +896,9 @@ Numerical analysts sometimes refer to the lowest level of code for basic operati
 
 That sort of code is difficult to write, and performance depends on the characteristics of the underlying hardware, such as the [instruction set](https://en.wikipedia.org/wiki/Instruction_set_architecture) available on the particular CPU, the size of the [CPU cache](https://en.wikipedia.org/wiki/CPU_cache), and the layout of arrays in memory.
 
-Typically, these operations are written in a [BLAS](https://en.wikipedia.org/wiki/Basic_Linear_Algebra_Subprograms) library, organized into different levels.  The levels roughly correspond to the computational order of the operations:  BLAS Level 1 are $O(N)$ operations such as linear products, Level 2 are $O(N^2)$ operations such as matrix-vector products, and Level 3 are roughly $O(N^3)$, such as general matrix-matrix products.
+Typically, these operations are written in a [BLAS](https://en.wikipedia.org/wiki/Basic_Linear_Algebra_Subprograms) library, organized into different levels.  The levels roughly correspond to the computational order of the operations:  BLAS Level 1 are $O(N)$ operations such as dot products, Level 2 are $O(N^2)$ operations such as matrix-vector products, and Level 3 are roughly $O(N^3)$, such as general matrix-matrix products.
 
-An example of a BLAS library is [OpenBLAS](https://github.com/xianyi/OpenBLAS), which is used by default in Julia, or  the [Intel MKL](https://en.wikipedia.org/wiki/Math_Kernel_Library), which is used in Matlab (and in Julia if the `MKL.jl` package is installed).
+An example of a BLAS library is [OpenBLAS](https://github.com/xianyi/OpenBLAS), which is used by default in Julia, or  the [Intel MKL](https://en.wikipedia.org/wiki/Math_Kernel_Library), which is used in Matlab (and in Julia if the `MKL.jl` package is loaded).
 
 On top of BLAS are [LAPACK](https://en.wikipedia.org/wiki/LAPACK) operations, which are higher-level kernels, such as matrix factorizations and eigenvalue algorithms, and are often in the same libraries (e.g., MKL has both BLAS and LAPACK functionality).
 
@@ -925,7 +923,7 @@ Julia, Fortran, and Matlab all use column-major order, while C/C++ and Python us
 While we have usually not considered optimizing code for performance (and have focused on the choice of
 algorithms instead), when matrices and vectors become large we need to be more careful.
 
-The most important thing to avoid are excess allocations, which usually occur due to the use of
+The most important thing to avoid is excess allocations, which usually occur due to the use of
 temporary vectors and matrices when they are not necessary.  Sometimes those extra temporary values
 can cause enormous degradations in performance.
 
@@ -949,7 +947,7 @@ end
 The `!` on the `f!` is an informal way to say that the function is mutating, and the first argument (`C` here)
 is by convention the modified variable.
 
-In the `f!` function, notice that the `D` is a temporary variable which is created, and then modified afterwards.  But notice that since
+In the `f!` function, notice that the `D` is a temporary variable.  But notice that since
 `C` is modified directly, there is no need to create the temporary `D` matrix.
 
 This is an example of where an in-place version of the matrix multiplication can help avoid the allocation.
@@ -990,18 +988,18 @@ There are a variety of other non-allocating versions of functions.  For example,
 A = rand(10, 10)
 B = similar(A)
 
-transpose!(B, A)  # non-allocating version of B = transpose(A)
+transpose!(B, A)  # write the transpose of A into the pre-allocated B
 ```
 
 Finally, a common source of unnecessary allocations is when taking slices or portions of
-matrices.  For example, the following allocates a new matrix `B` and copies the values.
+matrices.  For example, the following allocates a new vector `B` and copies the values.
 
 ```{code-cell} julia
 A = rand(5, 5)
 B = A[2, :]  # extract a vector
 ```
 
-To see that these are different matrices, note that
+To see that `B` is a copy, note that
 
 ```{code-cell} julia
 A[2, 1] = 100.0
@@ -1009,7 +1007,7 @@ A[2, 1] = 100.0
 @show B[1];
 ```
 
-Instead of allocating a new matrix, you can take a `view` of a matrix, which provides an
+Instead of allocating a new vector, you can take a `view` of a matrix, which provides an
 appropriate `AbstractArray` type that doesn't allocate new memory with the `@view` macro.
 
 ```{code-cell} julia
@@ -1147,19 +1145,17 @@ A = Tridiagonal([fill(0.1, N - 2); 0.2], fill(0.8, N), [0.2; fill(0.1, N - 2)])
 A_adjoint = A';
 ```
 
-1. Pick some large `T` and use the initial condition $\psi_0 = \begin{bmatrix} 1 & 0 & \ldots & 0\end{bmatrix}$
+1. Pick some large `T` and use the initial condition $\psi_0 = \begin{bmatrix} 1 & 0 & \ldots & 0\end{bmatrix}'$
 1. Write code to calculate $\psi_t$ to some $T$ by iterating the map for each $t$, i.e.,
 
-$$
-\psi_{t+1} = A' \psi_t
-$$
+   $$
+   \psi_{t+1} = A' \psi_t
+   $$
 
 1. What is the computational order of calculating  $\psi_T$ using this iteration approach $T < N$?
 1. What is the computational order of $(A')^T = (A' \ldots A')$ and then $\psi_T = (A')^T \psi_0$ for $T < N$?
-1. Benchmark calculating $\psi_T$ with the iterative calculation above as well as the direct $\psi_T = (A')^T \psi_0$ to see which is faster.  You can take the matrix power with just `A_adjoint^T`, which uses specialized algorithms faster and more accurately than repeated matrix multiplication (but with the same computational order).
+1. Benchmark calculating $\psi_T$ with the iterative calculation above as well as the direct $\psi_T = (A')^T \psi_0$ to see which is faster.  You can take the matrix power with just `A_adjoint^T`, which uses [exponentiation by squaring](https://en.wikipedia.org/wiki/Exponentiation_by_squaring) rather than repeated matrix multiplication.
 1. Check the same if $T = 2 N$
-
-*Note:* The algorithm used in Julia to take matrix powers  depends on the matrix structure, as always.  In the symmetric case, it can use an eigendecomposition, whereas with a general dense matrix it uses [squaring and scaling](https://doi.org/10.1137/090768539).
 
 ### Exercise 2b
 

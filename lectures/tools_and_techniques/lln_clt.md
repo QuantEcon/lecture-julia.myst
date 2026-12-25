@@ -371,7 +371,7 @@ $\mu$ and common variance $\sigma^2 \in (0, \infty)$, then
 n \to \infty
 ```
 
-Here $\stackrel { d } {\to} N(0, \sigma^2)$ indicates [convergence in distribution](https://en.wikipedia.org/wiki/Convergence_of_random_variables#Convergence_in_distribution) to a centered (i.e, zero mean) normal with standard deviation $\sigma$.
+Here $\stackrel { d } {\to} N(0, \sigma^2)$ indicates [convergence in distribution](https://en.wikipedia.org/wiki/Convergence_of_random_variables#Convergence_in_distribution) to a centered (i.e., zero mean) normal with standard deviation $\sigma$.
 
 ### Intuition
 
@@ -436,7 +436,7 @@ The intuition is the same --- there are simply more ways to get these middle out
 
 If we continue, the bell-shaped curve becomes ever more pronounced.
 
-We are witnessing the [binomial approximation of the normal distribution](https://en.wikipedia.org/wiki/De_Moivre%E2%80%93Laplace_theorem).
+We are witnessing the [normal approximation of the binomial distribution](https://en.wikipedia.org/wiki/De_Moivre%E2%80%93Laplace_theorem).
 
 ### Simulation 1
 
@@ -458,7 +458,7 @@ $F(x) = 1 - e^{- \lambda x}$.
 function simulation1(distribution, n = 250, k = 10_000)
     sigma = std(distribution)
     y = rand(distribution, n, k)
-    y .-= mean(distribution)
+    y = y .- mean(distribution)
     y = mean(y, dims = 1)
     y = √n * vec(y)
     density(y, label = "Empirical Distribution")
@@ -501,8 +501,8 @@ function simulation2(distribution = Beta(2, 2), n = 5, k = 10_000)
     for col in 1:n
         y[:, col] += rand([-0.5, 0.6, -1.1], k)
     end
-    y = (y .- mean(distribution)) ./ std(distribution)
-    y = cumsum(y, dims = 2) ./ sqrt.(1:5)' # return grid of data
+    y = (y .- mean(y)) ./ std(y)
+    y = cumsum(y, dims = 2) ./ sqrt.(1:n)' # return grid of data
 end
 ```
 
@@ -518,8 +518,6 @@ plot(plots..., legend = false, size = (900, 500))
 ```
 
 As expected, the distribution smooths out into a bell curve as $n$ increases.
-
-We leave you to investigate its contents if you wish to know more.
 
 (multivariate_clt)=
 ### The Multivariate Case
@@ -667,7 +665,7 @@ The proof is based on a Taylor expansion of $g$ around the point $\mu$.
 
 Taking the result as given, let the distribution $F$ of each $X_i$ be uniform on $[0, \pi / 2]$ and let $g(x) = \sin(x)$.
 
-Derive the asymptotic distribution of $\sqrt{n} \{ g(\bar X_n) - g(\mu) \}$ and illustrate convergence in the same spirit as the program `illustrate_clt.jl` discussed above.
+Derive the asymptotic distribution of $\sqrt{n} \{ g(\bar X_n) - g(\mu) \}$ and illustrate convergence in the same spirit as the function `simulation1` above.
 
 What happens when you replace $[0, \pi / 2]$ with $[0, \pi]$?
 
@@ -778,7 +776,7 @@ where
 Hints:
 
 1. `sqrt(A::AbstractMatrix{<:Number})` computes the square root of `A`.  You still need to invert it.
-1. You should be able to work out $\Sigma$ from the proceeding information.
+1. You should be able to work out $\Sigma$ from the preceding information.
 
 ## Solutions
 
@@ -795,7 +793,7 @@ function exercise1(distribution = Uniform(0, π / 2); n = 250, k = 10_000, g = s
     y = vec(y)
     error_obs = sqrt(n) .* (g.(y) .- g.(mu))
     density(error_obs, label = "Empirical Density")
-    return plot!(Normal(0, g′(mu) .* sigma), linestyle = :dash,
+    return plot!(Normal(0, abs(g′(mu)) * sigma), linestyle = :dash,
                  label = "Asymptotic",
                  color = :black)
 end
@@ -897,7 +895,8 @@ function exercise2(; n = 250, k = 50_000, dw = Uniform(-1, 1), du = Uniform(-2, 
     X = Q * X'
     X = sum(abs2, X, dims = 1)
     X = vec(X)
-    density(X, label = "", xlim = (0, 10))
+    histogram(X, normalize = :pdf, bins = 100, xlim = (0, 10), alpha = 0.5,
+              label = "Empirical distribution")
     return plot!(Chisq(2), color = :black, linestyle = :dash,
                  label = "Chi-squared with 2 degrees of freedom", grid = false)
 end

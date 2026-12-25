@@ -28,7 +28,7 @@ kernelspec:
 
 This lecture explores some of the key packages for working with data and doing statistics in Julia.
 
-In particular, we will examine the `DataFrame` object in detail (i.e., construction, manipulation, querying, visualization, and nuances like missing data).
+In particular, we will examine the `DataFrame` object in detail (i.e., construction, manipulation, and nuances like missing data).
 
 While Julia is not an ideal language for pure cookie-cutter statistical analysis, it has many useful packages to provide those tools as part of a more general solution.
 
@@ -114,7 +114,7 @@ Which allows modifications, like other mutating `!` functions in julia.
 df[!, :price] *= 2.0  # double prices
 ```
 
-As discussed in the next section, note that the {ref}`fundamental types <missing>`, is propagated, i.e. `missing * 2 === missing`.
+As discussed in the next section, note that {ref}`missing <missing>` is propagated, i.e. `missing * 2 === missing`.
 
 ### Working with Missing
 
@@ -124,7 +124,7 @@ In order to allow `missing` in a column, you can create/load the `DataFrame`
 from a source with `missing`'s, or call `allowmissing!` on a column.
 
 ```{code-cell} julia
-allowmissing!(df2, :col1) # necessary to add in a for col1
+allowmissing!(df2, :col1) # necessary to add a missing to col1
 push!(df2, (t = 3, col1 = missing))
 push!(df2, (t = 4, col1 = 5.1))
 ```
@@ -189,7 +189,7 @@ A few to point out
 * [StatsBase](https://github.com/JuliaStats/StatsBase.jl) has basic statistical functions such as geometric and harmonic means, auto-correlations, robust statistics, etc.
 * [StatsFuns](https://github.com/JuliaStats/StatsFuns.jl) has a variety of mathematical functions and constants such as pdf and cdf of many distributions, softmax, etc.
 
-### General Linear Models
+### Generalized Linear Models
 
 To run linear regressions and similar statistics, use the [GLM](http://juliastats.github.io/GLM.jl/latest/) package.
 
@@ -202,12 +202,12 @@ df = DataFrame(x = x, y = y)
 ols = lm(@formula(y~x), df) # R-style notation
 ```
 
-To display the results in a useful tables for LaTeX and the REPL, use
+To display the results in useful tables for LaTeX and the REPL, use
 [RegressionTables](https://github.com/jmboehm/RegressionTables.jl/) for output
 similar to the Stata package esttab and the R package stargazer.
 
 ```{code-block} julia
 using RegressionTables
 regtable(ols)
-# regtable(ols,  renderSettings = latexOutput()) # for LaTex output
+# regtable(ols,  renderSettings = latexOutput()) # for LaTeX output
 ```

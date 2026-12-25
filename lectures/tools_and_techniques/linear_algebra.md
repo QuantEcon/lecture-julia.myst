@@ -307,7 +307,7 @@ z_vec = [0 0; f(3, 4) f(3, -4)]
 # draw the plane
 n = 20
 grid = range(-5, 5, length = n)
-z2 = [ f(grid[row], grid[col]) for row in 1:n, col in 1:n ]
+z2 = [f(x, y) for y in grid, x in grid]
 wireframe(grid, grid, z2, fill = :blues, gridalpha =1 )
 plot!(x_vec, y_vec, z_vec, color = [:blue :green], linewidth = 3, labels = "",
       colorbar = false)
@@ -319,6 +319,7 @@ tags: [remove-cell]
 ---
 @testset "Surface Plot Test" begin
     @test z2[2, 2] ≈ -1.34210526
+    @test z2[1, end] ≈ 0.5
     @test x_vec[2, 2] ≈ 3
     @test grid[2] ≈ -4.47368421
 end
@@ -326,7 +327,7 @@ end
 
 #### Examples
 
-If $A$ contains only one vector $a_1 \in \mathbb R ^2$, then its
+If $A$ contains only one nonzero vector $a_1 \in \mathbb R ^2$, then its
 span is just the scalar multiples of $a_1$, which is the unique line passing through both $a_1$ and the origin.
 
 If $A = \{e_1, e_2, e_3\}$ consists  of the *canonical basis vectors* of $\mathbb R ^3$, that is
@@ -468,7 +469,7 @@ The matrix formed by replacing $a_{ij}$ by $a_{ji}$ for every $i$ and $j$ is cal
 
 If $A = A'$, then $A$ is called *symmetric*.
 
-For a square matrix $A$, the $i$ elements of the form $a_{ii}$ for $i=1,\ldots,n$ are called the *principal diagonal*.
+For an $n \times n$ matrix $A$, the $n$ elements of the form $a_{ii}$ for $i=1,\ldots,n$ are called the *principal diagonal*.
 
 $A$ is called *diagonal* if the only nonzero entries are on the principal diagonal.
 
@@ -616,7 +617,7 @@ To get the transpose of `A`, use `transpose(A)` or, more simply, `A'`.
 
 There are many convenient functions for creating common matrices (matrices of zeros, ones, etc.) --- see {ref}`here <creating_arrays>`.
 
-Since operations are performed elementwise by default, scalar multiplication and addition have very natural syntax
+Scalar multiplication and addition have very natural syntax
 
 ```{code-cell} julia
 A = ones(3, 3)
@@ -834,7 +835,7 @@ In this case there are either no solutions or infinitely many --- in other words
 
 For example, consider the case where $k=3$ and $n=2$.
 
-Thus, the columns of $A$ consists of 3 vectors in $\mathbb R ^2$.
+Thus, the columns of $A$ consist of 3 vectors in $\mathbb R ^2$.
 
 This set can never be linearly independent, since it is possible to find two vectors that span
 $\mathbb R ^2$.
@@ -887,11 +888,11 @@ A * x  # should equal y (a vector of ones)
 A \ y  # produces the same solution
 ```
 
-Observe how we can solve for $x = A^{-1} y$ by either via `inv(A) * y`, or using `A \ y`.
+Observe how we can solve for $x = A^{-1} y$ either via `inv(A) * y`, or using `A \ y`.
 
 The latter method is preferred because it automatically selects the best algorithm for the problem based on the types of `A` and `y`.
 
-If `A` is not square then  `A \ y` returns the least squares solution $\hat x = (A'A)^{-1}A'y$.
+If `A` has more rows than columns and full column rank, then `A \ y` returns the least squares solution $\hat x = (A'A)^{-1}A'y$.
 
 (la_eigen)=
 ## {index}`Eigenvalues <single: Eigenvalues>` and {index}`Eigenvectors <single: Eigenvectors>`
@@ -904,7 +905,7 @@ If `A` is not square then  `A \ y` returns the least squares solution $\hat x = 
 
 Let $A$ be an $n \times n$ square matrix.
 
-If $\lambda$ is scalar and $v$ is a non-zero vector in $\mathbb R ^n$ such that
+If $\lambda$ is scalar and $v$ is a non-zero vector in $\mathbb C ^n$ such that
 
 $$
 A v = \lambda v
@@ -928,15 +929,14 @@ A = [1 2
 evals, evecs = eigen(A)
 
 a1, a2 = evals
-eig_1 = [0 0; evecs[:,1]']
-eig_2 = [0 0; evecs[:,2]']
+eig_1 = [0 0; evecs[1, :]']  # x coordinates, one column per eigenvector
+eig_2 = [0 0; evecs[2, :]']  # y coordinates
 x = range(-5, 5, length = 10)
 y = -x
 
-plot(eig_1[:, 2], a1 * eig_2[:, 2], arrow = true, color = :red,
+plot(eig_1 .* evals', eig_2 .* evals', arrow = true, color = :red,
      legend = :none, xlims = (-3, 3), ylims = (-3, 3), xticks = -3:3, yticks = -3:3,
      framestyle = :origin)
-plot!(a2 * eig_1[:, 2], a2 * eig_2, arrow = true, color = :red)
 plot!(eig_1, eig_2, arrow = true, color = :blue)
 plot!(x, y, color = :blue, lw = 0.4, alpha = 0.6)
 plot!(x, x, color = :blue, lw = 0.4, alpha = 0.6)
@@ -999,8 +999,8 @@ evecs
 
 Note that the *columns* of `evecs` are the eigenvectors.
 
-Since any scalar multiple of an eigenvector is an eigenvector with the same
-eigenvalue (check it), the eig routine normalizes the length of each eigenvector
+Since any nonzero scalar multiple of an eigenvector is an eigenvector with the same
+eigenvalue (check it), the `eigen` routine normalizes the length of each eigenvector
 to one.
 
 ### Generalized Eigenvalues
@@ -1134,7 +1134,7 @@ Exercise 1 below asks you to apply these formulas.
 
 The documentation of the linear algebra features built into Julia can be found [here](https://docs.julialang.org/en/v1/stdlib/LinearAlgebra/).
 
-Chapters 2 and 3 of [A Primer in Econometric Theory](http://www.johnstachurski.net/emet.html) contains
+Chapters 2 and 3 of [A Primer in Econometric Theory](http://www.johnstachurski.net/emet.html) contain
 a discussion of linear algebra along the same lines as above, with solved exercises.
 
 If you don't mind a slightly abstract approach, a nice intermediate-level text on linear algebra
@@ -1161,6 +1161,7 @@ Here
 * $P$ is an $n \times n$ matrix and $Q$ is an $m \times m$ matrix
 * $A$ is an $n \times n$ matrix and $B$ is an $n \times m$ matrix
 * both $P$ and $Q$ are symmetric and positive semidefinite
+* $Q + B' P B$ is positive definite
 
 (What must the dimensions of $y$ and $u$ be to make this a well-posed problem?)
 
@@ -1213,6 +1214,7 @@ with primitives
   matrix.
 - $A$ an $n \times n$ matrix.
 - $B$ an $n \times m$ matrix.
+- $Q + B'PB$ is positive definite.
 
 The associated Lagrangian is :
 
@@ -1243,7 +1245,7 @@ Differentiating Lagrangian equation w.r.t. u and setting its derivative
 equal to zero yields
 
 $$
-\frac{ \partial L}{\partial u} = - (Q + Q') u - B'\lambda = - 2Qu + B'\lambda = 0 \:.
+\frac{ \partial L}{\partial u} = - (Q + Q') u + B'\lambda = - 2Qu + B'\lambda = 0 \:.
 $$
 
 Substituting $\lambda = -2 P y$ gives
@@ -1271,7 +1273,7 @@ $$
 u = -(Q + B'PB)^{-1}B'PAx \:,
 $$
 
-which follows from the definition of the first-oder conditions for
+which follows from the definition of the first-order conditions for
 Lagrangian equation.
 
 #### 3.
@@ -1287,7 +1289,7 @@ Since we know the optimal choice of u satisfies $u = -(Q +
 B'PB)^{-1}B'PAx$, then
 
 $$
-v(x) =  -(Ax+ B u)'P(Ax+B u) - u'Q u  \,\,\,\, with \,\,\,\, u = -(Q + B'PB)^{-1}B'PAx
+v(x) =  -(Ax+ B u)'P(Ax+B u) - u'Q u  \quad \text{with} \quad u = -(Q + B'PB)^{-1}B'PAx
 $$
 
 To evaluate the function
@@ -1309,7 +1311,7 @@ Regarding the second term $- 2u'B'PAx$,
 ```{math}
 
 \begin{aligned}
-- 2u'B'PAx &= -2 x'S'B'PAx  \\
+- 2u'B'PAx &= 2 x'S'B'PAx  \\
 & = 2 x'A'PB( Q + B'PB)^{-1} B'PAx
 \end{aligned}
 ```
