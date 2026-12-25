@@ -31,7 +31,7 @@ We're now ready to start learning the Julia language itself.
 We assume some familiarity with programming --- variables, arrays, loops, and conditionals --- in any language (Python, MATLAB, Fortran, C, etc.).
 
 (intro_resources)=
-As you progress into modeling with differential equations and the broader SciML ecosystem, keep the [Scientific Modeling Cheat Sheet](https://sciml.github.io/Scientific_Modeling_Cheatsheet/scientific_modeling_cheatsheet) handy; it summarizes common modeling patterns, solver options, and callbacks you'll use later in the notes.
+As you progress into modeling with differential equations and the broader SciML ecosystem, keep the [Scientific Modeling Cheat Sheet](https://sciml.github.io/Scientific_Modeling_Cheatsheet/scientific_modeling_cheatsheet) handy; it summarizes common modeling patterns and solver options you'll use later in the notes.
 
 ### Approach
 
@@ -57,10 +57,10 @@ More generally, there are two ways to install packages and versions (where the f
    - As a reminder, the `]` enters the package mode, and with some terminals you can directly copy in the whole `] add MyPackage` string.
 2. using a directory with a `Project.toml` and `Manifest.toml` files, which provides an isolated set of packages for a particular project.
    - If you load a jupyter notebook, it will automatically look up the tree for the project files to activate, but will not automatically install them.  This can be done with `] instantiate`, as we did in our {ref}`installation <install_packages>`.
-   - The project files can be in parent folders relative to the notebooks and sourcecode.
+   - The project files can be in parent folders relative to the notebooks and source code.
 
 
-The project provides the environment for running code is **reproducible**, so that anyone can replicate the precise set of package and versions used in construction.
+The project ensures that the environment for running code is **reproducible**, so that anyone can replicate the precise set of packages and versions used in construction.
 
 After the installation and activation, `using` provides a way to say that a particular code or notebook will use the package.
 
@@ -76,7 +76,7 @@ using SciMLBase: successful_retcode
 ```
 
 ```{warning}
-If you did not do the `] instantiate` step or are running the notebooks in a separate location without the Project and Manifest files (e.g., colab) this will install the packages but will take a long time in the first run.
+If you are running the notebooks in a separate location without the Project and Manifest files (e.g., colab) this will install the packages but will take a long time in the first run.  If you cloned the notebooks but did not do the `] instantiate` step, do that first.
 ```
 
 (import)=
@@ -263,7 +263,7 @@ Here
 
 * `function` is a Julia keyword that indicates the start of a function definition
 * `generatedata` is an arbitrary name for the function
-* `return` is a keyword indicating the return value, as it is often unnecessary
+* `return` is a keyword indicating the return value, although it is often unnecessary
 
 Let us make this example slightly better by "remembering" that `randn` can return a vector.
 
@@ -287,7 +287,7 @@ Instead of looping, we can **broadcast** the `^2` square function over a vector 
 
 To be clear, unlike Python, R, and MATLAB (to a lesser extent), the reason to drop the `for` is **not** for performance reasons, but rather because of code clarity.
 
-Loops of this sort are at least as efficient as vectorized approach in compiled languages like Julia, so use a for loop if you think it makes the code more clear.
+Loops of this sort are at least as efficient as a vectorized approach in compiled languages like Julia, so use a for loop if you think it makes the code more clear.
 
 ```{code-cell} julia
 # better style
@@ -394,7 +394,7 @@ The function `rand()` is defined in the base library such that `rand(n)` returns
 rand(3)
 ```
 
-On the other hand, `distribution` points to a data type representing the Laplace distribution that has been defined in a third party package.
+On the other hand, `distribution` points to an instance of a data type representing the Laplace distribution that has been defined in a third party package.
 
 So how can it be that `rand()` is able to take this kind of value as an
 argument and return the output that we want?
@@ -406,7 +406,7 @@ depending on the particular arguments that they're passed.
 
 Hence in Julia we can take an existing function and give it a new behavior by defining how it acts on a new type of value.
 
-The compiler knows which function definition to apply to in a given setting by looking at the types of the values the function is called on.
+The compiler knows which function definition to apply in a given setting by looking at the types of the values the function is called on.
 
 In Julia these alternative versions of a function are called **methods**.
 
@@ -414,7 +414,7 @@ In Julia these alternative versions of a function are called **methods**.
 
 Take a mapping $f : X \to X$ for some set $X$.
 
-If there exists an $x^* \in X$ such that $f(x^*) = x^*$, then $x^*$: is called a "fixed point" of $f$.
+If there exists an $x^* \in X$ such that $f(x^*) = x^*$, then $x^*$ is called a "fixed point" of $f$.
 
 For our second example, we will start with a simple example of determining fixed points of a function.
 
@@ -487,10 +487,10 @@ while normdiff > tolerance && iter < maxiter
     iter = iter + 1
 end
 println("Fixed point = $v_old
-  |f(x) - x| = $normdiff in $iter iterations")
+  |v_new - v_old| = $normdiff in $iter iterations")
 ```
 
-The `while` loop, like the `for` loop should only be used directly in Jupyter or the inside of a function.
+The `while` loop, like the `for` loop should only be used directly in Jupyter or inside of a function.
 
 Here, we have used the `norm` function (from the `LinearAlgebra` base library) to compare the values.
 
@@ -513,7 +513,7 @@ for i in 1:maxiter
     end
 end
 println("Fixed point = $v_old
-  |f(x) - x| = $normdiff in $iter iterations")
+  |v_new - v_old| = $normdiff in $iter iterations")
 ```
 
 The new feature there is `break` , which leaves a `for` or `while` loop.
@@ -549,7 +549,7 @@ v_initial = 0.8 # initial condition
 
 v_star, normdiff, iter = v_fp(beta, p, v_initial, tolerance, maxiter)
 println("Fixed point = $v_star
-  |f(x) - x| = $normdiff in $iter iterations")
+  |v_new - v_old| = $normdiff in $iter iterations")
 ```
 
 While better, there could still be improvements.
@@ -587,7 +587,7 @@ v_initial = 0.8 # initial condition
 
 v_star, normdiff, iter = fixedpointmap(f, v_initial, tolerance, maxiter)
 println("Fixed point = $v_star
-  |f(x) - x| = $normdiff in $iter iterations")
+  |x_new - x_old| = $normdiff in $iter iterations")
 ```
 
 Much closer, but there are still hidden bugs if the user orders the settings or returns types wrong.
@@ -619,22 +619,22 @@ f(v) = p + beta * v # note that p and beta are used in the function!
 
 sol = fixedpointmap(f, 0.8; tolerance = 1.0E-8) # don't need to pass
 println("Fixed point = $(sol.value)
-  |f(x) - x| = $(sol.normdiff) in $(sol.iter) iterations")
+  |x_new - x_old| = $(sol.normdiff) in $(sol.iter) iterations")
 ```
 
 In this example, all function parameters after the `;` in the list, must be called by name.
 
-Furthermore, a default value may be enabled -- so the named parameter `iv` is required while `tolerance` and `maxiter` have default values.
+Furthermore, a default value may be enabled -- so the positional parameter `iv` is required while the named parameters `tolerance` and `maxiter` have default values.
 
 The return type of the function also has named fields, `value, normdiff,` and `iter` -- all accessed intuitively using `.`.
 
-Finally, this shows how named tuples and keyword arguments are constructed from local variable names.  In particular, ` (;value = x_old, normdiff, iter)` is identical to `(value = x_old, normdiff = normdiff, iter = iter)` where anything after the `;` is assumed to be a keyword with the name identical to the local variable.
+Finally, this shows how named tuples and keyword arguments are constructed from local variable names.  In particular, ` (;value = x_old, normdiff, iter)` is identical to `(value = x_old, normdiff = normdiff, iter = iter)` where a variable on its own after the `;` is assumed to be a keyword with the name identical to the local variable.
 
 The named tuple notation is also used for unpacking values.  In particular we could have written the execution of this with
 ```{code-cell} julia
 (; value, normdiff, iter) = fixedpointmap(f, 0.8; tolerance = 1.0E-8)
 println("Fixed point = $value
-  |f(x) - x| = $normdiff in $iter iterations")
+  |x_new - x_old| = $normdiff in $iter iterations")
 ```
 
 That is, `(; value, normdiff, iter) = expression` is the same as `res = expression; value = res.value; normdiff = res.normdiff; iter = res.iter`.
@@ -647,7 +647,7 @@ f(x) = r * x * (1 - x)
 
 sol = fixedpointmap(f, 0.8) # the ; is optional but generally good style
 println("Fixed point = $(sol.value)
-  |f(x) - x| = $(sol.normdiff) in $(sol.iter) iterations")
+  |x_new - x_old| = $(sol.normdiff) in $(sol.iter) iterations")
 ```
 
 ### Using a Package
@@ -697,7 +697,7 @@ We always verify convergence with `successful_retcode(sol)` (imported from `SciM
 
 A key benefit of using Julia is that you can compose various packages, types, and techniques, without making changes to your underlying source.
 
-As an example, consider if we want to solve the model with a higher-precision, as floating points cannot be distinguished beyond the machine epsilon for that type (recall that computers approximate real numbers to the nearest binary value of a given precision; the *machine epsilon* is the smallest nonzero magnitude).
+As an example, consider if we want to solve the model with a higher-precision, as floating points cannot be distinguished beyond the machine epsilon for that type (recall that computers approximate real numbers to the nearest binary value of a given precision; the *machine epsilon* is the distance between 1 and the next larger floating point number).
 
 In Julia, this number can be calculated as
 
@@ -714,7 +714,7 @@ The only change we need in order to use a different floating point type — with
 params = (; p = BigFloat("1.0"), beta = BigFloat("0.9"))
 iv = BigFloat("0.8") # higher precision
 
-# f(v, params) and solver call are unchanged
+# f(v, params) is unchanged
 prob = NonlinearProblem((v, params) -> f(v, params) - v, iv, params)
 sol = solve(prob, Broyden(; alpha = -1.0))
 successful_retcode(sol) || error("Failed to converge")
@@ -740,7 +740,7 @@ f(v) = p .+ beta * v # note that p and beta are used in the function!
 
 sol = fixedpointmap(f, iv; tolerance = 1.0E-8)
 println("Fixed point = $(sol.value)
-  |f(x) - x| = $(sol.normdiff) in $(sol.iter) iterations")
+  |x_new - x_old| = $(sol.normdiff) in $(sol.iter) iterations")
 ```
 
 With `.+` for elementwise addition, the same `NonlinearSolve.jl` pattern works for vector maps:
@@ -775,7 +775,7 @@ The `@SVector` in front of the `[1.0, 2.0, 0.1]` is a macro for turning a vector
 
 All macros in Julia are prefixed by `@` in the name, and manipulate the code prior to compilation.
 
-We will see a variety of macros, and discuss the "metaprogramming" behind them in a later lecture.
+We will see a variety of macros in later lectures.
 
 ## Exercises
 
@@ -835,7 +835,7 @@ $$
 x_{t+1} = \alpha \, x_t + \epsilon_{t+1}
 \quad \text{where} \quad
 x_0 = 0
-\quad \text{and} \quad t = 0,\ldots,n
+\quad \text{and} \quad t = 0,\ldots,n-1
 $$
 
 The sequence of shocks $\{\epsilon_t\}$ is assumed to be iid and standard normal.
@@ -860,7 +860,7 @@ $$
 x_{t+1} = \, \alpha \, x_t + \sigma\, \epsilon_{t+1}
 \quad \text{where} \quad
 x_0 = 1
-\quad \text{and} \quad t = 0,\ldots,t_{\max}
+\quad \text{and} \quad t = 0,\ldots,t_{\max}-1
 $$
 
 * Furthermore, assume that $x_{t_{\max}} = 0$  (i.e. at $t_{\max}$, the value drops to zero, regardless of its current state).
@@ -964,11 +964,11 @@ $A = \pi r^2$.
 But the point here is to compute $\pi$, which we can do by
 $\pi = A / r^2$.
 
-Summary: If we can estimate the area of the unit circle, then dividing
+Summary: If we can estimate the area of the circle, then dividing
 by $r^2 = (1/2)^2 = 1/4$ gives an estimate of $\pi$.
 
 We estimate the area by sampling bivariate uniforms and looking at the
-fraction that fall into the unit circle.
+fraction that fall into the circle.
 
 ```{code-cell} julia
 n = 1000000
@@ -1090,7 +1090,7 @@ end
 draws = drawsuntilthreshold(0.1; maxdraws = 100)
 ```
 
-Additionally, it is sometimes convenient to add to just push numbers onto an array without indexing it directly
+Additionally, it is sometimes convenient to just push numbers onto an array without indexing it directly
 
 ```{code-cell} julia
 vals = zeros(0) # empty vector

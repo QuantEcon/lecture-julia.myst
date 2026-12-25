@@ -74,7 +74,7 @@ The name `x` binds to the value `1`, created as a literal.
 
 (See [parametric types documentation](https://docs.julialang.org/en/v1/manual/types/#Parametric-Types-1)).
 
-The next two types use curly bracket notation to express the fact that they are *parametric*
+The next two types use curly bracket notation to express the fact that they are *parametric*.  Note that `ComplexF64` is an alias for `Complex{Float64}`, and `Matrix{Float64}` for `Array{Float64, 2}`.
 
 ```{code-cell} julia
 @show typeof(1.0 + 1im)
@@ -91,11 +91,11 @@ For example, `Array{Float64, 2}` can be read as
 
 A concrete type is one where values can be created by the compiler (equivalently, one which can be the result of `typeof(x)` for some object `x`).
 
-Values of a **parametric type** cannot be concretely constructed unless all of the parameters are given (themselves with concrete types).
+Values of a **parametric type** cannot be concretely constructed unless all of the parameters are given.
 
 In the case of `Complex{Float64}`
 
-1. `Complex` is an abstract complex number type.
+1. `Complex` is a parametric complex number type.
 1. `Float64` is a concrete type declaring what the type of the real and imaginary parts of the value should store.
 
 Another type to consider is the `Tuple` and `NamedTuple`
@@ -116,7 +116,7 @@ x = (a = 1, b = 2.0, c = "test")
 
 The parametric `NamedTuple` type contains two parameters: first a list of names for each field of the tuple, and second the underlying `Tuple` type to store the values.
 
-Anytime a value is prefixed by a colon, as in the `:a` above, the type is `Symbol` -- a special kind of string used by the compiler.
+Anytime a value is prefixed by a colon, as in the `:a` below, the type is `Symbol` -- a special kind of string used by the compiler.
 
 ```{code-cell} julia
 typeof(:a)
@@ -328,7 +328,7 @@ The answer is almost never.
 
 Furthermore, it can lead to confusion and inefficiencies since many things that behave like vectors and matrices are not `Matrix{Float64}` and `Vector{Float64}`.
 
-Here, the first line works and the second line fails
+Here, both calls of `f` work, while the commented out calls of `f2` would fail
 
 ```{code-cell} julia
 @show f([0.1; 2.0], [1 2; 3 4])
@@ -356,7 +356,7 @@ While other sorts of types exist, we almost always use the `struct` keyword, whi
 * "Composite" refers to the fact that the data types in question can be used as collection of named fields.
 * The `struct` terminology is used in a number of programming languages to refer to composite data types.
 
-Let's start with a trivial example where the `struct` we build has fields named `a, b, c`, are not typed
+Let's start with a trivial example where the `struct` we build has fields named `a, b, c`, which are not typed
 
 ```{code-cell} julia
 struct FooNotTyped  # immutable by default, use `mutable struct` otherwise
@@ -378,7 +378,7 @@ end
 
 In either case, the compiler generates a function to create new values of the data type, called a "constructor".
 
-It has the same name as the data type but uses function call notion
+It has the same name as the data type but uses function call notation
 
 ```{code-cell} julia
 foo_nt = FooNotTyped(2.0, 3, [1.0, 2.0, 3.0])  # new `FooNotTyped`
@@ -413,7 +413,7 @@ The first example, which is usually just as low-performance as no declaration of
 struct Foo2
     a::Float64
     b::Integer  # BAD! Not a concrete type
-    c::Vector{Real}  # BAD! Not a concrete type
+    c::Vector{Real}  # BAD! The element type is not concrete
 end
 ```
 
@@ -428,11 +428,11 @@ c = [1.0, 2.0, 3.0]
 foo = Foo(a, b, c)
 @show f(foo)   # call with the foo, no problem
 
-# some other typed for the values
+# some other types for the values
 a = 2   # not a floating point but `f()` would work
 b = 3
 c = [1.0, 2.0, 3.0]'   # transpose is not a `Vector` but `f()` would work
-# foo = Foo(a, b, c)   # fails to compile
+# foo = Foo(a, b, c)   # fails since `c` is not a `Vector`
 
 # works with `NotTyped` version, but low performance
 foo_nt = FooNotTyped(a, b, c)
@@ -441,7 +441,7 @@ foo_nt = FooNotTyped(a, b, c)
 
 ### Declaring Parametric Types (Advanced)
 
-(See [type parametric types documentation](https://docs.julialang.org/en/v1/manual/types/#Parametric-Types-1))
+(See [parametric types documentation](https://docs.julialang.org/en/v1/manual/types/#Parametric-Types-1))
 
 Motivated by the above, we can create a type which can adapt to holding fields of different types.
 
@@ -479,7 +479,7 @@ f(foo)
 This ensures that
 
 * `a` and `b` are a subtype of `Real`, and `+` in the definition of `f` works
-* `c` is a one dimensional abstract array of `Real` values
+* `c` is a one or two dimensional abstract array of `Real` values
 
 The code works, and is equivalent in performance to a `NamedTuple`, but is more verbose and error prone.
 
@@ -552,7 +552,7 @@ g(x)
 function g2(x)  # or `x::AbstractVector`
     y = similar(x)
     z = I
-    q = ones(eltype(x), length(x))  # or `fill(one(x), length(x))`
+    q = ones(eltype(x), length(x))  # or `fill(one(eltype(x)), length(x))`
     y .= z * x + q
     return y
 end
@@ -606,7 +606,7 @@ x = BigFloat(2)
 ```
   
 
-This last example is a subtle, because of something called [type promotion](https://docs.julialang.org/en/v1/manual/conversion-and-promotion/#Promotion-1)
+This last example is subtle, because of something called [type promotion](https://docs.julialang.org/en/v1/manual/conversion-and-promotion/#Promotion-1)
 
 * Assume reasonable type promotion exists for numeric types
   
@@ -671,7 +671,7 @@ The purpose of this is threefold:
 
 This is just one of many decisions and patterns to ensure that your code is consistent and clear.
 
-The best resource is to carefully read other peoples code, but a few sources to review are
+The best resource is to carefully read other people's code, but a few sources to review are
 
 * [Julia Style Guide](https://docs.julialang.org/en/v1/manual/style-guide/)
 * [SciML Style Guide](https://github.com/SciML/SciMLStyle)
@@ -941,7 +941,7 @@ How many times faster are static arrays in this example?
 
 ### Exercise 3
 
-The [Polynomial.jl](https://github.com/JuliaMath/Polynomials.jl) provides a package for simple univariate Polynomials.
+The [Polynomials.jl](https://github.com/JuliaMath/Polynomials.jl) package provides simple univariate polynomials.
 
 ```{code-cell} julia
 using Polynomials
@@ -975,14 +975,14 @@ $$
 \int_{\underline{x}}^{\bar{x}} f(x) \, dx \approx \sum_{n=1}^N \frac{f(x_{n-1}) + f(x_n)}{2} \Delta x_n
 $$
 
-where $x_0 = {\underline{x}},\, x_N = \bar{x}$, and $\Delta x_n \equiv x_{n-1} - x_n$.
+where $x_0 = {\underline{x}},\, x_N = \bar{x}$, and $\Delta x_n \equiv x_n - x_{n-1}$.
 
 Given an `x` and a function `f`, implement a few variations of the trapezoidal rule using multiple dispatch
 
-* `trapezoidal(f, x)` for any `typeof(x) = AbstractArray` and `typeof(f) == AbstractArray` where `length(x) = length(f)`
-* `trapezoidal(f, x)` for any `typeof(x) = AbstractRange` and `typeof(f) == AbstractArray` where `length(x) = length(f)`
+* `trapezoidal(f, x)` for any `typeof(x) <: AbstractArray` and `typeof(f) <: AbstractArray` where `length(x) == length(f)`
+* `trapezoidal(f, x)` for any `typeof(x) <: AbstractRange` and `typeof(f) <: AbstractArray` where `length(x) == length(f)`
   * Exploit the fact that `AbstractRange` has constant step sizes to specialize the algorithm
-* `trapezoidal(f, x̲, x̄, N)` where `typeof(f) = Function`, and the other arguments are `Real`
+* `trapezoidal(f, x̲, x̄, N)` where `typeof(f) <: Function`, and the other arguments are `Real`
   * For this, build a uniform grid with `N` points on `[x̲, x̄]` -- call the `f` function at those grid points and use the existing `trapezoidal(f, x)` from the implementation
 
 With these:
@@ -1015,7 +1015,7 @@ follow the {ref}`rules for generic programming <generic_tips_tricks>`.
 
 ```{code-cell} julia
 function f(a, b; N = 50)
-    r = range(a, b, length = N) # one
+    r = range(a, b, length = N)
     return mean(r)
 end
 

@@ -61,7 +61,7 @@ These lectures assume some prior programming experience (variables, loops, condi
 ## Desktop Installation of Julia and Jupyter
 
 ```{note}
-This section is **only needed if you want the standalone Jupyter Lab workflow**.  If you plan to use VS Code (recommended) or Google Colab, you can skip to {ref}`Setting up Git and VS Code <initial_vscode_setup>`.
+{ref}`Installing Jupyter <install_jupyter>` and the `IJulia` step below are **only needed if you want the standalone Jupyter Lab workflow**.  If you plan to use VS Code (recommended), start at {ref}`Install Julia <intro_repl>`.  If you plan to use Google Colab, you can skip to {ref}`Running on Google Colab <running_colab>`.
 ```
 
 (install_jupyter)=
@@ -81,7 +81,7 @@ There is direct support for [Jupyter notebooks in VS Code](https://marketplace.v
 ```{note}
 The "official" installation for Julia is now [Juliaup](https://github.com/JuliaLang/juliaup), which makes it easier to upgrade and manage concurrent Julia versions.  See [here](https://github.com/JuliaLang/juliaup#using-juliaup) for a list of commands, such as `juliaup update` to upgrade to the latest available Julia version.
 
-**Troubleshooting:** On Mac/Linux, if you have permissions issues on the installation use `sudo curl -fsSL https://install.julialang.org | sh`.  If there are still permissions issues, [see here](https://github.com/JuliaLang/juliaup/wiki/Permission-problems-during-setup) for further steps.
+**Troubleshooting:** On Mac/Linux, if you have permissions issues on the installation, [see here](https://github.com/JuliaLang/juliaup/wiki/Permission-problems-during-setup) for further steps.
 ```
 
 1. Download and install Julia following the [Juliaup instructions](https://github.com/JuliaLang/juliaup#installation)
@@ -134,7 +134,7 @@ First, install [Git](more_on_git), the industry standard version-control tool, w
    ```
    - No further configuration should be required, but see [here](install_vscode) if you have issues.
 
-The VS Code and the VS Code Julia extension will help us better manage environments during our initial setup, and will provide a seamless transition to the more {doc}`advanced tools <../software_engineering/tools_editors>`.
+VS Code and the VS Code Julia extension will help us better manage environments during our initial setup, and will provide a seamless transition to the more {doc}`advanced tools <../software_engineering/tools_editors>`.
 
 (command_palette)=
 ### Command Palette on VS Code
@@ -331,7 +331,7 @@ Once the notebook is open in Colab:
 2. At the top of the first code cell there is a `using Pkg; ... all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)` cell to install the required packages after first checking if packages are already installed.
  
    - Run this cell or the entire notebook to install the packages in the Colab environment.  It will be very slow the first time.
-   - After installation completes, the code checks if a key package is already installed, and then will be instantaneous otherwise.
+   - After installation completes, the code finds that the packages are already installed, and the cell will be nearly instantaneous.
 
    ```{figure} /_static/figures/colab_install.png
    :width: 100%

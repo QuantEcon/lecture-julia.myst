@@ -73,7 +73,7 @@ Despite the short-term cautions, Julia has both immediate and long-run advantage
 
 The advantages of the language itself show clearly in the high quality packages, such as
 
-- Differential Equations: [DifferentialEquations.jl](http://docs.juliadiffeq.org/latest/)
+- Differential Equations: [DifferentialEquations.jl](https://docs.sciml.ai/DiffEqDocs/stable/)
 - Function approximation and manipulation: [ApproxFun.jl](https://github.com/JuliaApproximation/ApproxFun.jl)
 - Interval Constraint Programming and rigorous root finding: [IntervalRootFinding.jl](https://github.com/JuliaIntervals/IntervalRootFinding.jl)
 - GPUs: [CUDA.jl](https://github.com/JuliaGPU/CUDA.jl)
@@ -94,11 +94,11 @@ This means that you, your coauthors and your students can install them and their
 Another advantage of open source libraries is that you can read them and learn
 how they work.
 
-For example, let’s say you want to know exactly how [Distributions.jl](https://github.com/JuliaStats/Distributions.jl) implements mean of the exponential function
+For example, let’s say you want to know exactly how [Distributions.jl](https://github.com/JuliaStats/Distributions.jl) implements the mean of the exponential distribution
 
 No problem: You can go ahead and [read the code](https://github.com/JuliaStats/Distributions.jl/blob/master/src/univariate/continuous/exponential.jl#L56).
 
-This goes even further since most of Julia is written in Julia.  For example, you could see the code for how the standard library calculates the [eigenvalues of a triangular matrix](https://github.com/JuliaLang/julia/blob/master/stdlib/LinearAlgebra/src/triangular.jl#L2594)  or calculates the [mean of a range](https://github.com/JuliaLang/julia/blob/master/stdlib/Statistics/src/Statistics.jl#L162)
+This goes even further since most of Julia is written in Julia.  For example, you could see the code for how the standard library calculates the [eigenvalues of a triangular matrix](https://github.com/JuliaLang/LinearAlgebra.jl/blob/a13fc45f43db53fcf06defd32f46a22744eb5b3c/src/triangular.jl#L2813)  or calculates the [mean of a range](https://github.com/JuliaStats/Statistics.jl/blob/59c5fece0f641364caf14f91e7d18afc3b33403d/src/Statistics.jl#L200)
 
 Those two examples also provide examples where the "multiple dispatch" allows exploitation of the structure of a problem, leading to specialized algorithms (e.g. if the user calls  `eigvals` on a matrix that happens to be triangular, it just needs to return the diagonal).
 
@@ -123,8 +123,8 @@ It can no longer match Python or Julia in terms of performance and design.
 
 MATLAB is also proprietary, which comes with its own set of disadvantages.
 
-In particular, the Achilles Heel of Matlab is its lack of a package management
-system, which means that either you need to (1) rely on Matlab's own packages, which
+In particular, the Achilles Heel of Matlab is its limited support for packages and for
+sharing code, which often means that you need to either (1) rely on Matlab's own packages, which
 are mostly written for engineers and not economists; (2) write the code
 yourself; or (3) use unreliable and manual ways to share code (e.g. email or downloading a zip).
 
@@ -151,7 +151,7 @@ Isn’t Fortran / C / C++ faster than Julia? In which case it must be better, ri
 
 For the same algorithms, as a compiled language Julia can often achieve a similar level of performance to those languages.
 
-But even when it doesn't, keep in mind that the correct objective function to minimize: total time = development time + execution time
+But even when it doesn't, keep in mind that the correct objective function to minimize is total time = development time + execution time
 
 In assessing this trade off, it’s necessary to bear in mind that
 
@@ -159,7 +159,7 @@ In assessing this trade off, it’s necessary to bear in mind that
 - Languages like Julia are much faster to write and debug in.
 - In any one program, the vast majority of CPU time will be spent iterating over just a few lines of your code.
 
-The other issue with all three languages, as with Matlab, is the lack of a package management system.  Collaborating on C++ or Fortran packages and distributing code between researchers is difficult, and many
+The other issue with all three languages is the lack of a standard package management system that comes with the language.  Collaborating on C++ or Fortran packages and distributing code between researchers is difficult, and many
 of the criticisms of matlab equally apply.
 
 Finally, the first-order question of performance is which algorithm you are using, and whether it exploits the structure of the problem.  The right algorithm in Matlab or Python is typically faster than the wrong

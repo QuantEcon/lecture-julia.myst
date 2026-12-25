@@ -96,7 +96,7 @@ x = 2;
 y = 1.0;
 ```
 
-The `;` can be used to suppress output from a line of code, or to combine two lines of code together (as above), but is otherwise not necessary.
+The `;` can be used to suppress output from a line of code, or to combine two lines of code together, but is otherwise not necessary.
 
 ```{code-cell} julia
 x * y
@@ -110,7 +110,7 @@ x^2
 y / x
 ```
 
-Although the `*` can be omitted for multiplication between a numeric literal and a variable.
+The `*` can be omitted for multiplication between a numeric literal and a variable.
 
 ```{code-cell} julia
 2x - 3y
@@ -125,7 +125,7 @@ A useful tool for displaying both expressions and code is to use the `@show` mac
 
 Here we have used `;` to suppress the output on the last line, which otherwise returns the results of `x + y`.
 
-Complex numbers are another primitive data type, with the imaginary part being specified by `im`.
+Complex numbers are another common data type, with the imaginary part being specified by `im`.
 
 ```{code-cell} julia
 x = 1 + 2im
@@ -203,7 +203,7 @@ split("fee,fi,fo", ",")
 strip(" foobar ")  # remove whitespace
 ```
 
-Julia can also find and replace using [regular expressions](https://en.wikipedia.org/wiki/Regular_expression) ([see regular expressions documentation](https://docs.julialang.org/en/v1/manual/strings/#Regular-Expressions-1) for more info).
+Julia can also find and replace using [regular expressions](https://en.wikipedia.org/wiki/Regular_expression) ([see regular expressions documentation](https://docs.julialang.org/en/v1/manual/strings/#man-regex-literals) for more info).
 
 ```{code-cell} julia
 match(r"(\d+)", "Top 10")  # find digits in string
@@ -322,7 +322,7 @@ The flexibility (i.e. can store anything and use anything as a key) frequently
 comes at the cost of performance if misused.
 
 It is usually better to have collections of parameters and results in a named
-tuple, which both provide the compiler with more opportunities to optimize the
+tuple, which both provides the compiler with more opportunities to optimize the
 performance, and also makes the code more safe.
 
 (iterating_version_1)=
@@ -466,7 +466,7 @@ Comprehensions can also create arrays of tuples or named tuples
 
 ### Generators
 
-([See generator documentation](https://docs.julialang.org/en/v1/manual/arrays/#Generator-Expressions-1))
+([See generator documentation](https://docs.julialang.org/en/v1/manual/arrays/#man-generators))
 
 In some cases, you may wish to use a comprehension to create an iterable list rather
 than actually making it a concrete array.
@@ -492,12 +492,12 @@ f_x2 = [f(x) for x in xs]
 @show sum([f(x) for x in xs]); # still allocates temporary
 ```
 
-Note, that if you were to hand-code this, you would be able to calculate the sum by simply
+Note that if you were to hand-code this, you would be able to calculate the sum by simply
 iterating to 10000, applying `f` to each number, and accumulating the results.  No temporary
 vectors would be necessary.
 
 A generator can emulate this behavior, leading to clear (and sometimes more efficient) code when used
-with any function that accepts iterators.  All you need to do is drop the `]` brackets.
+with any function that accepts iterators.  All you need to do is drop the `[]` brackets.
 
 ```{code-cell} julia
 sum(f(x) for x in xs)
@@ -668,7 +668,7 @@ f(pi, 2)
 Another option is to use **keyword** arguments.
 
 The difference between keyword and standard (positional) arguments is that
-they are parsed and bounded by name rather than the order in the function call.
+they are parsed and bound by name rather than the order in the function call.
 
 For example, in the call
 
@@ -680,7 +680,7 @@ f(pi; a = 2)
 
 The `;` in this case for calling the function is optional and the last line could equivalently be `f(pi, a = 2)`.
 
-That said separating keyword arguments  `;` is encouraged to clarify the types of arguments, and enables some nice features.
+That said, separating keyword arguments with `;` is encouraged to clarify the types of arguments, and enables some nice features.
 
 For example, local variables used as keyword arguments (or in named tuples) by default pass in the same name.
 
@@ -691,7 +691,7 @@ f(pi; a) # equivalent to f(pi; a = a)
 
 While it may seem terse at first, this pattern is common across Julia and is worth getting used to.
 
-If you see an argument in Julia to the right of the `;` assume it is a keyword argument with the name matching the value.
+If you see a variable on its own to the right of the `;`, it is a keyword argument with the same name as the variable.
 
 
 The automatic naming of keyword arguments is also picked up automatically when they are fields in named tuples or structs.
@@ -794,7 +794,7 @@ A convenience macro for adding broadcasting on every function call is `@.`
 @. z = x + y - sin(x)
 ```
 
-Since the `+, -, =` operators are functions, behind the scenes this is broadcasting against both the `x` and `y` vectors.
+Since the `+` and `-` operators are functions, behind the scenes this is broadcasting against both the `x` and `y` vectors.
 
 The compiler will fix anything which is a scalar, and otherwise iterate across every vector
 
@@ -828,13 +828,13 @@ When copied inside a function, variables become local and functions become closu
 
 **Warning**.
 
-For/while loops and global variables in Jupyter vs. the REPL:
-* In the current version of Julia, there is a distinction between the use of scope in an interactive Jupyter environment.
-* The description here of globals applies to Jupyter notebooks, and may also apply to the REPL and top-level scripts.
+For/while loops and global variables in Jupyter and the REPL vs. `.jl` files:
+* The description here of globals applies to Jupyter notebooks and the REPL, where a top-level loop can assign to an existing global variable.
+* In a `.jl` file, the same assignment requires a `global` declaration inside of the loop.
 * In general, you should be creating functions when working with .jl files, and the distinction generally won't apply.
 
 For more information on using globals outside of Jupyter,
-([see variable scoping documentation](https://docs.julialang.org/en/v1/manual/variables-and-scoping/)), though these rules are likely to become consistent in a future version.
+([see variable scoping documentation](https://docs.julialang.org/en/v1/manual/variables-and-scoping/)).
 
 ### Functions
 
@@ -849,7 +849,7 @@ An obvious place to start is to notice that functions introduce their own local 
 ```{code-cell} julia
 f(x) = x^2  # local `x` in scope
 
-# x is not bound to anything in this outer scope
+# the local `x` is not visible in this outer scope
 y = 5
 f(y)
 ```
@@ -860,7 +860,7 @@ This would be roughly equivalent to
 function g() # scope within the `g` function
     f(x) = x^2 # local `x` in scope
 
-    # x is not bound to anything in this outer scope
+    # the local `x` is not visible in this outer scope
     y = 5
     f(y)
 end
@@ -872,7 +872,6 @@ This is also equivalent if the `y` was changed to `x`, since it is a different s
 ```{code-cell} julia
 f(x) = x^2  # local `x` in scope
 
-# x is not bound to anything in this outer scope
 x = 5   # a different `x` than the local variable name
 f(x)    # calling `f` with `x`
 ```
@@ -945,10 +944,9 @@ f(x) = a * x^2     # refers to the `a` in the outer scope
 f(1)               # univariate function
 ```
 
-When the function `f` is parsed in Julia, it will look to see if any of the variables are already defined in the current scope.
+When the function `f` is called, Julia looks up `a` in the scope in which `f` was defined.
 
-In this case, it finds the `a` since it was defined previously, whereas if the
-code defines `a = 0.2` **after** the `f(x)` definition, it would fail.
+In this case, it finds the `a` defined above, whereas calling `f(1)` **before** any `a` has been defined would fail.
 
 This also works when embedded in other functions
 
@@ -962,7 +960,7 @@ g(0.2)
 
 Comparing the two:  the key here is not that `a` is a global variable, but rather that the `f` function is defined to capture a variable from an outer scope.
 
-This is called a **closure**, and are used throughout the lectures.
+This is called a **closure**, and closures are used throughout the lectures.
 
 It is generally bad practice to modify the captured variable in the function, but otherwise the code becomes very clear.
 
@@ -997,7 +995,7 @@ This leads to some natural programming patterns we have already been using, wher
 To see a simple example, consider functions that accept other functions (including closures)
 
 ```{code-cell} julia
-twice(f, x) = f(f(x))  # applies f to itself twice
+twice(f, x) = f(f(x))  # applies f twice
 f(x) = x^2
 @show twice(f, 2.0)
 
@@ -1007,9 +1005,9 @@ g(x) = a * x
 @show twice(g, 2.0);   # using a closure
 ```
 
-This pattern has already been used extensively in our code and is key to keeping things like interpolation, numerical integration, and plotting.
+This pattern has already been used extensively in our code and is key to things like interpolation, numerical integration, and plotting.
 
-An example is for a function that returns a closure itself.
+Another example is a function that itself returns a closure.
 
 ```{code-cell} julia
 function multiplyit(a, g)
@@ -1163,7 +1161,7 @@ Consider the polynomial
 :label: polynom0
 
 p(x)
-= a_0 + a_1 x + a_2 x^2 + \cdots a_n x^n
+= a_0 + a_1 x + a_2 x^2 + \cdots + a_n x^n
 = \sum_{i=0}^n a_i x^i
 ```
 
@@ -1269,7 +1267,7 @@ Part 2 solution:
 One solution is
 
 ```{code-cell} julia
-sum(iseven, 0:99)
+sum([iseven(x) for x in 0:99])
 ```
 
 Part 3 solution:
@@ -1277,8 +1275,8 @@ Part 3 solution:
 Here's one possibility
 
 ```{code-cell} julia
-pairs = ((2, 5), (4, 2), (9, 8), (12, 10))
-sum(xy -> all(iseven, xy), pairs)
+my_pairs = ((2, 5), (4, 2), (9, 8), (12, 10))
+sum([iseven(a) && iseven(b) for (a, b) in my_pairs])
 ```
 
 ### Exercise 2
@@ -1293,7 +1291,7 @@ p(1, (2, 4))
 
 ### Exercise 3
 
-Here's one solutions:
+Here's one solution:
 
 ```{code-cell} julia
 function f_ex3(string)
@@ -1311,7 +1309,7 @@ f_ex3("The Rain in Spain")
 
 ### Exercise 4
 
-Here's one solutions:
+Here's one solution:
 
 ```{code-cell} julia
 function f_ex4(seq_a, seq_b)
@@ -1344,19 +1342,16 @@ println(f_ex4_2([1, 2, 3], [1, 2]))
 function linapprox(f, a, b, n, x)
     # evaluates the piecewise linear interpolant of f at x,
     # on the interval [a, b], with n evenly spaced grid points.
+    points = range(a, b, length = n)
 
-    length_of_interval = b - a
-    num_subintervals = n - 1
-    step = length_of_interval / num_subintervals
-
-    # find first grid point larger than x
-    point = a
-    while point <= x
-        point += step
+    # find the first grid point after a that is not below x
+    i = 2
+    while points[i] < x
+        i += 1
     end
 
-    # x must lie between the gridpoints (point - step) and point
-    u, v = point - step, point
+    # x must lie between the gridpoints points[i - 1] and points[i]
+    u, v = points[i - 1], points[i]
 
     return f(u) + (x - u) * (f(v) - f(u)) / (v - u)
 end

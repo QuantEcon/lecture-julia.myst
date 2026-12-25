@@ -81,7 +81,7 @@ Here `Int64` and `Float64` are types for the elements inferred by the compiler.
 
 We'll talk more about types later.
 
-The `1` in `Array{Int64,1}` and `Array{Any,1}` indicates that the array is
+The `1` in `Array{Int64,1}` and `Array{Float64,1}` indicates that the array is
 one dimensional (i.e., a `Vector`).
 
 This is the default for many Julia functions that create arrays
@@ -167,7 +167,7 @@ To return an array filled with a single value, use `fill`
 fill(5.0, 2, 2)
 ```
 
-Finally, you can create an empty array using the `Array()` constructor
+Finally, you can create an uninitialized array using the `Array()` constructor
 
 ```{code-cell} julia
 x = Array{Float64}(undef, 2, 2)
@@ -197,7 +197,7 @@ The reasons for this, discussed in more detail in {doc}`this lecture <../more_ju
 
 One place this can be inconvenient is when we need to create an array based on an existing array.
 
-First, note that assignment in Julia binds a name to a value, but does not make a copy of that type
+First, note that assignment in Julia binds a name to a value, but does not make a copy of that value
 
 ```{code-cell} julia
 x = [1, 2, 3]
@@ -225,7 +225,7 @@ y = similar(x)
 y
 ```
 
-We can also use `similar` to pre-allocate a vector with a different size, but the same shape
+We can also use `similar` to pre-allocate a vector with a different size, but the same element type
 
 ```{code-cell} julia
 x = [1, 2, 3]
@@ -281,7 +281,7 @@ a = [10 20 30 40]'
 ndims(a)
 ```
 
-Note, however, that the transformed array is not a matrix but rather a special type (e.g., `adjoint(::Matrix{Int64}) with eltype Int64`).
+Note, however, that the transformed array is not a dense `Matrix` but rather a special type (e.g., `adjoint(::Matrix{Int64}) with eltype Int64`).
 
 Keeping the special structure of a transposed array can let Julia use more efficient algorithms in some cases.
 
@@ -449,11 +449,11 @@ d = [1.0, 2.0]
 a = Diagonal(d)
 ```
 
-As you can see, the type is `2×2 Diagonal{Float64,Array{Float64,1}}`, which is not a 2-dimensional array.
+As you can see, the type is `2×2 Diagonal{Float64,Array{Float64,1}}`, which is not a dense 2-dimensional array.
 
 The reasons for this are both efficiency in storage, as well as efficiency in arithmetic and matrix operations.
 
-In every important sense, matrix types such as `Diagonal` are just as much a "matrix" as the dense matrices we have using (see the {doc}`introduction to types lecture <../getting_started_julia/introduction_to_types>` for more)
+In every important sense, matrix types such as `Diagonal` are just as much a "matrix" as the dense matrices we have been using (see the {doc}`introduction to types lecture <../getting_started_julia/introduction_to_types>` for more)
 
 ```{code-cell} julia
 @show 2a
@@ -721,7 +721,7 @@ Alternatively, for inner product in this setting use `dot()` or the unicode `\cd
 ```
 
 Matrix multiplication using one dimensional vectors similarly follows from treating them as
-column vectors.  Post-multiplication requires a transpose
+column vectors.  Pre-multiplying a matrix by a vector requires a transpose
 
 ```{code-cell} julia
 b = ones(2, 2)
@@ -736,7 +736,7 @@ Note that the type of the returned value in this case is not `Array{Float64,1}` 
 `Adjoint{Float64,Array{Float64,1}}`.
 
 This is since the left multiplication by a row vector should also be a row-vector.  It also hints
-that the types in Julia more complicated than first appears in the surface notation, as we will explore
+that the types in Julia are more complicated than first appears in the surface notation, as we will explore
 further in the {doc}`introduction to types lecture <../getting_started_julia/introduction_to_types>`.
 
 ### Elementwise Operations
@@ -890,7 +890,7 @@ Julia provides standard mathematical functions such as `log`, `exp`, `sin`, etc.
 log(1.0)
 ```
 
-By default, these functions act *elementwise* on arrays
+To apply these functions *elementwise* to arrays, broadcast them with a `.`
 
 ```{code-cell} julia
 log.(1:4)
@@ -988,7 +988,7 @@ As well as **named tuples**, which extend tuples with names for each argument.
 
 ```{code-cell} julia
 t = (; val1 = 1.0, val2 = "test") # ; is optional but good form
-t.val1      # access by index
+t.val1      # access by name
 println("val1 = $(t.val1) and val2 = $(t.val2)") # access by name
 (; val1, val2) = t  # unpacking notation (note the ;)
 println("val1 = $val1 and val2 = $val2")
@@ -1036,7 +1036,7 @@ end
 ```
 
 For alternative approaches:
-- An alternative approach, defining a new type using `struct` tends to be more prone to accidental misuse, leads to a great deal of boilerplate code, and requires a julia restart after every update.
+- An alternative approach, defining a new type using `struct` tends to be more prone to accidental misuse and leads to a great deal of boilerplate code.
 - You can also use the `@with_kw` in the `Parameters.jl` package, which automatically creates a function.  e.g., `param_gen = @with_kw (alpha = 0.1, beta = 0.2)` would be roughly equivalent to the above.
 
 ## Nothing, Missing, and Unions
@@ -1272,7 +1272,7 @@ f(x) = x^2
 
 The purpose of this is to ensure that failures do not silently fail and provide meaningless numerical results.
 
-This even applies for the comparison of values, which
+This even applies for the comparison of values
 
 ```{code-cell} julia
 x = missing
@@ -1397,7 +1397,7 @@ $$
 * Simulate $N=200$ paths of the stochastic process above to the $T$,
   for each $\theta \in \Theta$, where we refer to an element of a particular
   simulation as $y^n_t$.
-* Overlay plots a histogram of the stationary distribution of the final
+* Overlay histograms of the stationary distribution of the final
   $y^n_T$ for each $\theta \in \Theta$.  Hint: pass `alpha`
   to a plot to make it transparent (e.g. `histogram(vals, alpha = 0.5)`) or
   use `stephist(vals)` to show just the step function for the histogram.
