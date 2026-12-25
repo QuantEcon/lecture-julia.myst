@@ -51,7 +51,7 @@ Understanding them will help you
 
 From *Mathematics to Generic Programming* {cite}`stepanov-mathematics2014`
 
-> Generic programming is an approach to programming that focuses on designing algorithms and data structures so that they work in the most general setting without loss of efficiency... Generic programming is more of an *attitude* toward programming than a particular set of tools.
+> Generic programming is an approach to programming that focuses on designing algorithms and data structures so that they work in the most general setting without loss of efficiency... But generic programming itself is more of an *attitude* toward programming than a particular set of tools.
 
 In that sense, it is important to think of generic programming as an interactive approach to uncover generality without compromising performance rather than as a set of rules.
 
@@ -530,7 +530,7 @@ In this case, if you look at the generic function to get the hypotenuse, `hypot`
 
 That function, in turn, relies on the underlying `abs` for the type of `real(z)`.
 
-This would dispatch to the appropriate `abs` for the type
+The `abs` function itself dispatches to the appropriate method for the type
 
 ```{code-cell} julia
 @which abs(1.0)
@@ -649,7 +649,7 @@ isless(1.0, 2.0)  # applied to two floats
 @which isless(1.0, 2.0)
 ```
 
-Note that the reason  `Float64 <: Real` calls this implementation rather than the one given above, is that `Float64 <: Real`, and Julia chooses the most specialized implementation for each function.
+Note that the reason `isless(1.0, 2.0)` calls this implementation rather than the one given above is that `Float64 <: Union{Float16, Float32, Float64} <: Real`, and Julia chooses the most specialized implementation for each function.
 
 The specialized implementations are often more subtle than you may realize due to [floating point arithmetic](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html), [underflow](https://en.wikipedia.org/wiki/Arithmetic_underflow), etc.
 

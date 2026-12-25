@@ -491,7 +491,7 @@ random variable, the distribution of $Y_n$ will smooth out into a bell
 shaped curve.
 
 The next figure shows this process for $X_i \sim f$, where $f$ was
-specified as the convex combination of three different beta densities.
+specified as the convex combination of three shifted beta densities.
 
 (Taking a convex combination is an easy way to produce an irregular shape for $f$)
 
@@ -883,13 +883,14 @@ Our solution is as follows
 function exercise2(; n = 250, k = 50_000, dw = Uniform(-1, 1), du = Uniform(-2, 2))
     vw = var(dw)
     vu = var(du)
+    mu = [mean(dw) mean(dw)+mean(du)]
     Sigma = [vw vw
              vw vw+vu]
     Q = inv(sqrt(Sigma))
     function generate_data(dw, du, n)
         dw = rand(dw, n)
         X = [dw dw + rand(du, n)]
-        return sqrt(n) * mean(X, dims = 1)
+        return sqrt(n) * (mean(X, dims = 1) - mu)
     end
     X = mapreduce(x -> generate_data(dw, du, n), vcat, 1:k)
     X = Q * X'

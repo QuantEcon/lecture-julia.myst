@@ -927,11 +927,10 @@ The most important thing to avoid is excess allocations, which usually occur due
 temporary vectors and matrices when they are not necessary.  Sometimes those extra temporary values
 can cause enormous degradations in performance.
 
-However, caution is suggested since
-excess allocations are never relevant for scalar values, and allocations frequently create faster code for
-smaller matrices/vectors since it can lead to better [cache locality](https://en.wikipedia.org/wiki/Locality_of_reference).
+However, caution is suggested since allocations frequently create faster code for
+smaller matrices/vectors since they can lead to better [cache locality](https://en.wikipedia.org/wiki/Locality_of_reference).
 
-To see this, a convenient tool is the benchmarking
+To see the effect of allocations, a convenient tool is benchmarking
 
 ```{code-cell} julia
 A = rand(10, 10)

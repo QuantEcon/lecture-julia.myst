@@ -57,7 +57,7 @@ This lecture covers the key points.
 
 ### Requirements
 
-You should read our {doc}`earlier lecture <../more_julia/generic_programming>` on types, methods and multiple dispatch before this one.
+You should read our {doc}`earlier lecture <../getting_started_julia/introduction_to_types>` on types, methods and multiple dispatch before this one.
 
 
 ```{code-cell} julia
