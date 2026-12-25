@@ -217,7 +217,7 @@ U = UpperTriangular(rand(N, N))
 L = U'
 ```
 
-But the product is fully dense (e.g., think of a Cholesky multiplied by itself to produce a covariance matrix)
+But the product is fully dense (e.g., think of a Cholesky factor multiplied by its transpose to produce a covariance matrix)
 
 ```{code-cell} julia
 L * U
@@ -338,7 +338,7 @@ For a general dense matrix without any other structure (i.e., not known to be sy
 
 The computational order of LU decomposition itself for a dense matrix is $O(N^3)$ - the same as Gaussian elimination - but it tends
 to have a better constant term than others (e.g., half the number of operations of the QR decomposition).  For structured
-or sparse matrices, that order drops.
+or sparse matrices, that order can drop.
 
 The `factorize` function chooses a factorization based on the structure of a given matrix.
 

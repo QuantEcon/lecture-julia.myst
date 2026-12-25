@@ -202,7 +202,7 @@ Let's now illustrate the classical IID law of large numbers using simulation.
 In particular, we aim to generate some sequences of IID random variables and plot the evolution
 of $\bar X_n$ as $n$ increases.
 
-Below is a figure that does just this (as usual, you can click on it to expand it).
+Below is a figure that does just this.
 
 It shows IID observations from three different distributions and plots $\bar X_n$ against $n$ in each case.
 

@@ -49,7 +49,7 @@ Understanding them will help you
 
 ### Generic Programming is an Attitude
 
-From *Mathematics to Generic Programming* {cite}`stepanov-mathematics2014`
+In *From Mathematics to Generic Programming* {cite}`stepanov-mathematics2014`
 
 > Generic programming is an approach to programming that focuses on designing algorithms and data structures so that they work in the most general setting without loss of efficiency... But generic programming itself is more of an *attitude* toward programming than a particular set of tools.
 
@@ -582,8 +582,6 @@ These operations are implemented in any subtype of `Real` through
 
 > 
 
-We have already shown these with the `Float64` and `BigFloat`.
-
 To show this for the `Rational` number type, where `a // b` constructs a rational number $\frac{a}{b}$
 
 ```{code-cell} julia
@@ -712,7 +710,7 @@ The tree structure has worked well for the above examples, but it doesn't allow 
 For example, a semi-group type would be useful for writing generic code (e.g.
 continuous-time solutions for ODEs and matrix-free methods), but cannot be
 implemented rigorously since the `Matrix` type is a semi-group as well
-as an `AbstractArray`, but not all semi-groups are `AbstractArray` s.
+as an `AbstractArray`, but not all semi-groups are `AbstractArray`s.
 
 The main way to implement this in a generic language is with a design approach called "traits".
 
@@ -767,7 +765,7 @@ and then implement the function `Base.iterate(S::UniformTrapezoidal, state=1)`.
 
 ### Exercise 1b (Advanced)
 
-Make the `UniformTrapezoidal` type operate as an array with [interface definition for AbstractArray](https://docs.julialang.org/en/v1/manual/interfaces/#man-interface-array-1).  With this, you should be able to use `ω[2]` or `length(ω)` to access the quadrature weights.
+Make the `UniformTrapezoidal` type operate as an array with [interface definition for AbstractArray](https://docs.julialang.org/en/v1/manual/interfaces/#man-interface-array-1).  With this, you should be able to use `ω[2]` or `length(ω)`.
 
 ### Exercise 2 (Advanced)
 
