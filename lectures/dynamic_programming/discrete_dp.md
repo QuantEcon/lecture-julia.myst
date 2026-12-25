@@ -122,7 +122,7 @@ In particular, a stationary Markov policy is a map $\sigma$ from states to actio
 
 It is known that, for any arbitrary policy, there exists a stationary Markov policy that dominates it at least weakly.
 
-* See section 5.5 of {cite}`puterman2005` for discussion and proofs.
+* See sections 5.5 and 6.2 of {cite}`puterman2005` for discussion and proofs.
 
 In what follows, stationary Markov policies are referred to simply as policies.
 
@@ -786,7 +786,7 @@ end
 In the {doc}`stochastic optimal growth lecture <../dynamic_programming/optgrowth>`, we solve a
 {ref}`benchmark model <benchmark_growth_mod>` that has an analytical solution to check we could replicate it numerically.
 
-The exercise is to replicate this solution using the discrete DP methods above.
+The exercise is to replicate this solution in the special case without shocks, using the discrete DP methods above.
 
 ## Solutions
 
@@ -794,8 +794,7 @@ These were written jointly by Max Huber and Daisuke Oyama.
 
 ### Setup
 
-Details of the model can be found in {doc}`the
-lecture <optgrowth>`.
+This is the model of {doc}`the lecture <optgrowth>` without shocks, with capital $k$ as the state, so that output is $y = f(k)$.
 We let $f(k) = k^{\alpha}$ with $\alpha = 0.65$,
 $u(c) = \log c$, and $\beta = 0.95$.
 
@@ -1071,7 +1070,7 @@ n = 35
 ws = []
 colors = []
 w = w_init
-for i in 0:(n - 1)
+for i in 1:n
     w = bellman_operator(ddp, w).v
     push!(ws, w)
     push!(colors, RGBA(0, 0, 0, i / n))
@@ -1239,7 +1238,7 @@ The function `policy_iteration` runs as follows
 1. Compute the value $v_{\sigma^i}$ by solving
    the equation $v = T_{\sigma^i} v$.
 1. Compute a $v_{\sigma^i}$-greedy policy
-   $\sigma^{i+1}$.
+   $\sigma^{i+1}$, with ties going to the first maximizing action.
 1. If $\sigma^{i+1} = \sigma^i$, then return $v_{\sigma^i}$
    and $\sigma^{i+1}$; otherwise, set $i = i + 1$ and go to
    step 2.

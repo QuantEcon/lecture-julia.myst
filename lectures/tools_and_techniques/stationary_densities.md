@@ -424,7 +424,7 @@ In fact much stronger convergence results are true (see, for example, <a href=/_
 ```
 
 ```{only} latex
-In fact much stronger convergence results are true (see, for example, [this paper](https://lectures.quantecon.org/_downloads/ECTA6180.pdf)).
+In fact much stronger convergence results are true (see, for example, [this paper](https://julia.quantecon.org/_static/pdfs/ECTA6180.pdf)).
 ```
 
 ### Implementation
@@ -539,7 +539,7 @@ We can, however, construct a fairly general theory using distribution functions.
 
 ### Example and Definitions
 
-To illustrate the issues, recall that Hopenhayn and Rogerson {cite}`HopenhaynRogerson1993` study a model of firm dynamics where individual firm productivity follows the exogenous process
+To illustrate the issues, suppose that the productivity of a firm follows the exogenous process
 
 $$
 X_{t+1} = a + \rho X_t + \xi_{t+1},
@@ -549,7 +549,7 @@ $$
 
 As is, this fits into the density case we treated above.
 
-However, the authors wanted this process to take values in $[0, 1]$, so they added boundaries at the end points 0 and 1.
+However, suppose that we want this process to take values in $[0, 1]$, so we add boundaries at the end points 0 and 1.
 
 One way to write this is
 

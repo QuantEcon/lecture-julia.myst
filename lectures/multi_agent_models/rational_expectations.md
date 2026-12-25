@@ -179,7 +179,7 @@ We formulate a rational expectations equilibrium in terms of a fixed point of an
 (ree_ce)=
 ### Competitive Equilibrium with Adjustment Costs
 
-```{index} single: Rational Expectations Equilibrium; Competitive Equilbrium (w. Adjustment Costs)
+```{index} single: Rational Expectations Equilibrium; Competitive Equilibrium (w. Adjustment Costs)
 ```
 
 To illustrate, consider a collection of $n$ firms producing a homogeneous good that is sold in a competitive market.
@@ -228,7 +228,7 @@ Regarding the parameters,
 * $\beta \in (0,1)$ is a discount factor
 * $\gamma > 0$ measures the cost of adjusting the rate of output
 
-Regarding timing, the firm observes $p_t$ and $y_t$ when it chooses $y_{t+1}$ at at time $t$.
+Regarding timing, the firm observes $p_t$ and $y_t$ when it chooses $y_{t+1}$ at time $t$.
 
 To state the firm's optimization problem completely requires that we specify dynamics for all state variables.
 

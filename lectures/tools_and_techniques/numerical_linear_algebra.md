@@ -191,7 +191,7 @@ benchmark_solve(A_sparse, b)
 benchmark_solve(A_dense, b);
 ```
 
-This example shows what is at stake:  using a structured tridiagonal matrix may be about 20 times faster than using a sparse matrix, which is in turn about 20 times faster than
+This example shows what is at stake:  using a structured tridiagonal matrix may be more than an order of magnitude faster than using a sparse matrix, which is in turn more than an order of magnitude faster than
 using a dense matrix.
 
 In fact, the difference becomes more extreme as the matrices grow.  Solving a tridiagonal system is $O(N)$, while that of a dense matrix without any structure is $O(N^3)$.  The complexity of a sparse solution is more complicated, and scales in part by `nnz(A)`, i.e., the number of nonzeros.

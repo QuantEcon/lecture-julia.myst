@@ -1181,7 +1181,7 @@ One way to start thinking about the problem is to consider what would happen
 if $\gamma = 0$.
 
 Without adjustment costs there is no intertemporal trade-off, so the
-monopolist will choose output to maximize current profit in each period.
+monopolist will choose output to maximize expected profit in each period.
 
 It's not difficult to show that profit-maximizing output is
 

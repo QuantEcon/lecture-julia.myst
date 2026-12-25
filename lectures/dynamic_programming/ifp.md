@@ -48,7 +48,7 @@ Our presentation of the model will be relatively brief.
 
 ```{only} latex
 * For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of all mathematical results stated below can be found in [this paper](https://lectures.quantecon.org/_downloads/pi2.pdf)
+* Proofs of all mathematical results stated below can be found in [this paper](https://julia.quantecon.org/_static/pdfs/pi2.pdf)
 ```
 
 To solve the model we will use Euler equation based time iteration, similar to {doc}`this lecture <../dynamic_programming/coleman_policy_iter>`.
@@ -190,7 +190,7 @@ Given our assumptions, it is <a href=/_static/pdfs/pi2.pdf download>known</a> th
 ```
 
 ```{only} latex
-Given our assumptions, it is [known](https://lectures.quantecon.org/_downloads/pi2.pdf) that
+Given our assumptions, it is [known](https://julia.quantecon.org/_static/pdfs/pi2.pdf) that
 ```
 
 1. For each $(a,z) \in S$, a unique optimal consumption path from $(a,z)$ exists.
@@ -292,7 +292,7 @@ It is <a href=/_static/pdfs/pi2.pdf download>known</a> that
 ```
 
 ```{only} latex
-It is [known](https://lectures.quantecon.org/_downloads/pi2.pdf) that
+It is [known](https://julia.quantecon.org/_static/pdfs/pi2.pdf) that
 ```
 
 * $K$ is a contraction mapping on $\mathscr{C}$ under the metric
@@ -319,7 +319,7 @@ the unique optimal path from $(a_0,z_0) \in S$.
 ```
 
 ```{only} latex
-In particular, it [can be shown](https://lectures.quantecon.org/_downloads/pi2.pdf) that the path $\{c_t\}$
+In particular, it [can be shown](https://julia.quantecon.org/_static/pdfs/pi2.pdf) that the path $\{c_t\}$
 generated from $(a_0,z_0) \in S$ using policy function $c^*$ is
 the unique optimal path from $(a_0,z_0) \in S$.
 ```

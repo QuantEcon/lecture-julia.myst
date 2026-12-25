@@ -932,7 +932,7 @@ rank(A)
 
 ## Ranges
 
-As with many other types, a `Range` can act as a vector.
+As with many other types, a range can act as a vector.
 
 ```{code-cell} julia
 a = 10:12        # a range, equivalent to 10:1:12

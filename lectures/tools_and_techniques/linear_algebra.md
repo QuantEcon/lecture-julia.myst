@@ -822,7 +822,7 @@ chapter 3 of <a href=/_static/pdfs/course_notes.pdf download>these notes</a>
 
 ```{only} latex
 The solution is known to be $\hat x = (A'A)^{-1}A'y$ --- see for example
-chapter 3 of [these notes](https://lectures.quantecon.org/_downloads/course_notes.pdf)
+chapter 3 of [these notes](https://julia.quantecon.org/_static/pdfs/course_notes.pdf)
 ```
 
 ### More Columns than Rows

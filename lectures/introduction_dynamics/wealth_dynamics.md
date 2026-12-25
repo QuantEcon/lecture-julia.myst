@@ -254,7 +254,7 @@ L = similar(v) # preallocate of same type, size
 
 Depending on your system, this may only be slightly faster, but it has no allocations.
 
-This benefit is only felt if we are reusing the same `L` in repeated calls.  If we need to allocate (e.g. a `L = similar(v)`) each time, then there is no benefit.
+This benefit is only felt if we are reusing the same `L` in repeated calls.
 % ```{code-cell} julia
 % n = 1000
 % a = 2
@@ -355,7 +355,7 @@ function wealth_dynamics_model(; # all named arguments
     exp_z_mean = exp(z_mean + z_var / 2)
     R_mean = c_r * exp_z_mean + exp(mu_r + sigma_r^2 / 2)
     y_mean = c_y * exp_z_mean + exp(mu_y + sigma_y^2 / 2)
-    alpha = R_mean * s_0 # mean wealth does not diverge if alpha < 1
+    alpha = R_mean * s_0 # wealth does not diverge if alpha < 1
 
     # Distributions
     z_stationary_dist = Normal(z_mean, sqrt(z_var))
@@ -577,10 +577,6 @@ end
 ```
 
 Similarly, the Gini coefficient shows that greater volatility increases inequality.
-
-The Gini coefficient approaches 1 (i.e., perfect inequality) as $\sigma_r$ approaches roughly $0.546$, fixing the other parameters at their default values.
-
-At that point the condition $\alpha := s_0 \mathbb E[R_t] < 1$ begins to fail because high volatility increases the mean rate of return, and mean wealth diverges.
 
 ### Loops and Vectorization
 

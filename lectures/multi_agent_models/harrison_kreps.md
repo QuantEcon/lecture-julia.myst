@@ -292,7 +292,7 @@ These equations imply that the equilibrium price vector is
 = \beta [I - \beta P_h]^{-1} P_h \begin{bmatrix} 0 \cr 1 \end{bmatrix}
 ```
 
-The first two rows of of the table report $p_a(s)$ and $p_b(s)$.
+The first two rows of the table report $p_a(s)$ and $p_b(s)$.
 
 Here's a function that can be used to compute these values
 
@@ -437,7 +437,7 @@ function price_optimistic_beliefs(transitions,
         temp = max.([(q * p_old) + (q * dividend_payoff) for q in transitions]...)
         p_new = beta * temp
 
-        # If we succed in converging, break out of for loop
+        # If we succeed in converging, break out of for loop
         if maximum(sqrt, ((p_new - p_old) .^ 2)) < tol
             break
         end
@@ -501,7 +501,7 @@ function price_pessimistic_beliefs(transitions, dividend_payoff; beta = 0.75,
         temp = min.([(q * p_old) + (q * dividend_payoff) for q in transitions]...)
         p_new = beta * temp
 
-        # If we succed in converging, break out of for loop
+        # If we succeed in converging, break out of for loop
         if maximum(sqrt, ((p_new - p_old) .^ 2)) < tol
             break
         end
@@ -517,7 +517,7 @@ end
 
 Scheinkman stresses these features of the Harrison-Kreps model:
 
-* Compared to the homogeneous beliefs setting leading to the pricing formula, high volume occurs when the Harrison-Kreps pricing formula prevails.
+* High volume occurs when the Harrison-Kreps pricing formula {eq}`hakr2` prevails.
 
 Type $a$ investors sell the entire stock of the asset to type $b$ investors every time the state switches from $s_t =0$ to $s_t =1$.
 

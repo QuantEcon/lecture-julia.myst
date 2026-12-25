@@ -33,7 +33,7 @@ This lecture describes a rational expectations version of the famous permanent i
 
 Robert Hall cast Friedman's model within a linear-quadratic setting {cite}`Hall1978`.
 
-Like Hall, we formulate an infinite-horizon linear-quadratic savings problem.
+We formulate an infinite-horizon linear-quadratic savings problem.
 
 We use the model as a vehicle for illustrating
 
@@ -140,7 +140,7 @@ The consumer also faces initial conditions $b_0$ and $y_0$, which can be fixed o
 
 ### Assumptions
 
-For the remainder of this lecture, we follow Friedman and Hall in assuming that $(1 + r)^{-1} = \beta$.
+For the remainder of this lecture, we assume that $(1 + r)^{-1} = \beta$.
 
 Regarding the endowment process, we assume it has the {doc}`state-space representation <../introduction_dynamics/linear_models>`.
 
@@ -561,7 +561,7 @@ consumption by representing their dynamics in several different ways.
 
 Hall {cite}`Hall1978` suggested an insightful way to summarize the implications of LQ permanent income theory.
 
-First, to represent the solution for $b_t$, shift {eq}`sprob8` forward one period and eliminate $b_{t+1}$ by using {eq}`sprob2` to obtain
+First, shift {eq}`sprob8` forward one period and eliminate $b_{t+1}$ by using {eq}`sprob2` to obtain
 
 $$
 c_{t+1} = (1-\beta)\sum_{j=0}^\infty \beta^j  \mathbb{E}_{t+1} [y_{t+j+1}] - (1-\beta) \left[ \beta^{-1} (c_t + b_t - y_t) \right]
@@ -963,7 +963,7 @@ According to equation {eq}`incomemaar`, the first difference of income is a firs
 
 Equation  {eq}`consexample2` asserts that the first difference of consumption is iid.
 
-Application of formula to this example shows that
+Application of the formula for debt in {eq}`pi_ssr` to this example shows that
 
 ```{math}
 :label: consexample1b

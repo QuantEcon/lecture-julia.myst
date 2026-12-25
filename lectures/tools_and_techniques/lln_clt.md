@@ -255,7 +255,7 @@ distributions = [TDist(10), Beta(2, 2), Gamma(5, 2), Poisson(4), LogNormal(0.5),
     Exponential(1)]
 ```
 
-Here is in an example for the standard normal distribution
+Here is an example for the standard normal distribution
 
 ```{code-cell} julia
 ksl(Normal())

@@ -127,7 +127,7 @@ cond(A)
 ```
 
 has a condition number of order `1E6` - and hence (taking the base-10 log) you would expect to be introducing numerical errors of about 6 significant digits if you
-are not careful.  For example, note that the inverse has both extremely large and extremely small negative numbers
+are not careful.  For example, note that the inverse has both large positive and large negative entries
 
 ```{code-cell} julia
 inv(A)
@@ -398,7 +398,7 @@ To summarize:
 
 1. Check the condition number on systems you suspect might be ill-conditioned (based on intuition of collinearity).
 1. If you are working with ill-conditioned matrices, be especially careful not to take the inverse or multiply by the transpose.
-1. Avoid a monomial polynomial basis.  Instead, use polynomials (e.g., Chebyshev or Lagrange) orthogonal under an appropriate inner product, or use a non-global basis such as cubic splines.
+1. Avoid a monomial polynomial basis.  Instead, use polynomials (e.g., Chebyshev or Legendre) orthogonal under an appropriate inner product, or use a non-global basis such as cubic splines.
 1. If possible, avoid using a uniform grid for interpolation and approximation, and choose nodes appropriate for the basis.
 
 However, sometimes you can't avoid ill-conditioned matrices. This is especially common with discretization of PDEs and with linear least squares.
@@ -542,7 +542,7 @@ With this, after 40 iterations we see that the error is in the order of `1E-2`
 
 ### Other Stationary Methods
 
-In practice, there are many methods that are better than Jacobi iteration. For example [Gauss-Siedel](https://en.wikipedia.org/wiki/Gauss%E2%80%93Seidel_method)., which
+In practice, there are many methods that are better than Jacobi iteration. One example is [Gauss-Seidel](https://en.wikipedia.org/wiki/Gauss%E2%80%93Seidel_method), which
 splits the matrix $A = L + U$ into a lower-triangular matrix $L$ and an upper-triangular matrix $U$ without the diagonal.
 
 The iteration becomes
@@ -676,7 +676,7 @@ A left-preconditioner instead solves $P^{-1} A x = P^{-1} b$, and is passed to t
 There are all sorts of preconditioners, and they are specific to the particular problem at hand. The key features are that they have convenient (and lower-order!) ways to solve the
 resulting system and they lower the condition number of the matrix.  To see this in action, we can look at a simple preconditioner.
 
-The diagonal precondition is simply `P = Diagonal(A)`.  Depending on the matrix, this can change the condition number a little or a lot.
+The diagonal preconditioner is simply `P = Diagonal(A)`.  Depending on the matrix, this can change the condition number a little or a lot.
 
 ```{code-cell} julia
 AP = A * inv(Diagonal(A))
@@ -772,7 +772,7 @@ Keep in mind to consider the cost of the preconditioning process in your problem
 
 ### Matrix-Free Methods
 
-First, lets use a Krylov method to solve our simple valuation problem
+First, let's use a Krylov method to solve our simple valuation problem
 
 ```{code-cell} julia
 alpha = 0.1
@@ -1250,8 +1250,8 @@ Given this profit function, we can write the simple Bellman equation in our stan
 
 ```{code-cell} julia
 function r_vec(p)
-    z = (1:(p.M)) .^ 2  # payoffs per type m
-    r = [0.5 * dot(ind.I, z) for ind in CartesianIndices(p.shape)]
+    z = 0.5 .* (1:(p.M)) .^ 2  # payoffs per type m
+    r = [dot(ind.I, z) for ind in CartesianIndices(p.shape)]
     return reshape(r, p.N^p.M)  # return as a vector
 end
 @show typeof(r_vec(p))

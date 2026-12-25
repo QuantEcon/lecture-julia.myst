@@ -243,7 +243,7 @@ b_{t+1}(\bar s_j \,|\, s_t = \bar s_i) = b(\bar s_j) ,
         \quad i=1,2; \;\; j= 1,2
 ```
 
-so that the amount borrowed today turns out to depend only on *tomorrow's* Markov state. (Why is this is a plausible guess?).
+so that the amount borrowed today turns out to depend only on *tomorrow's* Markov state. (Why is this a plausible guess?).
 
 To determine $\bar c$, we shall pursue the implications of the consumer's budget constraints in each Markov state today and  our guess {eq}`eq_guess` about the consumer's debt level choices.
 
@@ -464,7 +464,7 @@ c_t + b_t = y_t + \beta b_{t+1}, \quad t \geq 0
 $$
 
 where $\beta$ is the price at time $t$ of a risk-free claim
-on one unit of time consumption at time $t+1$.
+on one unit of consumption at time $t+1$.
 
 First-order conditions for the consumer's  problem are
 
@@ -788,7 +788,7 @@ end
 
 ### Explanation
 
-In this example, the government always purchase $0$ units of the
+In this example, the government always purchases $0$ units of the
 Arrow security that pays off in peace time (Markov state $1$).
 
 But it purchases a positive amount of the security that pays off in war
@@ -840,20 +840,20 @@ $$
 where $x_t$ is an $n \times 1$ vector and $w_{t+1} \sim {\cal N}(0,I)$ is IID over time.
 
 Again, as a counterpart of the Hall-Barro assumption that the risk-free
-gross interest rate is $\beta^{-1}$, we assume the scaled prices
+gross interest rate is $\beta^{-1}$, we assume the prices
 of one-period ahead Arrow securities are
 
 ```{math}
 :label: cs_14
 
-p_{t+1}(x_{t+1} \,|\, x_t) = \beta \phi(x_{t+1} \,|\, A x_t, CC')
+p_{t+1}(d x_{t+1} \,|\, x_t) = \beta \phi(d x_{t+1} \,|\, A x_t, CC')
 ```
 
 where $\phi(\cdot \,|\, \mu, \Sigma)$ is a multivariate Gaussian
 distribution with mean vector $\mu$ and covariance matrix
 $\Sigma$.
 
-Let $b(x_{t+1})$ be a vector of state-contingent debt due at $t+1$
+Let $b(x_{t+1})$ be state-contingent debt due at $t+1$
 as a function of the $t+1$ state $x_{t+1}$.
 
 Using the pricing function assumed in {eq}`cs_14`, the value at
@@ -993,7 +993,7 @@ plot!(plt_debt, 0:(N_simul - 1), y_hist_com, label = "Income",
       lw = 2, alpha = 0.6, linestyle = :dash)
 hline!(plt_debt, [0], color = :black, linestyle = :dash, lw = 2, label = "")
 plot(plt_cons, plt_debt, layout = (1, 2), size = (800, 400))
-plot!(legend = :bottomleft)
+plot!(legend = :right)
 ```
 
 ```{code-cell} julia

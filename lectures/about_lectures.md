@@ -63,7 +63,7 @@ much more fragile and rudimentary than Matlab.
 
 Thankfully, with the v1.x release of Julia the fragility no longer applies to the language itself - now stable and
 carefully managed for [version compatibility](https://semver.org/).  However, casual users should
-not expect the development tools to quite as stable, or to be comparable to Matlab.
+not expect the development tools to be quite as stable, or to be comparable to Matlab.
 
 Nevertheless, the end-result will always be elegant and grounded in mathematical notation and abstractions.
 
@@ -76,7 +76,7 @@ The advantages of the language itself show clearly in the high quality packages,
 - Differential Equations: [DifferentialEquations.jl](http://docs.juliadiffeq.org/latest/)
 - Function approximation and manipulation: [ApproxFun.jl](https://github.com/JuliaApproximation/ApproxFun.jl)
 - Interval Constraint Programming and rigorous root finding: [IntervalRootFinding.jl](https://github.com/JuliaIntervals/IntervalRootFinding.jl)
-- GPUs: [CuArrays.jl](https://github.com/JuliaGPU/CuArrays.jl)
+- GPUs: [CUDA.jl](https://github.com/JuliaGPU/CUDA.jl)
 - Linear algebra for large-systems (e.g. structured matrices, matrix-free methods, etc.): [LinearSolve.jl](https://docs.sciml.ai/LinearSolve/stable/), [BlockBandedMatrices.jl](https://github.com/JuliaMatrices/BlockBandedMatrices.jl), [InfiniteLinearAlgebra.jl](https://github.com/JuliaMatrices/InfiniteLinearAlgebra.jl), and many others
 - Automatic differentiation: [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl) and [Enzyme.jl](https://github.com/EnzymeAD/Enzyme.jl)
 

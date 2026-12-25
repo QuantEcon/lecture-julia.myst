@@ -190,7 +190,7 @@ For now we take $\{ w_t \} := \{ w_t \}_{t=1}^{\infty}$ to be deterministic --- 
 
 We also allow for *model uncertainty* on the part of the agent solving this optimization problem.
 
-In particular, the agent takes $w_t = 0$ for all $t \geq 0$ as a benchmark model, but admits the possibility that this model might be wrong.
+In particular, the agent takes $w_t = 0$ for all $t \geq 1$ as a benchmark model, but admits the possibility that this model might be wrong.
 
 As a consequence, she also considers a set of alternative models expressed in terms of  sequences $\{ w_t \}$ that are "close" to the zero sequence.
 
@@ -298,7 +298,7 @@ The operator $\mathcal B$ is the standard (i.e., non-robust) LQ Bellman operator
 Bellman equation --- see {ref}`this discussion <lq_ih>`.
 
 Under some regularity conditions (see {cite}`HansenSargent2008`), the operator $\mathcal B \circ \mathcal D$
-has a unique positive definite fixed point, which we denote below by $\hat P$.
+has a unique stabilizing fixed point, which we denote below by $\hat P$.
 
 A robust policy, indexed by $\theta$, is $u  = - \hat F x$ where
 
@@ -400,7 +400,7 @@ $$
   \right\} + \theta \eta
 $$
 
-where $\{x_t\}$ satisfied  {eq}`rob_lomf` and $\theta$ is a Lagrange multiplier on constraint {eq}`rb_dec`.
+where $\{x_t\}$ satisfies {eq}`rob_lomf` and $\theta$ is a Lagrange multiplier on constraint {eq}`rb_dec`.
 
 For the moment, let's take $\theta$ as fixed, allowing us to drop the constant $\theta \eta$ term in the objective function, and hence write the problem as
 
@@ -489,7 +489,7 @@ In particular, the lower bound on the left side of {eq}`rob_bound` is attained w
 To construct the *lower bound* on the set of values associated with all perturbations ${\mathbf w}$ satisfying the entropy constraint {eq}`rb_dec` at a  given entropy level, we proceed as follows:
 
 * For a given $\theta$, solve the minimization problem {eq}`rb_a2o`.
-* Compute the minimizer $R_\theta(x_0, F)$ and the associated entropy using {eq}`rb_pdt22`.
+* Compute the minimum $R_\theta(x_0, F)$ and the associated entropy using {eq}`rb_pdt22`.
 * Compute the lower bound on the value function $R_\theta(x_0, F) - \theta \ {\rm  ent}$ and plot it against ${\rm ent}$.
 * Repeat the preceding three steps  for a range of values of $\theta$ to trace out the lower bound.
 
@@ -549,10 +549,10 @@ The upper bound on the left side of {eq}`robboundmax` is attained when
 {\rm ent} =  \beta \sum_{t=0}^{\infty} \beta^t x_t' K(F, - \tilde \theta)' K(F, - \tilde \theta) x_t
 ```
 
-To construct the *upper bound* on the set of values associated all perturbations ${\mathbf w}$ with a given entropy we proceed much as we did for the lower bound.
+To construct the *upper bound* on the set of values associated with all perturbations ${\mathbf w}$ with a given entropy we proceed much as we did for the lower bound.
 
 * For a given $\tilde \theta$, solve the maximization problem {eq}`rba2omax`.
-* Compute the maximizer $V_{\tilde \theta}(x_0, F)$ and the associated entropy using {eq}`rbpdt223`.
+* Compute the maximum $V_{\tilde \theta}(x_0, F)$ and the associated entropy using {eq}`rbpdt223`.
 * Compute the upper bound on the value function $V_{\tilde \theta}(x_0, F) + \tilde \theta \ {\rm ent}$ and plot it against ${\rm ent}$.
 * Repeat the preceding three steps  for a range of values of $\tilde \theta$ to trace out the upper bound.
 

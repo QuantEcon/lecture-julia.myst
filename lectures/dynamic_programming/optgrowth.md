@@ -453,7 +453,7 @@ One good choice from both respects is continuous piecewise linear interpolation 
 ```
 
 ```{only} latex
-One good choice from both respects is continuous piecewise linear interpolation (see [this paper](https://lectures.quantecon.org/_downloads/3ndp.pdf) for further discussion).
+One good choice from both respects is continuous piecewise linear interpolation (see [this paper](https://julia.quantecon.org/_static/pdfs/3ndp.pdf) for further discussion).
 ```
 
 The next figure illustrates piecewise linear interpolation of an arbitrary function on grid points $0, 0.2, 0.4, 0.6, 0.8, 1$.

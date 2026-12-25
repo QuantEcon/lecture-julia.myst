@@ -494,7 +494,7 @@ As with $\mu_0$, the matrix $\Sigma_0$ is a primitive given in {eq}`st_space_rep
 As a matter of terminology, we will sometimes call
 
 * $\mu_t$ the *unconditional mean*  of $x_t$
-* $\Sigma_t$ the *unconditional variance-convariance matrix*  of $x_t$
+* $\Sigma_t$ the *unconditional variance-covariance matrix*  of $x_t$
 
 This is to distinguish $\mu_t$ and $\Sigma_t$ from related objects that use conditioning
 information, to be defined below.
@@ -841,11 +841,11 @@ $$
 regardless of the initial conditions $\mu_0$ and $\Sigma_0$.
 
 ```{only} html
-This is the *globally stable case* --- see <a href=/_static/pdfs/iteration_notes.pdf download>these notes</a> for more a theoretical treatment
+This is the *globally stable case* --- see <a href=/_static/pdfs/iteration_notes.pdf download>these notes</a> for a more theoretical treatment
 ```
 
 ```{only} latex
-This is the *globally stable case* --- see [these notes](https://lectures.quantecon.org/_downloads/iteration_notes.pdf) for more a theoretical treatment
+This is the *globally stable case* --- see [these notes](https://julia.quantecon.org/_static/pdfs/iteration_notes.pdf) for a more theoretical treatment
 ```
 
 However, global stability is more than we need for stationary solutions, and often more than we want.

@@ -33,7 +33,7 @@ We begin by discussing an example of a Bewley model due to <a href=/_static/pdfs
 ```
 
 ```{only} latex
-We begin by discussing an example of a Bewley model due to [Rao Aiyagari](https://lectures.quantecon.org/_downloads/aiyagari_obit.pdf).
+We begin by discussing an example of a Bewley model due to [Rao Aiyagari](https://julia.quantecon.org/_static/pdfs/aiyagari_obit.pdf).
 ```
 
 The model features

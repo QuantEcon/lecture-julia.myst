@@ -511,8 +511,6 @@ tags: [remove-cell]
 end
 ```
 
-Running the code produces the following output.
-
 One way to see that $F_1$ is indeed optimal for firm 1 taking $F_2$ as given is to solve firm 1's problem as a single-agent LQ problem.
 
 In particular, let's take F2 as computed above, plug it into {eq}`eq_mpe_p1p` and {eq}`eq_mpe_p1d` to get firm 1's problem and solve its Riccati equation using `ared` from MatrixEquations.jl, as in {doc}`the LQ lecture <../dynamic_programming/lqcontrol>`.

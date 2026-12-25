@@ -525,7 +525,7 @@ you will both achieve higher performance and allow seamless use of a
 number of powerful libraries such as
 [auto-differentiation](https://github.com/JuliaDiff/ForwardDiff.jl),
 [static arrays](https://github.com/JuliaArrays/StaticArrays.jl),
-[GPUs](https://github.com/JuliaGPU/CuArrays.jl),
+[GPUs](https://github.com/JuliaGPU/CUDA.jl),
 [interval arithmetic and root finding](https://github.com/JuliaIntervals/IntervalRootFinding.jl),
 [arbitrary precision numbers](https://docs.julialang.org/en/v1/manual/integers-and-floating-point-numbers/index.html#Arbitrary-Precision-Arithmetic-1),
 and many more packages -- including ones that have not even been written yet.

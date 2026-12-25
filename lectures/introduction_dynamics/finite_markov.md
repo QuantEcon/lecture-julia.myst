@@ -211,7 +211,7 @@ The Markov chain is then constructed as discussed above.  To repeat:
 1. At time $t=0$, the $X_0$ is set to some fixed state or chosen from $\psi$.
 1. At each subsequent time $t$, the new state $X_{t+1}$ is drawn from $P(X_t, \cdot)$.
 
-In order to implement this simulation procedure, we need a method for generating draws from a discrete distributions.
+In order to implement this simulation procedure, we need a method for generating draws from a discrete distribution.
 
 For this task we'll use a Categorical random variable (i.e. a discrete random variable with assigned probabilities)
 
@@ -489,7 +489,10 @@ function period(P; max_iter = 200)
     n = size(P, 1)
     p = 1
     for s in 1:n
-        p = lcm(p, state_period(P, s; max_iter = max_iter))
+        d = state_period(P, s; max_iter = max_iter)
+        if d > 0  # skip states that never return
+            p = lcm(p, d)
+        end
     end
     return p
 end
@@ -508,7 +511,7 @@ function stationary_distributions(P)
 end
 ```
 `transition_graph` converts a transition matrix into a `DiGraph` so that we can use graph connectivity tools; Graphs.jl does not ship a dedicated helper for stochastic matrices, but the conversion is just adding directed edges wherever $P_{ij} > 0$.
-The `state_period` routine returns the greatest common divisor of all return times to a given state (computed up to `max_iter`), mirroring the definition in, e.g., the [periodicity entry on Wikipedia](https://en.wikipedia.org/wiki/Markov_chain#Periodicity).
+The `state_period` routine returns the greatest common divisor of all return times to a given state (computed up to `max_iter`), mirroring the definition in, e.g., the [periodicity entry on Wikipedia](https://en.wikipedia.org/wiki/Markov_chain#Properties).
 By default the period calculation searches up to `max_iter = 200` steps; increase it if your chain has long cycles.
 
 ### Irreducibility
@@ -618,7 +621,7 @@ We'll come back to this a bit later.
 
 ### Aperiodicity
 
-Loosely speaking, a Markov chain is called periodic if it cycles in a predictible way, and aperiodic otherwise.
+Loosely speaking, a Markov chain is called periodic if it cycles in a predictable way, and aperiodic otherwise.
 
 Here's a trivial example with three states
 
@@ -735,7 +738,7 @@ There may in fact be many stationary distributions corresponding to a given stoc
 
 Since stationary distributions are long run equilibria, to get uniqueness we require that initial conditions are not infinitely persistent.
 
-Infinite persistence of initial conditions occurs if certain regions of the
+Infinite persistence of initial conditions can occur if certain regions of the
 state space cannot be accessed from other regions, which is the opposite of irreducibility.
 
 This gives some intuition for the following fundamental theorem.
@@ -874,7 +877,7 @@ end
 Here
 
 * $P$ is the stochastic matrix for recession and growth {ref}`considered above <mc_eg2>`
-* The highest red dot is an arbitrarily chosen initial probability distribution  $\psi$, represented as a vector in $\mathbb R^3$
+* The leftmost red dot is an arbitrarily chosen initial probability distribution  $\psi$, represented as a vector in $\mathbb R^3$
 * The other red dots are the distributions $\psi P^t$ for $t = 1, 2, \ldots$
 * The black dot is $\psi^*$
 

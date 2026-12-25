@@ -144,7 +144,7 @@ f(x) = x^2
 
 ## Gauss Laguerre
 
-Another quadrature scheme appropriate integrals defined on $[0,\infty]$ is Gauss Laguerre, which approximates integrals of the form $\int_0^{\infty} f(x) x^{\alpha} \exp(-x) dx \approx \sum_{n=1}^N w_n f(x_n)$.
+Another quadrature scheme appropriate for integrals defined on $[0,\infty)$ is Gauss Laguerre, which approximates integrals of the form $\int_0^{\infty} f(x) x^{\alpha} \exp(-x) dx \approx \sum_{n=1}^N w_n f(x_n)$.
 
 One application is to calculate expectations of exponential variables.  The PDF of an exponential distribution with parameter $\theta$ is $f(x;\theta) = \frac{1}{\theta}\exp(-x/\theta)$.  With a change of variables we can use Gauss Laguerre quadrature
 
@@ -193,7 +193,7 @@ f(x) = x^2 + 1
 ## High-Dimensional Integration and Monte Carlo
 
 Tensor-product Gaussian quadrature over $N$ independent shocks $X \sim \mathcal{N}(0, I_N)$ requires $K^N$ nodes (e.g., $3^N$ for 3-point Gauss–Hermite), making product grids infeasible beyond small $N$ {cite}`Judd1998`.
-For $1/N$-scaled functions $f : \mathbb{R}^N \to \mathbb{R}$, in the sense that $\mathbb{E}\|\nabla f(X)\|_2^2 = O(1/N)$ (e.g., a Lipschitz constant of $O(N^{-1/2})$), Gaussian concentration of measure implies $\mathrm{Var}(f(X)) = O(1/N)$, so even small-$M$ Monte Carlo avoids the curse of dimensionality ({cite}`vershynin2018high`, Theorem 5.2.2; {cite}`wainwright2019high`, Theorem 2.26).
+For $1/N$-scaled functions $f : \mathbb{R}^N \to \mathbb{R}$, in the sense that $\mathbb{E}\|\nabla f(X)\|_2^2 = O(1/N)$ (e.g., a Lipschitz constant of $O(N^{-1/2})$), the Gaussian Poincaré inequality $\mathrm{Var}(f(X)) \leq \mathbb{E}\|\nabla f(X)\|_2^2$ implies $\mathrm{Var}(f(X)) = O(1/N)$, so even small-$M$ Monte Carlo avoids the curse of dimensionality (see {cite}`vershynin2018high`, Theorem 5.2.2 and {cite}`wainwright2019high`, Theorem 2.26 for concentration in the Lipschitz case).
 
 Choosing between Gaussian draws and discrete cubature stencils introduces a **bias–variance tradeoff**: matching low-order coordinate sample moments cuts estimator variance from $O(N^{-1} M^{-1})$ to $O(N^{-2} M^{-1})$ for smooth functions of a coordinate average $\frac{1}{N}\sum_{n=1}^N h(x_n)$, while introducing non-vanishing bias as $M \to \infty$ (especially on non-smooth functions).
 
@@ -201,7 +201,7 @@ To estimate $\mathbb{E}[f(X)]$, stack $M$ draw vectors $X^{(1)}, \dots, X^{(M)} 
 
 * **Raw Monte Carlo (`:raw`):** draws $W_{n,m} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$; unbiased with variance $O(N^{-1} M^{-1})$ {cite}`Rust1997,glasserman2003monte`.
 * **Antithetic variates (`:antithetic`, $2 \mid M$):** draws $Z \in \mathbb{R}^{N \times (M/2)}$ with i.i.d. $\mathcal{N}(0, 1)$ entries and pairs $W = [Z \;\; -Z]$; unbiased, cancels all odd coordinate sample moments identically (exact for linear $f(X)$ even at $M = 2$), and keeps $O(N^{-1} M^{-1})$ variance on general nonlinear $f$ ({cite}`hammersley1956new`; {cite}`glasserman2003monte`, Section 4.2).
-* **Stratified Rademacher (`:rademacher`, $2 \mid M$):** draws $Z \in \{-1, +1\}^{N \times (M/2)}$ uniformly and pairs $W = [Z \;\; -Z]$; fixes coordinate sample moments 1–3 identically ($W_{n,m}^2 \equiv 1$), while adding bias from fourth-moment mismatch ($1 \neq 3$) and discrete support ({cite}`hutchinson1990stochastic`, Proposition 1; {cite}`stroud1971approximate`; {cite}`vershynin2018high`, Theorem 6.2.1).
+* **Stratified Rademacher (`:rademacher`, $2 \mid M$):** draws $Z \in \{-1, +1\}^{N \times (M/2)}$ uniformly and pairs $W = [Z \;\; -Z]$; fixes coordinate sample moments 1–3 identically ($W_{n,m}^2 \equiv 1$), while adding bias from fourth-moment mismatch ($1 \neq 3$) and discrete support ({cite}`hutchinson1990stochastic`, Proposition 1; {cite}`stroud1971approximate`).
 * **Stratified 3-point Gauss–Hermite (`:hermite3`, $6 \mid M$):** partitions $M$ into $S = M/6$ six-draw blocks over $\{-\sqrt{3}, 0, +\sqrt{3}\}$ with weights $\{1/6, 2/3, 1/6\}$, assigning every coordinate one $+\sqrt{3}$, one $-\sqrt{3}$, and four $0$s per block by placing a random $\pm\sqrt{3}$ in one of 3 slots in $Z$ and pairing $W = [Z \;\; -Z]$. This fixes coordinate sample moments 1–5 identically to $(0, 1, 0, 3, 0)$, eliminating fourth-moment bias, though bias persists when $f$ is not a low-order polynomial in each coordinate ({cite}`duersch2024projective`, Theorem 3.1; {cite}`golub1969calculation,Judd1998,mckay1979comparison`).
 
 Coordinatewise stratification across draws is essential for the $O(N^{-2} M^{-1})$ variance rate.
@@ -553,7 +553,7 @@ Let's start with the univariate case.
 We begin by creating some data points, using a sine function
 
 ```{code-cell} julia
-x = -7:7 # x points, coase grid
+x = -7:7 # x points, coarse grid
 y = sin.(x) # corresponding y points
 
 xf = -7:0.1:7        # fine grid
@@ -577,7 +577,7 @@ plot!(xf, li_spline.(xf), label = "spline")
 ### Univariate with Irregular Grid
 
 In the above, the `linear_interpolation` function uses a specialized function
-for regular grids since `x` is a `Range` type.
+for regular grids since `x` is an `AbstractRange`.
 
 For an arbitrary, irregular grid
 
@@ -662,7 +662,7 @@ $$
 d = \frac{z_N - z_1}{N-1}
 $$
 
-We associate each state $z_j$ with the interval $[z_j - d/2, z_j + d/2]$. To construct the transition matrix $P$, we calculate the probability of moving from $z_n$ to the interval associated with $z_j$.
+We associate each interior state $z_j$ with the interval $[z_j - d/2, z_j + d/2]$, and the two end states with the remaining tails. To construct the transition matrix $P$, we calculate the probability of moving from $z_n$ to the interval associated with $z_j$.
 
 Let $F$ be the CDF of the standard normal distribution.
 

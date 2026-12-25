@@ -790,7 +790,7 @@ will always be positive.
 
 We will now go back to the case of the Keynesian multiplier and plot the
 time path of $y_t$, given that consumption is a constant fraction
-of national income, and investment is fixed.
+of last period's national income, and investment is fixed.
 
 ```{code-cell} julia
 # Function that calculates a path of y
