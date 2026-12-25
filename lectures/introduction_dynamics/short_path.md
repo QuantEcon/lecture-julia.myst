@@ -115,7 +115,7 @@ Hence, if we know the function $J$, then finding the best path is almost trivial
 
 But how to find $J$?
 
-Some thought will convince you that, for every node $v$,
+Some thought will convince you that, for every node $v$ other than the destination,
 the function $J$ satisfies
 
 ```{math}
@@ -141,7 +141,7 @@ where $M$ is some large number.
 Now we use the following algorithm
 
 1. Set $n = 0$.
-1. Set $J_{n+1} (v) = \min_{w \in F_v} \{ c(v, w) + J_n(w) \}$ for all $v$.
+1. Set $J_{n+1} (v) = \min_{w \in F_v} \{ c(v, w) + J_n(w) \}$ for all $v$ other than the destination, and $J_{n+1}(v) = 0$ at the destination.
 1. If $J_{n+1}$ and $J_n$ are not equal then increment $n$, go to 2.
 
 In general, this sequence converges to $J$---the proof is omitted.

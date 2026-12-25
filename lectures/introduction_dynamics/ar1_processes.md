@@ -135,7 +135,7 @@ and $W_{t+1}$ are independent.
 
 (This follows from our assumptions and {eq}`ar1_ma`.)
 
-Given the dynamics in {eq}`ar1_ma` and initial conditions $\mu_0,
+Given the dynamics in {eq}`dyn_tm` and initial conditions $\mu_0,
 v_0$, we obtain $\mu_t, v_t$ and hence
 
 $$
@@ -453,14 +453,14 @@ function sample_moments_ar1(k, m = 100_000, mu_0 = 0.0, sigma_0 = 1.0; seed = 12
     sample_sum = 0.0
     x = mu_0 + sigma_0 * randn()
     for t in 1:m
-        sample_sum += (x - mu_star)^k
         x = a * x + b + c * randn()
+        sample_sum += (x - mu_star)^k
     end
     return sample_sum / m
 end
 
 function double_factorial(n)
-    return prod(1:2:n)
+    return prod(n:-2:1)
 end
 
 function true_moments_ar1(k)
@@ -496,8 +496,8 @@ using Test
     @test true_moments[2] ≈ 1.3157894736842108
     @test true_moments[4] ≈ 5.193905817174518
     # sample_moments are deterministic (seed=1234 inside the function)
-    @test sample_moments[2] ≈ 1.3288994594779333
-    @test sample_moments[6] ≈ 34.457207373778544
+    @test sample_moments[2] ≈ 1.3288810139592044
+    @test sample_moments[6] ≈ 34.457144174229846
 end
 ```
 
@@ -516,7 +516,7 @@ end
 ```{code-cell} julia
 function plot_kde(phi, n, plt, idx; x_min = -0.2, x_max = 1.2)
     x_data = rand(phi, n)
-    x_grid = range(-0.2, 1.2, length = 100)
+    x_grid = range(x_min, x_max, length = 100)
     c = std(x_data)
     h = 1.06 * c * n^(-1 / 5)
     plot!(plt[idx], x_grid, f.(x_grid, Ref(x_data), h), label = "estimate")
@@ -588,8 +588,7 @@ Random.seed!(42)
 n = 2000
 x_draws = rand(psi, n)
 x_draws_next = a * x_draws .+ b + c * randn(n)
-c = std(x_draws_next)
-h = 1.06 * c * n^(-1 / 5)
+h = 1.06 * std(x_draws_next) * n^(-1 / 5)
 
 x_grid = range(mu - 1, mu + 1, length = 100)
 plt = plot()
