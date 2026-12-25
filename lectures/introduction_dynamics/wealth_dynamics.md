@@ -254,7 +254,6 @@ L = similar(v) # preallocate of same type, size
 
 Depending on your system, this may only be slightly faster, but it has no allocations.
 
-This benefit is only felt if we are reusing the same `L` in repeated calls.
 % ```{code-cell} julia
 % n = 1000
 % a = 2
@@ -367,7 +366,7 @@ end
 
 ## Simulating Wealth Dynamics
 
-To implement this process, we will write a function which simulates an entire path for an agent or the wealth distribution.
+To implement this process, we will write a function which simulates an entire path for an agent.
 
 The `p` argument is a named-tuple or struct consistent with the `wealth_dynamics_model` function above.
 
@@ -440,7 +439,7 @@ f3(x) = 2.0 + ((x >= 0.0) ? x : -x)
 @show f1(1.8), f2(1.8), f3(1.8);
 ```
 
-Using this, lets rewrite our code to simplify the conditional and otherwise simulate multiple agents.
+Using this, let's rewrite our code to simplify the conditional and otherwise simulate multiple agents.
 
 ```{code-cell} julia
 function simulate_panel(N, T, p)

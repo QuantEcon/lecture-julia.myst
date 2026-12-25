@@ -74,7 +74,7 @@ We want to evaluate geometric series of two types -- infinite and finite.
 
 ### Infinite Geometric Series
 
-The first type of geometric that interests us is the infinite series
+The first type of geometric series that interests us is the infinite series
 
 $$
 1 + c + c^2 + c^3 + \cdots
@@ -779,7 +779,7 @@ tags: [remove-cell]
 end
 ```
 
-We can see that for $\frac{\partial p_0}{\partial r}<0$ as long as
+We can see that $\frac{\partial p_0}{\partial r}<0$ as long as
 $r>g$, $r>0$ and $g>0$ and $x_0$ is positive,
 so $\frac{\partial p_0}{\partial r}$ will always be negative.
 
@@ -823,7 +823,7 @@ the infinite geometric series sum of income.
 
 We now examine what will
 happen if we vary the so-called **marginal propensity to consume**,
-i.e., the fraction of income that is consumed
+i.e., the fraction of last period's income that is consumed
 
 ```{code-cell} julia
 # Changing fraction of consumption

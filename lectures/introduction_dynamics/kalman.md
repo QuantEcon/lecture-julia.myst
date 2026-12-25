@@ -647,7 +647,7 @@ T = 600
 # initialize the prior
 x_hat, Sigma = 8.0, 1.0
 
-Random.seed!(42)
+Random.seed!(456)
 z = zeros(T + 1)
 for t in 0:T
     # record the probability mass outside the interval around theta
@@ -673,7 +673,7 @@ tags: [remove-cell]
 ---
 @testset "Solution 2 Tests" begin
     @test Sigma ≈ 1 / (T + 2) # posterior variance after T + 1 signals
-    @test z[end] ≈ 0.2614180809008373
+    @test z[end] ≈ 0.014292491016111186
 end
 ```
 

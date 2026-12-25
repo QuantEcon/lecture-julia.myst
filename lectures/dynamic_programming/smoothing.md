@@ -41,18 +41,17 @@ This lecture describes two types of consumption-smoothing  and tax-smoothing mod
 Hall {cite}`Hall1978` and Barro {cite}`Barro1979` both assumed that the only asset that can be traded is a risk-free one period bond.
 
 Hall assumed an exogenous stochastic process of nonfinancial income and
-an exogenous gross interest rate on one period risk-free debt that equals
-$\beta^{-1}$, where $\beta \in (0,1)$ is also a consumer's
-intertemporal discount factor.
+an exogenous gross interest rate on one period risk-free debt that is
+constant over time.
 
 Barro {cite}`Barro1979` made an analogous assumption about the risk-free interest
 rate in a tax-smoothing model that we regard as isomorphic to Hall's
 consumption-smoothing model.
 
-We maintain Hall and Barro's assumption about the interest rate when we describe an
-incomplete markets version of our model.
+When we describe an incomplete markets version of our model, we assume that this gross interest rate equals
+$\beta^{-1}$, where $\beta \in (0,1)$ is also the consumer's intertemporal discount factor.
 
-In addition, we extend their assumption about the interest rate to an appropriate counterpart that we use in a "complete markets" model in the style of
+In addition, we extend this assumption about the interest rate to an appropriate counterpart that we use in a "complete markets" model in the style of
 Lucas and Stokey {cite}`LucasStokey1983`.
 
 While we are equally interested in consumption-smoothing and tax-smoothing
@@ -196,7 +195,7 @@ $t$ sales of the  time $t+1$ consumption good in Markov state $\bar s_j$, a sour
 
 As in the {doc}`permanent income model <../dynamic_programming/perm_income>`, we rule out Ponzi schemes, and we take $\gamma$ to be large enough that the budget constraint binds.
 
-An analogue of Hall's assumption that the one-period risk-free gross
+An analogue of the assumption that the one-period risk-free gross
 interest rate is $\beta^{-1}$ is
 
 ```{math}
@@ -214,7 +213,7 @@ $$
 \sum_j q(\bar s_j \,|\, \bar s_i) =  \sum_j \beta P_{ij} =  \beta
 $$
 
-This confirms that {eq}`cs_2` is a natural analogue of Hall's assumption about the
+This confirms that {eq}`cs_2` is a natural analogue of the assumption about the
 risk-free one-period interest rate.
 
 First-order necessary conditions for maximizing the consumer's expected utility are
@@ -480,7 +479,7 @@ For our assumed quadratic utility function this implies
 \sum_j c_{t+1,j} P_{ij} = c_{t,i}    ,
 ```
 
-which is Hall's (1978) conclusion that consumption is a martingale.
+which is Hall's (1978) conclusion that consumption is a martingale when the gross interest rate equals $\beta^{-1}$.
 
 As we saw in our first lecture on the {doc}`permanent income model <../dynamic_programming/perm_income>`, this leads to
 
@@ -839,7 +838,7 @@ $$
 
 where $x_t$ is an $n \times 1$ vector and $w_{t+1} \sim {\cal N}(0,I)$ is IID over time.
 
-Again, as a counterpart of the Hall-Barro assumption that the risk-free
+Again, as a counterpart of the assumption that the risk-free
 gross interest rate is $\beta^{-1}$, we assume the prices
 of one-period ahead Arrow securities are
 

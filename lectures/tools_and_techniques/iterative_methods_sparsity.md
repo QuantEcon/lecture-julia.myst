@@ -1161,7 +1161,7 @@ Here:
 In practice, rather than working with the $v$ as a multidimensional type, we will need to enumerate the discrete states linearly, so that we can iterate $v$ between $1$ and $\mathbf{N}$.  An especially convenient
 approach is to enumerate them in the same order as the $M$-dimensional Cartesian product of the $N$ states in the multi-dimensional array above.
 
-This can be done with the `CartesianIndices` function, which is used internally in Julia for the `eachindex` function.  For example,
+This can be done with the `CartesianIndices` function.  For example,
 
 ```{code-cell} julia
 N = 2
@@ -1174,7 +1174,7 @@ for ind in CartesianIndices(v)
 end
 ```
 
-The added benefit of this approach is that it will be the most efficient way to iterate through vectors in the implementation.
+The added benefit of this approach is that it iterates through the array in the order it is stored in memory.
 
 For the counting process with arbitrary dimensions, we will frequently be incrementing or decrementing the $m$ unit vectors of the `CartesianIndex` type with
 
@@ -1310,7 +1310,7 @@ to solve an equation with a Markov chain with 100 million possible states, which
 
 ### Markov Chain Steady State and Dynamics
 
-Recall that given an $N$-dimensional intensity matrix $Q$ of a CTMC, the evolution of the pdf from an initial condition $\psi(0)$ is the system of linear differential equations
+Recall that given an $\mathbf{N}$-dimensional intensity matrix $Q$ of a CTMC, the evolution of the pdf from an initial condition $\psi(0)$ is the system of linear differential equations
 
 $$
 \dot{\psi}(t) = Q^T \psi(t)

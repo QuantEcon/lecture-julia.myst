@@ -45,7 +45,7 @@ Many applications require directly calculating a numerical integral and calculat
 
 ### General Packages
 
-Julia's [Integrals.jl](https://github.com/SciML/Integrals.jl) provides a unified interface to many quadrature backends and is differentiable with common AD systems (e.g. Zygote, ForwardDiff, Enzyme), which can be useful when an integral appears inside an optimization or learning problem.
+Julia's [Integrals.jl](https://github.com/SciML/Integrals.jl) provides a unified interface to many quadrature backends and is differentiable with common AD systems (e.g. Zygote, ForwardDiff), which can be useful when an integral appears inside an optimization or learning problem.
 
 ### Adaptive Quadrature
 

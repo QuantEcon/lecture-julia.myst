@@ -1183,7 +1183,7 @@ if $\gamma = 0$.
 Without adjustment costs there is no intertemporal trade-off, so the
 monopolist will choose output to maximize expected profit in each period.
 
-It's not difficult to show that profit-maximizing output is
+It's not difficult to show that, given $d_t$, profit-maximizing output is
 
 $$
 \bar q_t := \frac{a_0 - c + d_t}{2 a_1}

@@ -798,7 +798,7 @@ x' (R + F'QF) x + \beta \,
 \right]
 $$
 
-To solve this we take $P_F$ to be the fixed point
+To solve this we take $P_F$ to be the stabilizing fixed point
 
 $$
 P_F = R + F'QF + \beta (A - BF)' \mathcal D(P_F) (A - BF)
@@ -824,7 +824,7 @@ computations.
 
 The code below is adapted from QuantEcon.jl's [robustlq.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/robustlq.jl) and reduces each step to an LQ problem, solved with `ared` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) as in {doc}`our earlier lecture on LQ control <../dynamic_programming/lqcontrol>`.
 
-* The triple $\hat F, \hat K, \hat P$ in {eq}`rb_oc_ih` -- {eq}`rb_kd` solves an LQ problem with the stacked control $(u_t, w_{t+1})$, where $Q$ weights $u_t$ and $-\beta \theta I$ weights $w_{t+1}$.
+* The triple $\hat F, \hat K, \hat P$ in {eq}`rb_oc_ih` -- {eq}`rb_kd` solves an LQ min-max problem with the stacked control $(u_t, w_{t+1})$, where $Q$ weights $u_t$ and $-\beta \theta I$ weights $w_{t+1}$.
 * For a given policy $F$, {ref}`agent 2's problem <rb_a2>` gives $K(F, \theta)$ and $-P_F$.
 * The loss then uses $P_F$ and $d_F$ from {eq}`rb_hatd2`.
 * The entropy extends {eq}`rb_pdt22` to the stochastic case, with $2 D_{KL}(\psi, \phi)$ in place of $w_{t+1}' w_{t+1}$. For $\psi = N(K x_t, H)$ with $K = K(F, \theta)$ and $H = (I - \theta^{-1} C' P_F C)^{-1}$ it equals $x_0' O_F x_0 + o_F$, where
@@ -1007,7 +1007,7 @@ end
 # compute optimal rule
 Po, _, Fo = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 
-# compute robust rule for our theta, an LQ problem with the stacked control [u; w]
+# compute robust rule for our theta, an LQ min-max problem with the stacked control [u; w]
 Pb, _, f = ared(sqrt(beta) * A, sqrt(beta) * [B C], [Q 0; 0 -beta*theta], R)
 Fb, Kb = f[1:1, :], -f[2:2, :]
 

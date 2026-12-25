@@ -208,7 +208,7 @@ To simulate a Markov chain, we need its stochastic matrix $P$ and either an init
 
 The Markov chain is then constructed as discussed above.  To repeat:
 
-1. At time $t=0$, the $X_0$ is set to some fixed state or chosen from $\psi$.
+1. At time $t=0$, $X_0$ is set to some fixed state or chosen from $\psi$.
 1. At each subsequent time $t$, the new state $X_{t+1}$ is drawn from $P(X_t, \cdot)$.
 
 In order to implement this simulation procedure, we need a method for generating draws from a discrete distribution.
@@ -736,20 +736,13 @@ There may in fact be many stationary distributions corresponding to a given stoc
 
 * For example, if $P$ is the identity matrix, then all distributions are stationary.
 
-Since stationary distributions are long run equilibria, to get uniqueness we require that initial conditions are not infinitely persistent.
-
-Infinite persistence of initial conditions can occur if certain regions of the
-state space cannot be accessed from other regions, which is the opposite of irreducibility.
-
-This gives some intuition for the following fundamental theorem.
-
 (mc_conv_thm)=
 **Theorem.** If $P$ is both aperiodic and irreducible, then
 
 1. $P$ has exactly one stationary distribution $\psi^*$.
 1. For any initial distribution $\psi_0$, we have $\| \psi_0 P^t - \psi^* \| \to 0$ as $t \to \infty$.
 
-For a proof, see, for example, theorem 5.2 of {cite}`haggstrom2002finite`.
+For a proof, see, for example, theorems 5.2 and 5.3 of {cite}`haggstrom2002finite`.
 
 (Note that part 1 of the theorem requires only irreducibility, whereas part 2
 requires both irreducibility and aperiodicity)

@@ -433,7 +433,7 @@ We'll implement a function `lae_est(p, X, ygrid)` that returns the right-hand si
 (stoch_growth)=
 ### Example
 
-The following code is example of usage for the stochastic growth model {ref}`described above <solow_swan>`
+The following code is an example of usage for the stochastic growth model {ref}`described above <solow_swan>`
 
 ```{code-cell} julia
 ---
