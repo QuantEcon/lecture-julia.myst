@@ -134,7 +134,7 @@ Foreign creditors
 
 When a government is expected to default next period with  probability $\delta$,  the expected value of a promise to pay one unit of consumption next period is $1 - \delta$.
 
-Therefore, the discounted expected value of a promise to pay $B$ next period is
+Therefore, the discounted expected value of a promise to pay one unit of consumption next period is
 
 ```{math}
 :label: epc
@@ -270,7 +270,7 @@ We'll use our code to replicate Arellano's results.
 
 After that we'll perform some additional simulations.
 
-It uses a slightly modified version of the algorithm recommended by Arellano.
+We use a slightly modified version of the algorithm recommended by Arellano.
 
 * The appendix to {cite}`arellano2008default` recommends
   value function iteration until convergence, updating the price, and then repeating.
@@ -300,9 +300,9 @@ The code can be found below:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["DataFrames", "Distributions", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using LaTeXStrings, DataFrames, Plots, Random
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Statistics
+using LaTeXStrings, Plots, Random
 using Distributions
 ```
 
@@ -358,8 +358,6 @@ function ArellanoEconomy(; beta = 0.953,
     ydefgrid = min.(0.969 * mean(ygrid), ygrid)
 
     # define value functions
-    # notice ordered different than Python to take
-    # advantage of column major layout of Julia
     vf = zeros(nB, ny)
     vd = zeros(1, ny)
     vc = zeros(nB, ny)
@@ -468,10 +466,7 @@ function vfi!(ae; tol = 1e-8, maxit = 10000)
     end
 end
 
-function simulate(ae,
-                            capT = 5000;
-                            y_init = mean(ae.ygrid),
-                            B_init = mean(ae.Bgrid),)
+function simulate(ae, capT = 5000; y_init = mean(ae.ygrid), B_init = 0.0)
 
     # get initial indices
     zero_index = searchsortedfirst(ae.Bgrid, 0.0)
@@ -490,7 +485,7 @@ function simulate(ae,
 
     for t in 1:capT
         # get today's indexes
-    yi, Bi = y_sim_indices[t], B_sim_indices[t]
+        yi, Bi = y_sim_indices[t], B_sim_indices[t]
         defstat = default_status[t]
 
         # if you are not in default
@@ -500,8 +495,8 @@ function simulate(ae,
             if default_today
                 # default values
                 default_status[t] = true
-                default_status[t + 1] = true
-                y_sim_val[t] = ae.ydefgrid[y_sim_indices[t]]
+                default_status[t + 1] = rand() >= ae.theta
+                y_sim_val[t] = ae.ygrid[y_sim_indices[t]]
                 B_sim_indices[t + 1] = zero_index
                 B_sim_val[t + 1] = 0.0
                 q_sim_val[t] = ae.q[zero_index, y_sim_indices[t]]
@@ -517,7 +512,7 @@ function simulate(ae,
         else
             B_sim_indices[t + 1] = zero_index
             B_sim_val[t + 1] = 0.0
-            y_sim_val[t] = ae.ydefgrid[y_sim_indices[t]]
+            y_sim_val[t] = ae.ygrid[y_sim_indices[t]]
             q_sim_val[t] = ae.q[zero_index, y_sim_indices[t]]
 
             # with probability theta exit default status
@@ -540,6 +535,7 @@ The values can be seen in the function ArellanoEconomy shown above.
 
 * For example, r=0.017 matches the average quarterly rate on a 5 year US treasury
   over the period 1983--2001.
+* Output in default is capped at 0.969 times the mean of the $y$ grid values, which approximates Arellano's cap of 0.969 times mean output.
 
 Details on how to compute the figures are reported as solutions to the exercises.
 
@@ -549,12 +545,12 @@ The first figure shows the bond price schedule and replicates Figure 3 of Arella
 
 ```
 
-* $y_L$ is 5% below the mean of the $y$ grid values
-* $y_H$ is 5% above  the mean of the $y$ grid values
+* $y_L$ is the first grid point above 95% of the mean of the $y$ grid values
+* $y_H$ is the first grid point above 105% of the mean of the $y$ grid values
 
 The grid used to compute this figure was relatively coarse (ny, nB = 21, 251) in order to match Arellano's findings.
 
-Here's the same relationships computed on a finer grid (ny, nB = 51, 551)
+Here are the same relationships computed on a finer grid (ny, nB = 51, 551)
 
 ```{figure} /_static/figures/arellano_bond_prices_2.png
 
@@ -608,15 +604,10 @@ To the extent that you can, replicate the figures shown above
 
 ## Solutions
 
-```{code-cell} julia
-using DataFrames, Plots
-
-```
-
 Compute the value function, policy and equilibrium prices
 
 ```{code-cell} julia
-ae = ArellanoEconomy(beta = 0.953,      # time discount rate
+ae = ArellanoEconomy(beta = 0.953,      # time discount factor
                      gamma = 2.0,       # risk aversion
                      r = 0.017,        # international interest rate
                      rho = 0.945,       # persistence in output
@@ -642,7 +633,7 @@ end
 Compute the bond price schedule as seen in figure 3 of Arellano (2008)
 
 ```{code-cell} julia
-# create "Y High" and "Y Low" values as 5% devs from mean
+# "Y High" and "Y Low" are the first grid points above 105% and 95% of the mean
 high, low = 1.05 * mean(ae.ygrid), 0.95 * mean(ae.ygrid)
 iy_high, iy_low = map(x -> searchsortedfirst(ae.ygrid, x), (high, low))
 
@@ -662,7 +653,7 @@ end
 # generate plot
 plot(x, q_low, label = "Low")
 plot!(x, q_high, label = "High")
-plot!(title = L"Bond price schedule $q(y, B^\prime)$",
+plot!(title = L"Bond price schedule $q(B^\prime, y)$",
       xlabel = L"B^\prime", ylabel = L"q", legend_title = L"y",
       legend = :topleft)
 ```
@@ -683,7 +674,7 @@ Draw a plot of the value functions
 ```{code-cell} julia
 plot(ae.Bgrid, ae.vf[:, iy_low], label = "Low")
 plot!(ae.Bgrid, ae.vf[:, iy_high], label = "High")
-plot!(xlabel = L"B", ylabel = L"V(y,B)", title = "Value functions",
+plot!(xlabel = L"B", ylabel = L"v(B, y)", title = "Value functions",
       legend_title = L"y", legend = :topleft)
 ```
 
@@ -701,7 +692,6 @@ plot!(xlabel = L"B^\prime", ylabel = L"y", title = "Probability of default",
 Plot a time series of major variables simulated from the model
 
 ```{code-cell} julia
-using Random
 # set random seed for consistent result
 Random.seed!(348938)
 
@@ -709,7 +699,7 @@ Random.seed!(348938)
 T = 250
 y_vec, B_vec, q_vec, default_vec = simulate(ae, T)
 
-# find starting and ending periods of recessions
+# find starting and ending periods of default
 defs = findall(default_vec)
 def_breaks = diff(defs) .> 1
 def_start = defs[[true; def_breaks]]
@@ -739,16 +729,16 @@ plot(plots)
 tags: [remove-cell]
 ---
 @testset "Simulation Tests" begin
-    @test def_end == [17, 53, 197]
+    @test def_end == [16, 52, 196]
     @test def_start == [14, 50, 193]
-    @test def_breaks == Bool[false, false, false, true, false, false, false, true, false, false, false, false]
-    @test defs == [14, 15, 16, 17, 50, 51, 52, 53, 193, 194, 195, 196, 197]
+    @test def_breaks == Bool[false, false, true, false, false, true, false, false, false]
+    @test defs == [14, 15, 16, 50, 51, 52, 193, 194, 195, 196]
     @test y_vec[4] ≈ 1.1214856057385236
     @test B_vec[40] ≈ -0.1408
     @test q_vec[140] ≈ 0.9819935238430755
     @test default_vec[240] == false
     # canary tests: depend on full simulation path
-    @test length(defs) == 13
+    @test length(defs) == 10
     @test q_vec[end] ≈ 0.9710323321533535
 end
 ```

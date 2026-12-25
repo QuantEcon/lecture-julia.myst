@@ -33,7 +33,7 @@ This lecture describes a rational expectations version of the famous permanent i
 
 Robert Hall cast Friedman's model within a linear-quadratic setting {cite}`Hall1978`.
 
-Like Hall, we formulate an infinite-horizon linear-quadratic savings problem.
+We formulate an infinite-horizon linear-quadratic savings problem.
 
 We use the model as a vehicle for illustrating
 
@@ -51,7 +51,6 @@ Background readings on the linear-quadratic-Gaussian permanent income model are 
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
 using Plots, Random
 ```
 
@@ -141,7 +140,7 @@ The consumer also faces initial conditions $b_0$ and $y_0$, which can be fixed o
 
 ### Assumptions
 
-For the remainder of this lecture, we follow Friedman and Hall in assuming that $(1 + r)^{-1} = \beta$.
+For the remainder of this lecture, we assume that $(1 + r)^{-1} = \beta$.
 
 Regarding the endowment process, we assume it has the {doc}`state-space representation <../introduction_dynamics/linear_models>`.
 
@@ -455,7 +454,7 @@ $$
 
 Finally, let $b_0 = z^1_0 = 0$.
 
-Under these assumptions we have $y_t = \mu + \sigma w_t \sim N(\mu, \sigma^2)$.
+Under these assumptions we have $y_t = \mu + \sigma w_t \sim N(\mu, \sigma^2)$ for $t \geq 1$, and $y_0 = \mu$.
 
 Further, if you work through the state space representation, you will see that
 
@@ -481,8 +480,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using Plots, Random
-
 Random.seed!(42)
 
 const r = 0.05
@@ -496,7 +493,7 @@ function time_path2()
     w[1] = 0.0
     b = zeros(T + 1)
     for t in 2:(T + 1)
-        b[t] = sum(w[1:t])
+        b[t] = sum(w[1:(t - 1)])
     end
     b .*= -sigma
     c = mu .+ (1.0 - beta) .* (sigma .* w .- b)
@@ -505,8 +502,8 @@ end
 
 w, b, c = time_path2()
 p = plot(0:T, mu .+ sigma .* w, color = :green, label = "non-financial income")
-plot!(c, color = :black, label = "consumption")
-plot!(b, color = :blue, label = "debt")
+plot!(0:T, c, color = :black, label = "consumption")
+plot!(0:T, b, color = :blue, label = "debt")
 plot!(xlabel = "Time", linewidth = 2, alpha = 0.7,
       xlims = (0, T), legend = :bottom)
 ```
@@ -517,9 +514,10 @@ tags: [remove-cell]
 ---
 @testset "First Plots Test" begin
   @test w[3] ≈ -0.31498797116895605
-  @test c[4] ≈ 0.995101746012546
-  @test b[5] ≈ -0.06627054120197697
-  @test c[end] ≈ 0.9979946312253974  # canary: end-of-path consumption
+  @test c[4] ≈ 0.9973249774505775
+  @test b[5] ≈ 0.05617547353787213
+  @test c[end] ≈ 1.0048909918469668  # canary: end-of-path consumption
+  @test c ≈ mu .+ (1 - beta) * sigma * cumsum(w)
 end
 ```
 
@@ -528,13 +526,7 @@ Observe that consumption is considerably smoother than income.
 The figure below shows the consumption paths of 250 consumers with independent income streams
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
+Random.seed!(42)
 time_paths = []
 n = 250
 
@@ -542,7 +534,7 @@ for i in 1:n
     push!(time_paths, time_path2()[3])
 end
 
-p = plot(time_paths, linewidth = 0.8, alpha = 0.7, legend = :none)
+p = plot(0:T, time_paths, linewidth = 0.8, alpha = 0.7, legend = :none)
 plot!(xlabel = "Time", ylabel = "Consumption", xlims = (0, T))
 ```
 
@@ -551,9 +543,9 @@ plot!(xlabel = "Time", ylabel = "Consumption", xlims = (0, T))
 tags: [remove-cell]
 ---
 @testset "Second Plot Tests" begin
-  @test time_paths[12][14] ≈ 0.9942292374856675
-  @test time_paths[4][20] ≈ 1.0180319362502217
-  @test time_paths[250][end] ≈ 1.0355818286199148  # canary: last path endpoint
+  @test time_paths[12][14] ≈ 0.9936898433125528
+  @test time_paths[4][20] ≈ 1.0184130622433436
+  @test time_paths[250][end] ≈ 1.03288548075871  # canary: last path endpoint
 end
 ```
 
@@ -569,7 +561,7 @@ consumption by representing their dynamics in several different ways.
 
 Hall {cite}`Hall1978` suggested an insightful way to summarize the implications of LQ permanent income theory.
 
-First, to represent the solution for $b_t$, shift {eq}`sprob8` forward one period and eliminate $b_{t+1}$ by using {eq}`sprob2` to obtain
+First, shift {eq}`sprob8` forward one period and eliminate $b_{t+1}$ by using {eq}`sprob2` to obtain
 
 $$
 c_{t+1} = (1-\beta)\sum_{j=0}^\infty \beta^j  \mathbb{E}_{t+1} [y_{t+j+1}] - (1-\beta) \left[ \beta^{-1} (c_t + b_t - y_t) \right]
@@ -584,7 +576,7 @@ c_{t+1} - c_t = (1-\beta) \sum_{j=0}^\infty \beta^j
     \left\{ \mathbb{E}_{t+1} [y_{t+j+1}] - \mathbb{E}_t [y_{t+j+1}] \right\}
 ```
 
-The right side is the time $t+1$ *innovation to the expected present value* of the endowment process $\{y_t\}$.
+The right side is $1-\beta$ times the time $t+1$ *innovation to the expected present value* of the endowment process $\{y_t\}$.
 
 We can represent the optimal decision rule for $(c_t, b_{t+1})$ in the form of {eq}`sprob11` and {eq}`sprob7`, which we repeat:
 
@@ -638,7 +630,7 @@ Cointegration is a tool that allows us to apply powerful results from the theory
 
 To apply cointegration in the present context, suppose that $z_t$ is asymptotically stationary [^fn_as].
 
-Despite this, both $c_t$ and $b_t$ will be non-stationary because they have unit roots (see {eq}`pi_ssr` for $b_t$).
+Despite this, both $c_t$ and $b_t$ will be non-stationary because they have unit roots (see {eq}`pi_ssr` for $b_t$), provided that $U (I-\beta A)^{-1} C \neq 0$.
 
 Nevertheless, there is a linear combination of $c_t, b_t$ that *is* asymptotically stationary.
 
@@ -664,7 +656,7 @@ Equation {eq}`pi_spr` can be rearranged to take the form
 (1-\beta) b_t + c_t = (1-\beta) \mathbb{E}_t \sum_{j=0}^\infty \beta^j y_{t+j}.
 ```
 
-Equation {eq}`sprob77`  asserts that the *cointegrating residual*  on the left side equals the conditional expectation of the geometric sum of future incomes on the right [^f8].
+Equation {eq}`sprob77`  asserts that the *cointegrating residual*  on the left side equals $1-\beta$ times the conditional expectation of the geometric sum of future incomes on the right [^f8].
 
 ### Cross-Sectional Implications
 
@@ -709,7 +701,7 @@ Let's consider what this means for a cross-section of ex ante identical consumer
 
 Let the distribution of $c_0$ represent the cross-section of initial consumption values.
 
-Equation {eq}`pi_vt` tells us that the variance of $c_t$ increases over time at a rate proportional to $t$.
+Equation {eq}`pi_vt` tells us that the variance of $c_t$ increases linearly with $t$.
 
 A number of different studies have investigated this prediction and found some support for it
 (see, e.g., {cite}`DeatonPaxton1994`, {cite}`STY2004`).
@@ -726,7 +718,7 @@ In particular, the response of $c_{t+j}$ to a unit increase in the innovation $w
 
 It's useful to express the innovation to the expected present value of the endowment process in terms of a moving average representation for income $y_t$.
 
-The endowment process defined by {eq}`sprob15ab` has the moving average representation
+Apart from a term in $z_0$, which cancels from the forecast revisions below, the endowment process defined by {eq}`sprob15ab` has the moving average representation
 
 ```{math}
 :label: sprob12
@@ -815,11 +807,11 @@ c_{t+1} - c_t = \sigma_1 w_{1t+1} + (1-\beta) \sigma_2 w_{2t+1}
 Formula {eq}`consexample1` shows how an increment $\sigma_1 w_{1t+1}$ to the permanent component of income $z_{1t+1}$ leads to
 
 * a permanent one-for-one increase in consumption and
-* no increase in savings $-b_{t+1}$
+* no increase in savings $-b_{t+2}$
 
 But the purely transitory component of income $\sigma_2 w_{2t+1}$ leads to a permanent increment in consumption by a fraction $1-\beta$ of transitory income.
 
-The remaining fraction $\beta$ is saved, leading to a permanent increment in $-b_{t+1}$.
+The remaining fraction $\beta$ is saved, which at the gross return $1 + r = \beta^{-1}$ leads to a permanent increment of $\sigma_2 w_{2t+1}$ in $-b_{t+2}$.
 
 Application of the formula for debt in {eq}`pi_ssr` to this example shows that
 
@@ -829,7 +821,7 @@ Application of the formula for debt in {eq}`pi_ssr` to this example shows that
 b_{t+1} - b_t = - z_{2t} = - \sigma_2 w_{2t}
 ```
 
-This confirms that none of $\sigma_1 w_{1t}$ is saved, while all of $\sigma_2 w_{2t}$ is saved.
+This confirms that none of $\sigma_1 w_{1t}$ is saved, while $\sigma_2 w_{2t}$ raises the assets $-b_{t+1}$ one for one.
 
 The next figure illustrates these very different reactions to transitory and
 permanent income shocks using impulse-response functions
@@ -849,9 +841,9 @@ function time_path(permanent = false)
     c = zeros(T2 + 1)
 
     if permanent === false
-        w2[S + 2] = 1.0
+        w2[S + 1] = 1.0
     else
-        w1[S + 2] = 1.0
+        w1[S + 1] = 1.0
     end
 
     for t in 2:T2
@@ -893,7 +885,7 @@ Assume now that at time $t$ the consumer observes $y_t$, and its history up to $
 
 Under this assumption, it is appropriate to use an *innovation representation* to form $A, C, U$ in {eq}`sprob16abcd`.
 
-The discussion in sections 2.9.1 and 2.11.3 of {cite}`Ljungqvist2012` shows that the pertinent state space representation for $y_t$ is
+The discussion in sections 2.10.1 and 2.12.3 of {cite}`Ljungqvist2012` shows that the pertinent state space representation for $y_t$ is
 
 $$
 \begin{aligned}
@@ -971,7 +963,7 @@ According to equation {eq}`incomemaar`, the first difference of income is a firs
 
 Equation  {eq}`consexample2` asserts that the first difference of consumption is iid.
 
-Application of formula to this example shows that
+Application of the formula for debt in {eq}`pi_ssr` to this example shows that
 
 ```{math}
 :label: consexample1b
@@ -1013,7 +1005,7 @@ $$
 
 Here $b_0$ and $y_0$ are given constants.
 
-Substituting these constraints into our two period objective $u(c_0) + \beta \mathbb{E}_0 [u(c_1)]$ gives
+Substituting these constraints into our two period objective $u(c_0) + \beta \mathbb{E}_0 [u(c_1)]$ and writing $R := 1 + r$ gives
 
 $$
 \max_{b_1}
@@ -1033,7 +1025,7 @@ Using $\beta R = 1$ gives {eq}`sprob4` in the two period case.
 
 The proof for the general case is similar.
 
-[^f2]: A linear marginal utility is essential for deriving {eq}`sprob5` from {eq}`sprob4`.  Suppose instead that we had imposed the following more standard assumptions on the utility function: $u'(c) >0, u''(c)<0, u'''(c) > 0$ and required that $c \geq 0$.  The Euler equation remains {eq}`sprob4`. But the fact that $u''' <0$ implies via Jensen's inequality that $\mathbb{E}_t [u'(c_{t+1})] >  u'(\mathbb{E}_t [c_{t+1}])$.  This inequality together with {eq}`sprob4` implies that $\mathbb{E}_t [c_{t+1}] > c_t$ (consumption is said to be a 'submartingale'), so that consumption stochastically diverges to $+\infty$.  The consumer's savings also diverge to $+\infty$.
+[^f2]: A linear marginal utility is essential for deriving {eq}`sprob5` from {eq}`sprob4`.  Suppose instead that we had imposed the following more standard assumptions on the utility function: $u'(c) >0, u''(c)<0, u'''(c) > 0$ and required that $c \geq 0$.  The Euler equation remains {eq}`sprob4`. But the fact that $u''' > 0$ implies via Jensen's inequality that $\mathbb{E}_t [u'(c_{t+1})] >  u'(\mathbb{E}_t [c_{t+1}])$.  This inequality together with {eq}`sprob4` implies that $\mathbb{E}_t [c_{t+1}] > c_t$ (consumption is said to be a 'submartingale').
 
 [^fod]: An optimal decision rule is a map from current state into current actions---in this case, consumption.
 

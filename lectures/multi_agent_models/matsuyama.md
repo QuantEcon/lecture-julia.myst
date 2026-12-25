@@ -28,7 +28,7 @@ Co-authored with Chase Coleman
 
 ## Overview
 
-In this lecture, we review the paper [Globalization and Synchronization of Innovation Cycles](http://www.centreformacroeconomics.ac.uk/Discussion-Papers/2015/CFMDP2015-27-Paper.pdf) by [Kiminori Matsuyama](http://faculty.wcas.northwestern.edu/~kmatsu/), [Laura Gardini](http://www.mdef.it/index.php?id=32) and [Iryna Sushko](http://irynasushko.altervista.org/).
+In this lecture, we review the paper [Globalization and Synchronization of Innovation Cycles](https://www.lse.ac.uk/CFM/assets/pdf/CFM-Discussion-Papers-2015/CFMDP2015-27-Paper.pdf) by [Kiminori Matsuyama](http://faculty.wcas.northwestern.edu/~kmatsu/), Iryna Sushko and [Laura Gardini](http://www.mdef.it/index.php?id=32).
 
 This model helps us understand several interesting stylized facts about the world economy.
 
@@ -44,11 +44,9 @@ In particular, as trade costs fall and international competition increases, inno
 
 ### Background
 
-The model builds on work by Judd {cite}`Judd1985`, Deneckner and Judd {cite}`Deneckere1992` and Helpman and Krugman {cite}`Helpman1985` by developing a two country model with trade and innovation.
+The model builds on work by Judd {cite}`Judd1985`, Deneckere and Judd {cite}`Deneckere1992` and Helpman and Krugman {cite}`Helpman1985` by developing a two country model with trade and innovation.
 
-On the technical side, the paper introduces the concept of [coupled oscillators](https://en.wikipedia.org/wiki/Oscillation#Coupled_oscillations) to economic modeling.
-
-As we will see, coupled oscillators arise endogenously within the model.
+As we will see, [coupled oscillators](https://en.wikipedia.org/wiki/Oscillation#Coupled_oscillations) arise endogenously within the model.
 
 Below we review the model and replicate some of the results on synchronization of innovation across countries.
 
@@ -86,13 +84,13 @@ This will be the case when trade costs are prohibitively high.
 
 If trade costs fall, then goods produced in each country penetrate each other's markets.
 
-As illustrated below, this leads to synchonization of business cycles across the two countries.
+As illustrated below, this leads to synchronization of business cycles across the two countries.
 
 ## Model
 
 Let's write down the model more formally.
 
-(The treatment is relatively terse since full details can be found in [the original paper](http://www.centreformacroeconomics.ac.uk/Discussion-Papers/2015/CFMDP2015-27-Paper.pdf))
+(The treatment is relatively terse since full details can be found in [the original paper](https://www.lse.ac.uk/CFM/assets/pdf/CFM-Discussion-Papers-2015/CFMDP2015-27-Paper.pdf))
 
 Time is discrete with $t = 0, 1, \dots$.
 
@@ -123,7 +121,7 @@ $$
 X_{k, t}^{1 - \frac{1}{\sigma}} = \int_{\Omega_t} \left[ x_{k, t}(\nu) \right]^{1 - \frac{1}{\sigma}} d \nu
 $$
 
-Here $x_{k, t}(\nu)$ is the total amount of a differentiated good $\nu \in \Omega_t$ that is produced.
+Here $x_{k, t}(\nu)$ is the amount of differentiated good $\nu \in \Omega_t$ used in country $k$.
 
 The parameter $\sigma > 1$ is the direct partial elasticity of substitution between a pair of varieties and $\Omega_t$ is the set of varieties available in period
 $t$.
@@ -242,7 +240,7 @@ $$
 
 ### Law of Motion
 
-With $\delta$ as the exogenous probability of a variety becoming obsolete,
+With $\delta$ as the exogenous probability that a variety survives to the next period,
 the dynamic equation for the measure of firms becomes
 
 $$
@@ -274,7 +272,7 @@ $$
       \big( \delta (\theta s_1(\rho) + (1-\theta) n_{1, t}), \delta (\theta s_2(\rho) + (1-\theta) n_{2, t}) \big) \; & \text{for } n_t \in D_{LL} \\
       \big( \delta n_{1, t}, \delta n_{2, t} \big) \; &\text{for } n_t \in D_{HH}  \\
       \big( \delta n_{1, t}, \delta (\theta h_2(n_{1, t}) + (1-\theta) n_{2, t}) \big) &\text{for } n_t \in D_{HL}  \\
-      \big( \delta (\theta h_1(n_{2, t}) + (1-\theta) n_{1, t}, \delta n_{2, t}) \big) &\text{for } n_t \in D_{LH}
+      \big( \delta (\theta h_1(n_{2, t}) + (1-\theta) n_{1, t}), \delta n_{2, t} \big) &\text{for } n_t \in D_{LH}
   \end{cases}
 \end{aligned}
 $$
@@ -284,7 +282,7 @@ Here
 $$
 \begin{aligned}
       D_{LL} & := \{ (n_1, n_2) \in \mathbb{R}_{+}^{2} | n_j \leq s_j(\rho) \} \\
-      D_{HH} & := \{ (n_1, n_2) \in \mathbb{R}_{+}^{2} | n_j \geq h_j(\rho) \} \\
+      D_{HH} & := \{ (n_1, n_2) \in \mathbb{R}_{+}^{2} | n_j \geq h_j(n_k) \} \\
       D_{HL} & :=  \{ (n_1, n_2) \in \mathbb{R}_{+}^{2} | n_1 \geq s_1(\rho) \text{ and } n_2 \leq h_2(n_1) \} \\
       D_{LH} & :=  \{ (n_1, n_2) \in \mathbb{R}_{+}^{2} | n_1 \leq h_1(n_2) \text{ and } n_2 \geq s_2(\rho) \}
 \end{aligned}
@@ -333,7 +331,6 @@ Here's the main body of code.
 tags: [remove-cell]
 ---
 using Test
-using Plots
 ```
 
 ```{code-cell} julia
@@ -341,13 +338,13 @@ using Plots
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Plots
+using Plots
 
 ```
 
 ```{code-cell} julia
 function h_j(j, nk, s1, s2, theta, delta, rho)
-    # Find out who's h we are evaluating
+    # Find out whose h we are evaluating
     if j == 1
         sj = s1
         sk = s2
@@ -587,7 +584,8 @@ function plot_attraction_basis(s1 = 0.5, theta = 2.5, delta = 0.7, rho = 0.2;
     unitrange = range(0, 1, length = npts)
     model = MSGSync(s1, theta, delta, rho)
     ab = create_attraction_basis(model, npts = npts)
-    plt = Plots.heatmap(ab, legend = false)
+    plt = Plots.heatmap(unitrange, unitrange, ab, legend = false,
+                        title = "rho = $rho")
 end
 ```
 

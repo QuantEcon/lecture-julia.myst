@@ -126,7 +126,7 @@ While the converse is not true, a kind of partial converse holds, as we'll {ref}
 
 What vector within a linear subspace of $\mathbb{R}^n$  best approximates a given vector in $\mathbb{R}^n$?
 
-The next theorem provides answers this question.
+The next theorem answers this question.
 
 **Theorem** (OPT) Given $y \in \mathbb{R}^n$ and linear subspace $S \subset \mathbb{R}^n$,
 there exists a unique solution to the minimization problem
@@ -280,7 +280,7 @@ Combining this result with {eq}`pob` verifies the claim.
 
 ### Projection onto an Orthonormal Basis
 
-When the subspace onto which we are projecting is orthonormal, computing the projection simplifies:
+When we have an orthonormal basis for the subspace onto which we are projecting, computing the projection simplifies:
 
 **Theorem** If $\{u_1, \ldots, u_k\}$ is an orthonormal basis for $S$, then
 
@@ -298,7 +298,7 @@ Clearly, $P y \in S$.
 
 We claim that $y - P y \perp S$ also holds.
 
-It sufficies to show that $y - P y \perp$ any basis vector $u_i$ (why?).
+It suffices to show that $y - P y \perp$ any basis vector $u_i$ (why?).
 
 This is true because
 
@@ -349,10 +349,10 @@ Claim 2 is equivalent to the statement
 $$
 y - X (X' X)^{-1} X' y \, \perp\,  X b
 \quad \text{for all} \quad
-b \in \mathbb{R}^K
+b \in \mathbb{R}^k
 $$
 
-This is true: If $b \in \mathbb{R}^K$, then
+This is true: If $b \in \mathbb{R}^k$, then
 
 $$
 (X b)' [y - X (X' X)^{-1} X'
@@ -406,13 +406,13 @@ basis.
 
 ### Application: Overdetermined Systems of Equations
 
-Let $y \in \mathbb{R}^n$ and let $X$ is $n \times k$ with linearly independent columns.
+Let $y \in \mathbb{R}^n$ and let $X$ be $n \times k$ with linearly independent columns.
 
 Given $X$ and $y$, we seek $b \in \mathbb{R}^k$ satisfying the system of linear equations $X b = y$.
 
-If $n > k$ (more equations than unknowns), then $b$ is said to be **overdetermined**.
+If $n > k$ (more equations than unknowns), then the system is said to be **overdetermined**.
 
-Intuitively, we may not be able find a $b$ that satisfies all $n$ equations.
+Intuitively, we may not be able to find a $b$ that satisfies all $n$ equations.
 
 The best approach here is to
 
@@ -425,7 +425,7 @@ The next theorem shows that the solution is well defined and unique.
 
 The proof uses the OPT.
 
-**Theorem** The unique minimizer of  $\| y - X b \|$ over $b \in \mathbb{R}^K$ is
+**Theorem** The unique minimizer of  $\| y - X b \|$ over $b \in \mathbb{R}^k$ is
 
 $$
 \hat \beta := (X' X)^{-1} X' y
@@ -449,7 +449,7 @@ Because $Xb \in \mathop{\mathrm{span}}(X)$
 
 $$
 \| y - X \hat \beta \|
-\leq \| y - X b \| \text{ for any } b \in \mathbb{R}^K
+\leq \| y - X b \| \text{ for any } b \in \mathbb{R}^k
 $$
 
 This is what we aimed to show.
@@ -476,10 +476,10 @@ If probabilities and hence $\mathbb{E}\,$ are unknown, we cannot solve this prob
 However, if a sample is available, we can estimate the risk with the **empirical risk**:
 
 $$
-\min_{f \in \mathcal{F}} \frac{1}{N} \sum_{n=1}^N (y_n - f(x_n))^2
+\frac{1}{N} \sum_{n=1}^N (y_n - f(x_n))^2
 $$
 
-Minimizing this expression is called **empirical risk minimization**.
+Minimizing this expression over $f$ in some set $\mathcal{F}$ is called **empirical risk minimization**.
 
 The set $\mathcal{F}$ is sometimes called the hypothesis space.
 
@@ -617,12 +617,12 @@ $$
 i = 1, \ldots, k
 $$
 
-The **Gram-Schmidt orthogonalization** procedure constructs an orthogonal set $\{ u_1, u_2, \ldots, u_n\}$.
+The **Gram-Schmidt orthogonalization** procedure constructs an orthonormal set $\{ u_1, u_2, \ldots, u_k\}$.
 
 One description of this procedure is as follows:
 
 * For $i = 1, \ldots, k$, form $S_i := \mathop{\mathrm{span}}\{x_1, \ldots, x_i\}$ and $S_i^{\perp}$
-* Set $v_1 = x_1$
+* Set $v_1 = x_1$ and $u_1 := v_1 / \| v_1 \|$
 * For $i \geq 2$ set $v_i := \hat E_{S_{i-1}^{\perp}} x_i$ and $u_i := v_i / \| v_i \|$
 
 The sequence $u_1, \ldots, u_k$ has the stated properties.
@@ -743,8 +743,7 @@ algorithm given in the lecture.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = []; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using LinearAlgebra
 ```
 
 ```{code-cell} julia
@@ -784,8 +783,7 @@ y = [1, 3, -3]
 X = [1 0; 0 -6; 2 2];
 ```
 
-First let's do ordinary projection of $y$ onto the basis spanned
-by the columns of $X$.
+First let's do ordinary projection of $y$ onto the column space of $X$.
 
 ```{code-cell} julia
 Py1 = X * inv(X'X) * X' * y

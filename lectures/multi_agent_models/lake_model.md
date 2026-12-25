@@ -102,7 +102,7 @@ Of the mass of workers $E_t$ who are employed at date $t$,
 * $(1-d)E_t$ will remain in the labor force
 * of these, $(1-\alpha)(1-d)E_t$ will remain employed
 
-Of the mass of workers $U_t$ workers who are currently unemployed,
+Of the mass of workers $U_t$ who are currently unemployed,
 
 * $(1-d)U_t$ will remain in the labor force
 * of these, $(1-d) \lambda U_t$ will become employed
@@ -197,7 +197,7 @@ Here's the code:
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Distributions
+using LinearAlgebra, Distributions
 using NonlinearSolve, Random
 using SciMLBase: successful_retcode
 using Plots
@@ -332,7 +332,7 @@ there exists an $\bar x$  such that
 
 This equation tells us that a steady state level $\bar x$ is an  eigenvector of $\hat A$ associated with a unit eigenvalue.
 
-We also have $x_t \to \bar x$ as $t \to \infty$ provided that the remaining eigenvalue of $\hat A$ has modulus less that 1.
+We also have $x_t \to \bar x$ as $t \to \infty$ provided that the remaining eigenvalue of $\hat A$ has modulus less than 1.
 
 This is the case for our default parameters:
 
@@ -450,7 +450,7 @@ $$
 
 (As usual, $\mathbb 1\{Q\} = 1$ if statement $Q$ is true and 0 otherwise)
 
-These are the fraction of time a worker spends unemployed and employed, respectively, up until period $T$.
+These are the fractions of time a worker spends unemployed and employed, respectively, up until period $T$.
 
 If $\alpha \in (0, 1)$ and $\lambda \in (0, 1)$, then $P$ is {ref}`ergodic <ergodicity>`, and hence we have
 
@@ -511,11 +511,11 @@ s_bar_e = cumsum(s_path) ./ (1:T)
 s_bar_u = 1 .- s_bar_e
 s_bars = [s_bar_u s_bar_e]
 
-plt_unemp = plot(title = "Percent of time unemployed", 1:T, s_bars[:, 1],
+plt_unemp = plot(title = "Fraction of time unemployed", 1:T, s_bars[:, 1],
                  color = :blue, lw = 2, alpha = 0.5, label = "", grid = true)
 plot!(plt_unemp, [u_bar], linetype = :hline, linestyle = :dash, color = :red,
       lw = 2, label = "")
-plt_emp = plot(title = "Percent of time employed", 1:T, s_bars[:, 2],
+plt_emp = plot(title = "Fraction of time employed", 1:T, s_bars[:, 2],
                color = :blue, lw = 2, alpha = 0.5, label = "", grid = true)
 plot!(plt_emp, [e_bar], linetype = :hline, linestyle = :dash, color = :red,
       lw = 2, label = "")
@@ -534,7 +534,7 @@ end
 
 The stationary probabilities are given by the dashed red line.
 
-In this case it takes much of the sample for these two objects to converge.
+In this case the two objects are still visibly apart at the end of the sample.
 
 This is largely due to the high persistence in the Markov chain.
 
@@ -627,7 +627,7 @@ The wage offer distribution will be a discretized version of the lognormal distr
 
 We take a period to be a month.
 
-We set $b$ and $d$ to match monthly [birth](https://www.cdc.gov/nchs/fastats/births.htm) and [death rates](https://www.cdc.gov/nchs/fastats/deaths.htm), respectively, in the U.S. population
+We set the entry and exit rates, $b$ and $d$, to
 
 * $b = 0.0124$
 * $d = 0.00822$
@@ -658,7 +658,6 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
                             maxiters = 500)
     (; alpha, beta, c, gamma, w, u, w_probs) = mcm
 
-    @assert c > 0.0
     feasible = w .> 0.0
     if !any(feasible)
         return (; V = fill(-Inf, length(w)), U = u(c) / (1 - beta),
@@ -711,6 +710,8 @@ end
 
 Now let's compute and plot welfare, employment, unemployment, and tax revenue as a
 function of the unemployment compensation rate
+
+In computing $\lambda$ we treat wages as uniform within each bin of the wage grid, so the bin that contains $\bar w$ counts only in part.
 
 ```{code-cell} julia
 # fraction of each uniform wage bin [w_i - dw/2, w_i + dw/2] with w >= w_bar
@@ -1012,8 +1013,8 @@ Let's increase $b$ to the new value and simulate for 20 periods
 
 ```{code-cell} julia
 lm = lake_model(; b = b_hat)
-X_path1 = simulate_linear(lm.A, x0 * N0, T_hat - 1)
-x_path1 = simulate_linear(lm.A_hat, x0, T_hat - 1)
+X_path1 = simulate_linear(lm.A, x0 * N0, T_hat)
+x_path1 = simulate_linear(lm.A_hat, x0, T_hat)
 ```
 
 Now we reset $b$ to the original value and then, using the state
@@ -1022,14 +1023,14 @@ additional 30 periods
 
 ```{code-cell} julia
 lm = lake_model(; b = 0.0124)
-X_path2 = simulate_linear(lm.A, X_path1[:, end], T - T_hat)
-x_path2 = simulate_linear(lm.A_hat, x_path1[:, end], T - T_hat)
+X_path2 = simulate_linear(lm.A, X_path1[:, end], T - T_hat - 1)
+x_path2 = simulate_linear(lm.A_hat, x_path1[:, end], T - T_hat - 1)
 ```
 
 Finally we combine these two paths and plot
 
 ```{code-cell} julia
-x_path = [x_path1 x_path2[:, 2:end]]  # note 2:end to avoid doubling period 20
+x_path = [x_path1 x_path2[:, 2:end]]  # note 2:end to avoid doubling period 21
 X_path = [X_path1 X_path2[:, 2:end]]
 ```
 

@@ -58,9 +58,9 @@ Its many applications include:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["LaTeXStrings", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using LaTeXStrings, Plots, QuantEcon, Random
+using Pkg; pkgs = ["LaTeXStrings", "MatrixEquations", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Random
+using LaTeXStrings, MatrixEquations, Plots
 ```
 
 ## The Linear State Space Model
@@ -494,7 +494,7 @@ As with $\mu_0$, the matrix $\Sigma_0$ is a primitive given in {eq}`st_space_rep
 As a matter of terminology, we will sometimes call
 
 * $\mu_t$ the *unconditional mean*  of $x_t$
-* $\Sigma_t$ the *unconditional variance-convariance matrix*  of $x_t$
+* $\Sigma_t$ the *unconditional variance-covariance matrix*  of $x_t$
 
 This is to distinguish $\mu_t$ and $\Sigma_t$ from related objects that use conditioning
 information, to be defined below.
@@ -531,9 +531,7 @@ is not quite as good as knowing the full distribution.
 However, there are some situations where these moments alone tell us all we
 need to know.
 
-These are situations in which the mean vector and covariance matrix are **sufficient statistics** for the population distribution.
-
-(Sufficient statistics form a list of objects that characterize a population distribution)
+These are situations in which the mean vector and covariance matrix are all of the **parameters** that pin down the population distribution.
 
 One such situation is when the vector in question is Gaussian (i.e., normally
 distributed).
@@ -606,7 +604,7 @@ The values of $y_T$ are represented by black dots in the left-hand figure
 In the right-hand figure, these values are converted into a rotated histogram
 that shows relative frequencies from our sample of 20 $y_T$'s.
 
-Here is another figure, this time with 100 observations
+Here is another figure, this time with $T = 100$
 
 ```{figure} /_static/figures/tsh.png
 
@@ -624,7 +622,7 @@ The histogram and population distribution are close, as expected.
 
 By looking at the figures and experimenting with parameters, you will gain a
 feel for how the population distribution depends on the model primitives {ref}`listed above <lss_pgs>`, as intermediated by
-the distribution's sufficient statistics.
+the distribution's parameters.
 
 #### Ensemble means
 
@@ -643,7 +641,7 @@ $$
 
 approximates the expectation $\mathbb{E} [y_T] = G \mu_T$ (as implied by the law of large numbers).
 
-Here's a simulation comparing the ensemble averages and population means at time points $t=0,\ldots,50$.
+Here's a simulation comparing the ensemble averages and population means at time points $t=0,\ldots,49$.
 
 The parameters are the same as for the preceding figures,
 and the sample size is relatively small ($I=20$).
@@ -702,7 +700,7 @@ $$
 
 The marginal $p(x_0)$ is just the primitive $N(\mu_0, \Sigma_0)$.
 
-In view of {eq}`st_space_rep`, the conditional densities are
+In view of {eq}`st_space_rep`, the conditional distributions are
 
 $$
 p(x_{t+1} \,|\, x_t) = N(Ax_t, C C')
@@ -829,7 +827,7 @@ In our setting, $\{x_t\}$ will be covariance stationary if $\mu_0, \Sigma_0, A, 
 The difference equation $\mu_{t+1} = A \mu_t$ is known to have *unique*
 fixed point $\mu_{\infty} = 0$ if all eigenvalues of $A$ have moduli strictly less than unity.
 
-That is, if  `all(abs(eigvals(A)) .< 1) == true`.
+That is, if  `all(abs.(eigvals(A)) .< 1) == true`.
 
 The difference equation {eq}`eqsigmalaw_linear_models` also has a unique fixed point in this case, and, moreover
 
@@ -843,11 +841,11 @@ $$
 regardless of the initial conditions $\mu_0$ and $\Sigma_0$.
 
 ```{only} html
-This is the *globally stable case* --- see <a href=/_static/pdfs/iteration_notes.pdf download>these notes</a> for more a theoretical treatment
+This is the *globally stable case* --- see <a href=/_static/pdfs/iteration_notes.pdf download>these notes</a> for a more theoretical treatment
 ```
 
 ```{only} latex
-This is the *globally stable case* --- see [these notes](https://lectures.quantecon.org/_downloads/iteration_notes.pdf) for more a theoretical treatment
+This is the *globally stable case* --- see [these notes](https://julia.quantecon.org/_static/pdfs/iteration_notes.pdf) for a more theoretical treatment
 ```
 
 However, global stability is more than we need for stationary solutions, and often more than we want.
@@ -971,10 +969,10 @@ expectation under the stationary distribution.
 In particular,
 
 * $\frac{1}{T} \sum_{t=1}^T x_t \to \mu_{\infty}$
-* $\frac{1}{T} \sum_{t=1}^T (x_t -\bar x_T) (x_t - \bar x_T)' \to \Sigma_\infty$
-* $\frac{1}{T} \sum_{t=1}^T (x_{t+j} -\bar x_T) (x_t - \bar x_T)' \to A^j \Sigma_\infty$
+* $\frac{1}{T} \sum_{t=1}^T (x_t -\bar x) (x_t - \bar x)' \to \Sigma_\infty$
+* $\frac{1}{T} \sum_{t=1}^T (x_{t+j} -\bar x) (x_t - \bar x)' \to A^j \Sigma_\infty$
 
-In our linear Gaussian setting, any covariance stationary process is also ergodic.
+In our linear Gaussian setting, a covariance stationary process is also ergodic when the eigenvalues of $A$ (or of $A_1$, if there is a constant state component) are all strictly less than one in modulus.
 
 ## Noisy Observations
 
@@ -1133,8 +1131,6 @@ Equation {eq}`eqob10` is an example of a *discrete Lyapunov* equation in the cov
 
 A sufficient condition for $V_j$ to converge is that the eigenvalues of $A$ be strictly less than one in modulus.
 
-Weaker sufficient conditions for convergence  associate eigenvalues equaling or exceeding one in modulus with elements of $C$ that equal $0$.
-
 (lm_fgs)=
 ### Forecasts of Geometric Sums
 
@@ -1156,7 +1152,7 @@ For example,
 
 Fortunately, it is easy to use a little matrix algebra to compute these objects.
 
-Suppose that every eigenvalue of $A$ has modulus strictly less than $\frac{1}{\beta}$.
+Suppose that $0 < \beta < 1$ and that every eigenvalue of $A$ has modulus strictly less than $\frac{1}{\beta}$.
 
 It {ref}`then follows <la_neumann_remarks>` that $I + \beta A + \beta^2 A^2 + \cdots = \left[I - \beta A \right]^{-1}$.
 
@@ -1179,10 +1175,24 @@ $$
 
 ## Code
 
-Our preceding simulations and calculations are based on code in
-the file [lss.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lss.jl) from the [QuantEcon.jl](http://quantecon.org/quantecon-jl) package.
+Our preceding simulations can be generated by iterating on {eq}`st_space_rep` from a given $x_0$, where column $t$ of `w` stores the draw of $w_t$.
 
-The code implements a type which the linear state space models can act on directly through specific methods (for simulations, calculating moments, etc.).
+```{code-cell} julia
+function simulate_lss(model, x_0, w)
+    (; A, C, G) = model
+    x = zeros(length(x_0), size(w, 2) + 1)
+    x[:, 1] = x_0
+    for t in axes(w, 2)
+        x[:, t + 1] = A * x[:, t] + C * w[:, t]
+    end
+    y = G * x
+    return (; x, y)
+end
+```
+
+Column `t + 1` of `x` and `y` stores $x_t$ and $y_t$, so $T$ observations require $T - 1$ shocks.
+
+The same function, with measurement noise added, is used in {ref}`simm_lss`.
 
 Examples of usage are given in the solutions to the exercises.
 
@@ -1191,28 +1201,28 @@ Examples of usage are given in the solutions to the exercises.
 (lss_ex1)=
 ### Exercise 1
 
-Replicate {ref}`this figure <lss_sode_fig>` using the `LSS` type from `lss.jl`.
+Replicate {ref}`this figure <lss_sode_fig>` using the `simulate_lss` function.
 
 (lss_ex2)=
 ### Exercise 2
 
-Replicate {ref}`this figure <lss_uap_fig>` modulo randomness using the same type.
+Replicate {ref}`this figure <lss_uap_fig>` modulo randomness using the same function.
 
 (lss_ex3)=
 ### Exercise 3
 
-Replicate {ref}`this figure <lss_em_fig>` modulo randomness using the same type.
+Replicate {ref}`this figure <lss_em_fig>` modulo randomness using the same function.
 
-The state space model and parameters are the same as for the preceding exercise.
+The state space model and parameters are the same as for the preceding exercise, except that $\sigma = 0.1$.
 
 (lss_ex4)=
 ### Exercise 4
 
-Replicate {ref}`this figure <lss_s_fig>` modulo randomness using the same type.
+Replicate {ref}`this figure <lss_s_fig>` modulo randomness using the same function.
 
 The state space model and parameters are the same as for the preceding exercise, except that the initial condition is the stationary distribution.
 
-Hint: You can use the `stationary_distributions` method to get the initial conditions.
+Hint: You can use `lyapd` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) to solve for $\Sigma_{\infty}$ in {eq}`eqnSigmainf`.
 
 The number of sample paths is 80, and the time horizon in the figure is 100.
 
@@ -1228,11 +1238,6 @@ tags: [remove-cell]
 using Test
 ```
 
-```{code-cell} julia
-using LaTeXStrings, QuantEcon, Plots
-
-```
-
 ### Exercise 1
 
 ```{code-cell} julia
@@ -1243,12 +1248,12 @@ A = [1.0 0.0 0
      0.0 1.0 0.0]
 C = zeros(3, 1)
 G = [0.0 1.0 0.0]
-mu_0 = ones(3)
+model = (; A, C, G)
 
-lss = LSS(A, C, G; mu_0)
-
-x, y = simulate(lss, 50)
-plot(dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
+x_0 = ones(3)
+w = zeros(1, 49) # the shocks play no role since C = 0
+(; x, y) = simulate_lss(model, x_0, w)
+plot(0:49, dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
 plot!(xlabel = "time", ylabel = L"y_t", legend = :none)
 ```
 
@@ -1265,7 +1270,6 @@ end
 ### Exercise 2
 
 ```{code-cell} julia
-using Random
 Random.seed!(42) # For deterministic results.
 
 phi1, phi2, phi3, phi4 = 0.5, -0.2, 0, 0.5
@@ -1275,16 +1279,16 @@ A = [phi1 phi2 phi3 phi4
      1.0 0.0 0.0 0.0
      0.0 1.0 0.0 0.0
      0.0 0.0 1.0 0.0]
-C = [sigma
-     0.0
-     0.0
-     0.0]
+C = [sigma 0.0 0.0 0.0]'
 G = [1.0 0.0 0.0 0.0]
 
-ar = LSS(A, C, G; mu_0 = ones(4))
-x, y = simulate(ar, 200)
+model = (; A, C, G)
 
-plot(dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
+x_0 = ones(4)
+w = randn(1, 199)
+(; x, y) = simulate_lss(model, x_0, w)
+
+plot(0:199, dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
 plot!(xlabel = "time", ylabel = L"y_t", legend = :none)
 ```
 
@@ -1293,19 +1297,15 @@ plot!(xlabel = "time", ylabel = L"y_t", legend = :none)
 tags: [remove-cell]
 ---
 @testset "Exercise 2 tests" begin
-    @test x[1, 2] ≈ 0.9632613529864655
+    @test x[1, 2] ≈ 0.7273285037096445
     @test x[1, :]' == y
+    @test y[end] ≈ 0.38520806551759645  # canary: depends on the entire path
 end
 ```
 
 ### Exercise 3
 
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
+The population means are computed by iterating on {eq}`lss_mut_linear_models` and applying {eq}`lss_umy`.
 
 ```{code-cell} julia
 phi1, phi2, phi3, phi4 = 0.5, -0.2, 0, 0.5
@@ -1315,36 +1315,36 @@ A = [phi1 phi2 phi3 phi4
      1.0 0.0 0.0 0.0
      0.0 1.0 0.0 0.0
      0.0 0.0 1.0 0.0]
-C = [sigma
-     0.0
-     0.0
-     0.0]
+C = [sigma 0.0 0.0 0.0]'
 G = [1.0 0.0 0.0 0.0]
 I = 20
 T = 50
-ar = LSS(A, C, G; mu_0 = ones(4))
+model = (; A, C, G)
+x_0 = ones(4)
 ymin, ymax = -0.5, 1.15
 
+Random.seed!(42)
 ensemble_mean = zeros(T)
 ys = []
 for i in 1:I
-    x, y = simulate(ar, T)
+    w = randn(1, T - 1)
+    (; y) = simulate_lss(model, x_0, w)
     y = dropdims(y, dims = 1)
     push!(ys, y)
     ensemble_mean .+= y
 end
 
 ensemble_mean = ensemble_mean ./ I
-plot(ys, color = :blue, alpha = 0.2, linewidth = 0.8, label = "")
-plot!(ensemble_mean, color = :blue, linewidth = 2, label = L"\overline{y_t}")
-m = moment_sequence(ar)
-pop_means = zeros(0)
-for (i, t) in enumerate(m)
-    (mu_x, mu_y, Sigma_x, Sigma_y) = t
-    push!(pop_means, mu_y[1])
-    i == 50 && break
+plot(0:(T - 1), ys, color = :blue, alpha = 0.2, linewidth = 0.8, label = "")
+plot!(0:(T - 1), ensemble_mean, color = :blue, linewidth = 2, label = L"\overline{y_t}")
+
+pop_means = zeros(T)
+mu = x_0
+for t in 1:T
+    pop_means[t] = (G * mu)[1]
+    mu = A * mu
 end
-plot!(pop_means, color = :green, linewidth = 2, label = L"G \mu_t")
+plot!(0:(T - 1), pop_means, color = :green, linewidth = 2, label = L"G \mu_t")
 plot!(ylims = (ymin, ymax), xlabel = "time", ylabel = L"y_t", legendfont = font(12))
 ```
 
@@ -1354,20 +1354,16 @@ tags: [remove-cell]
 ---
 @testset "Exercise 3 tests" begin
     @test pop_means[3] ≈ 0.7
-    @test m.lss.A[1, 2] ≈ -0.2
+    @test model.A[1, 2] ≈ -0.2
     @test pop_means[end] ≈ 0.016653574180478824
     @test pop_means[1] ≈ 1.0  # canary: initial population mean
+    @test ensemble_mean[end] ≈ 0.05711452036232136  # canary: depends on all sample paths
 end
 ```
 
 ### Exercise 4
 
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
+All eigenvalues of $A$ are less than one in modulus, so $\mu_{\infty} = 0$ and $\Sigma_{\infty}$ solves the discrete Lyapunov equation in {eq}`eqnSigmainf`.
 
 ```{code-cell} julia
 phi1, phi2, phi3, phi4 = 0.5, -0.2, 0, 0.5
@@ -1377,10 +1373,7 @@ A = [phi1 phi2 phi3 phi4
      1.0 0.0 0.0 0.0
      0.0 1.0 0.0 0.0
      0.0 0.0 1.0 0.0]
-C = [sigma
-     0.0
-     0.0
-     0.0]
+C = [sigma 0.0 0.0 0.0]'
 G = [1.0 0.0 0.0 0.0]
 
 T0 = 10
@@ -1388,26 +1381,27 @@ T1 = 50
 T2 = 75
 T4 = 100
 
-ar = LSS(A, C, G; mu_0 = ones(4))
+model = (; A, C, G)
 ymin, ymax = -0.6, 0.6
 
-mu_x, mu_y, Sigma_x, Sigma_y = stationary_distributions(ar)
-ar = LSS(A, C, G; mu_0 = mu_x, Sigma_0 = Sigma_x)
-colors = ["c", "g", "b"]
+Sigma_x = lyapd(A, C * C')
+L = cholesky(Sigma_x).L
 
+Random.seed!(42)
 ys = []
 x_scatter = []
 y_scatter = []
 for i in 1:80
-    rcolor = colors[rand(1:3)]
-    x, y = simulate(ar, T4)
+    x_0 = L * randn(4) # draw from N(0, Sigma_x)
+    w = randn(1, T4 - 1)
+    (; y) = simulate_lss(model, x_0, w)
     y = dropdims(y, dims = 1)
     push!(ys, y)
     x_scatter = [x_scatter; T0; T1; T2]
-    y_scatter = [y_scatter; y[T0]; y[T1]; y[T2]]
+    y_scatter = [y_scatter; y[T0 + 1]; y[T1 + 1]; y[T2 + 1]]
 end
 
-plot(ys, linewidth = 0.8, alpha = 0.5)
+plot(0:(T4 - 1), ys, linewidth = 0.8, alpha = 0.5)
 plot!([T0 T1 T2; T0 T1 T2], [-1 -1 -1; 1 1 1], color = :black, legend = :none)
 scatter!(x_scatter, y_scatter, color = :black, alpha = 0.5)
 plot!(ylims = (ymin, ymax), ylabel = L"y_t", xticks = [], yticks = ymin:0.2:ymax)
@@ -1420,9 +1414,11 @@ plot!(annotations = [(T0 + 1, -0.55, L"T"); (T1 + 1, -0.55, L"T^\prime");
 tags: [remove-cell]
 ---
 @testset "Exercise 4 Tests" begin
-    @test ar.A[1, 4] ≈ 0.5
-    @test Sigma_y[1] ≈ 0.020833333252863163
-    @test ys[4][7] ≈ 0.005919931653911567 atol = 1e-3  # stochastic, seed-dependent
+    @test model.A[1, 4] ≈ 0.5
+    @test (G * Sigma_x * G')[1] ≈ 0.020833333333333332
+    @test Sigma_x ≈ A * Sigma_x * A' + C * C'
+    @test ys[4][7] ≈ 0.05151953935454699  # stochastic, seed-dependent
+    @test ys[end][end] ≈ 0.053020063706185686  # canary: last draw of the last sample path
 end
 ```
 

@@ -36,9 +36,11 @@ ill-conditioned matrices.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Arpack", "BenchmarkTools", "IncompleteLU", "IterativeSolvers", "LaTeXStrings", "LinearMaps", "Plots", "Preconditioners"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["AlgebraicMultigrid", "ArnoldiMethod", "BenchmarkTools", "ExponentialUtilities", "ForwardDiff", "IncompleteLU", "LaTeXStrings", "LinearSolve", "Plots", "SciMLBase", "SciMLOperators"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, BenchmarkTools, Random
-using Arpack, IncompleteLU, IterativeSolvers, LaTeXStrings, LinearMaps, Plots, Preconditioners, SparseArrays
+using AlgebraicMultigrid, ArnoldiMethod, ExponentialUtilities, ForwardDiff
+using IncompleteLU, LaTeXStrings, LinearSolve, Plots, SciMLOperators, SparseArrays
+using SciMLBase: successful_retcode
 Random.seed!(42);  # seed random numbers for reproducibility
 ```
 
@@ -64,7 +66,7 @@ In this section, we will consider variations on classic problems
    $$
    \min_x \| Ax -b \|^2
    $$
-   From theory, we know that if $A$ has linearly independent columns, then the solution is the [normal equation](https://en.wikipedia.org/wiki/Linear_least_squares#Derivation_of_the_normal_equations)
+   From theory, we know that if $A$ has linearly independent columns, then the solution is the [normal equation](https://en.wikipedia.org/wiki/Linear_least_squares#Basic_formulation)
    
    $$
    x = (A'A)^{-1}A'b
@@ -81,10 +83,10 @@ In this section, we will consider variations on classic problems
 
 An important consideration in numerical linear algebra, and iterative methods in general, is the [condition number](https://en.wikipedia.org/wiki/Condition_number#Matrices).
 
-An ill-conditioned matrix is one where the basis eigenvectors are close to, but not exactly, collinear.  While this poses no problem on pen and paper,
+An ill-conditioned matrix is one which is close to singular relative to its scale (e.g., where the columns are close to, but not exactly, collinear).  While this poses no problem on pen and paper,
 or with infinite-precision numerical methods, it is important in practice, for two reasons:
 
-1. Ill-conditioned matrices introduce numerical errors roughly in proportion to the base-10 log of the condition number.
+1. Ill-conditioned matrices introduce numerical errors, where the number of digits of accuracy lost is roughly the base-10 log of the condition number.
 1. The convergence speed of many iterative methods is based on the spectral properties of the matrices (e.g., the basis formed by the eigenvectors), and hence ill-conditioned systems can converge slowly.
 
 The solutions to these problems are to
@@ -101,7 +103,7 @@ $$
 \kappa(A) \equiv \|A\| \|A^{-1}\|
 $$
 
-where you can use the Cauchy–Schwarz inequality to show that $\kappa(A) \geq 1$.  While the condition number can be calculated with any norm, we will focus on the 2-norm.
+where $\kappa(A) \geq 1$.  While the condition number can be calculated with any norm, we will focus on the 2-norm.
 
 First, a warning on calculations: Calculating the condition number for a matrix can be an expensive operation (as would calculating a determinant)
 and should be thought of as roughly equivalent to doing an eigendecomposition.  So use it for detective work judiciously.
@@ -124,8 +126,8 @@ A = [1.0 0.0
 cond(A)
 ```
 
-has a condition number of order `10E6` - and hence (taking the base-10 log) you would expect to be introducing numerical errors of about 6 significant digits if you
-are not careful.  For example, note that the inverse has both extremely large and extremely small negative numbers
+has a condition number of order `1E6` - and hence (taking the base-10 log) you would expect to be introducing numerical errors of about 6 significant digits if you
+are not careful.  For example, note that the inverse has both large positive and large negative entries
 
 ```{code-cell} julia
 inv(A)
@@ -144,14 +146,14 @@ However, be careful since the determinant has a scale, while the condition numbe
 @show cond(1000 * A);
 ```
 
-In that case, the determinant of `A` is 1, while the condition number is unchanged.  This example also provides some
+In that case, the determinant of `1000 * A` is 1, while the condition number is unchanged.  This example also provides some
 intuition that ill-conditioned matrices typically occur when a matrix has radically different scales (e.g., contains both `1` and `1E-6`, or `1000` and `1E-3`).  This can occur frequently with both function approximation and linear least squares.
 
 ### Condition Numbers and Matrix Operations
 
 Multiplying a matrix by a constant does not change the condition number.  What about other operations?
 
-For this example, we see that the inverse has the same condition number (though this will not always be the case).
+From the definition, the inverse always has the same condition number (up to numerical error).
 
 ```{code-cell} julia
 @show cond(A)
@@ -173,11 +175,11 @@ Note that the condition number increases substantially
 
 ```{code-cell} julia
 @show cond(L)
-@show cond(L' * L);
+@show cond(L * L');
 ```
 
-You can show that the analytic eigenvalues of this are $\{3 + \epsilon^2, \epsilon^2, \epsilon^2\}$ but the poor conditioning
-means it is difficult to distinguish these from $0$.
+You can show that the analytic eigenvalues of $L L'$ are $\{3 + \epsilon^2, \epsilon^2, \epsilon^2\}$ but the poor conditioning
+means it is difficult to distinguish the small eigenvalues from $0$.
 
 This comes up when conducting [Principal Component Analysis](https://en.wikipedia.org/wiki/Principal_component_analysis#Singular_value_decomposition), which
 requires calculations of the eigenvalues of the covariance matrix
@@ -192,7 +194,7 @@ Note that these are significantly different than the known analytic solution and
 sqrt.([3 + epsilon^2, epsilon^2, epsilon^2]) |> sort
 ```
 
-Alternatively, we could calculate these by taking the square of the singular values of $L$ itself, which is much more accurate
+Alternatively, we could calculate these directly as the singular values of $L$ itself, which is much more accurate
 and lets us clearly distinguish from zero
 
 ```{code-cell} julia
@@ -217,7 +219,7 @@ A classic example of poorly conditioned matrices is using a monomial basis of a 
 Take a grid of points, $x_0, \ldots x_N$ and values $y_0, \ldots y_N$ where we want to calculate the
 interpolating polynomial.
 
-If we were to use the simplest, and most obvious, polynomial basis, then the calculation consists of finding the coefficients $c_1, \ldots c_n$ where
+If we were to use the simplest, and most obvious, polynomial basis, then the calculation consists of finding the coefficients $c_0, \ldots, c_N$ where
 
 $$
 P(x) = \sum_{i=0}^N c_i x^i
@@ -226,14 +228,14 @@ $$
 To solve for the coefficients, we notice that this is a simple system of equations
 
 $$
-\begin{array}
-    cy_0 = c_0 + c_1 x_0 + \ldots c_N x_0^N\\
+\begin{array}{c}
+    y_0 = c_0 + c_1 x_0 + \ldots + c_N x_0^N\\
     \,\ldots\\
-    \,y_N = c_0 + c_1 x_N + \ldots c_N x_N^N
+    \,y_N = c_0 + c_1 x_N + \ldots + c_N x_N^N
 \end{array}
 $$
 
-Or, stacking $c = \begin{bmatrix} c_0 & \ldots & c_N\end{bmatrix}, y = \begin{bmatrix} y_0 & \ldots & y_N\end{bmatrix}$ and
+Or, stacking $c = \begin{bmatrix} c_0 & \ldots & c_N\end{bmatrix}', y = \begin{bmatrix} y_0 & \ldots & y_N\end{bmatrix}'$ and
 
 $$
 A = \begin{bmatrix} 1 & x_0 & x_0^2 & \ldots &x_0^N\\
@@ -288,8 +290,8 @@ c = A_inv * y
 norm(A * c - f.(x), Inf)
 ```
 
-Here, we see that hoping to increase the precision between points by adding extra polynomial terms is backfiring.  By going to a 10th-order polynomial, we have
-introduced an error of about `1E-5`, even at the interpolation points themselves.
+Here, we see that adding extra polynomial terms makes the calculation of the coefficients less accurate.  By going to a 10th-order polynomial, we have
+introduced an error of about `1E-5` at the interpolation points themselves.
 
 This blows up quickly
 
@@ -331,7 +333,7 @@ is especially ill-conditioned.
 The monomial basis is also a good opportunity to look at a separate type of error due to [Runge's Phenomenon](https://en.wikipedia.org/wiki/Runge%27s_phenomenon).    It is an important
 issue in approximation theory, albeit not one driven by numerical approximation errors.
 
-It turns out that using a uniform grid of points is, in general, the worst possible choice of interpolation nodes for a polynomial approximation.  This phenomenon can be seen with the interpolation of the seemingly innocuous Runge's function, $g(x) = \frac{1}{1 + 25 x^2}$.
+It turns out that using a uniform grid of points is, in general, a poor choice of interpolation nodes for a high-order polynomial approximation.  This phenomenon can be seen with the interpolation of the seemingly innocuous Runge's function, $g(x) = \frac{1}{1 + 25 x^2}$.
 
 Let's calculate the interpolation with a monomial basis to find the $c_i$ such that
 
@@ -342,8 +344,6 @@ $$
 First, interpolate with $N = 5$ and avoid taking the inverse.  In that case, as long as we avoid taking an inverse, the numerical errors from the ill-conditioned matrix are manageable.
 
 ```{code-cell} julia
-using LaTeXStrings, Plots
-
 N_display = 100
 g(x) = 1 / (1 + 25x^2)
 x_display = range(-1, 1, length = N_display)
@@ -389,7 +389,7 @@ globally increase the quality of the approximation.
 ```{admonition} Using an Orthogonal Polynomial Basis
 We can minimize the numerical problems of an ill-conditioned basis matrix by choosing a different basis for the polynomials.
 
-For example, [Chebyshev polynomials](https://en.wikipedia.org/wiki/Chebyshev_polynomials) form an orthonormal basis under an appropriate inner product, and we can form precise high-order approximations, with very little numerical error.  Besides the use of a different polynomial basis, we are approximating at different nodes (i.e., [Chebyshev nodes](https://en.wikipedia.org/wiki/Chebyshev_nodes)).  Interpolation with Chebyshev polynomials at the Chebyshev nodes ends up minimizing (but not eliminating) Runge's Phenomenon.
+For example, [Chebyshev polynomials](https://en.wikipedia.org/wiki/Chebyshev_polynomials) form an orthogonal basis under an appropriate inner product, and we can form precise high-order approximations, with very little numerical error.  Besides the use of a different polynomial basis, we are approximating at different nodes (i.e., [Chebyshev nodes](https://en.wikipedia.org/wiki/Chebyshev_nodes)).  Interpolation with Chebyshev polynomials at the Chebyshev nodes ends up minimizing (but not eliminating) Runge's Phenomenon.
 ```
 
 #### Lessons for Approximation and Interpolation
@@ -398,7 +398,7 @@ To summarize:
 
 1. Check the condition number on systems you suspect might be ill-conditioned (based on intuition of collinearity).
 1. If you are working with ill-conditioned matrices, be especially careful not to take the inverse or multiply by the transpose.
-1. Avoid a monomial polynomial basis.  Instead, use polynomials (e.g., Chebyshev or Lagrange) orthogonal under an appropriate inner product, or use a non-global basis such as cubic splines.
+1. Avoid a monomial polynomial basis.  Instead, use polynomials (e.g., Chebyshev or Legendre) orthogonal under an appropriate inner product, or use a non-global basis such as cubic splines.
 1. If possible, avoid using a uniform grid for interpolation and approximation, and choose nodes appropriate for the basis.
 
 However, sometimes you can't avoid ill-conditioned matrices. This is especially common with discretization of PDEs and with linear least squares.
@@ -446,7 +446,6 @@ the characteristics of convergence and how they relate to matrix conditioning.
 First, we will solve with a direct method, which will give the solution to machine precision.
 
 ```{code-cell} julia
-using LinearAlgebra, IterativeSolvers, Statistics
 alpha = 0.1
 N = 100
 Q = Tridiagonal(fill(alpha, N - 1), [-alpha; fill(-2alpha, N - 2); -alpha],
@@ -527,22 +526,23 @@ $$
 
 The complexity here is $O(N^2)$ for the matrix-vector product, and $O(N)$ for the vector subtraction and division.
 
-The package [IterativeSolvers.jl](https://github.com/JuliaMath/IterativeSolvers.jl) package implements this method.
-
 For our example, we start with a guess and solve for the value function and iterate
 
 ```{code-cell} julia
-using IterativeSolvers, LinearAlgebra, SparseArrays
-v = zeros(N)
-jacobi!(v, A, r, maxiter = 40)
-@show norm(v - v_direct, Inf)
+D = Diagonal(A)
+R = A - D
+v_jac = zeros(N)
+for k in 1:40
+    v_jac = D \ (r - R * v_jac)
+end
+@show norm(v_jac - v_direct, Inf)
 ```
 
 With this, after 40 iterations we see that the error is in the order of `1E-2`
 
 ### Other Stationary Methods
 
-In practice, there are many methods that are better than Jacobi iteration. For example [Gauss-Siedel](https://en.wikipedia.org/wiki/Gauss%E2%80%93Seidel_method)., which
+In practice, there are many methods that are better than Jacobi iteration. One example is [Gauss-Seidel](https://en.wikipedia.org/wiki/Gauss%E2%80%93Seidel_method), which
 splits the matrix $A = L + U$ into a lower-triangular matrix $L$ and an upper-triangular matrix $U$ without the diagonal.
 
 The iteration becomes
@@ -554,14 +554,18 @@ $$
 In that case, since the $L$ matrix is triangular, the system can be solved in $O(N^2)$ operations after $b - U x^k$ is formed
 
 ```{code-cell} julia
-v = zeros(N)
-gauss_seidel!(v, A, r, maxiter = 40)
-@show norm(v - v_direct, Inf);
+L = LowerTriangular(A)
+U = triu(A, 1)  # strictly above the diagonal
+v_gs = zeros(N)
+for k in 1:40
+    v_gs = L \ (r - U * v_gs)
+end
+@show norm(v_gs - v_direct, Inf);
 ```
 
 The accuracy increases substantially. After 40 iterations, we see that the error is of the order of `1E-5`
 
-Another example is [Successive Over-relaxation (SOR)](https://en.wikipedia.org/wiki/Successive_over-relaxation), which takes a relaxation parameter $\omega > 1$ and decomposes the matrix as $A = L + D + U$, where $L, U$ are strictly upper- and lower-diagonal matrices and $D$ is diagonal.
+Another example is [Successive Over-relaxation (SOR)](https://en.wikipedia.org/wiki/Successive_over-relaxation), which takes a relaxation parameter $\omega > 1$ and decomposes the matrix as $A = L + D + U$, where $L, U$ are strictly lower- and upper-triangular matrices and $D$ is diagonal.
 
 Decompose the $A$ matrix, multiply the system by $\omega$, and rearrange to find
 
@@ -572,9 +576,16 @@ $$
 In that case, $D + \omega L$ is a triangular matrix, and hence the linear solution is $O(N^2)$.
 
 ```{code-cell} julia
-v = zeros(N)
-sor!(v, A, r, 1.1, maxiter = 40)
-@show norm(v - v_direct, Inf);
+omega = 1.1
+D = Diagonal(A)
+L = tril(A, -1)
+U = triu(A, 1)
+v_sor = zeros(N)
+for k in 1:40
+    b_k = omega * r - (omega * U + (omega - 1) * D) * v_sor
+    v_sor = LowerTriangular(D + omega * L) \ b_k
+end
+@show norm(v_sor - v_direct, Inf);
 ```
 
 ```{code-cell} julia
@@ -588,19 +599,13 @@ tags: [remove-cell]
     @test v_direct[end] ≈ 197.97979797979798
 
     # Jacobi: ~1E-2 error after 40 iterations
-    v_jac = zeros(N)
-    jacobi!(v_jac, A, r, maxiter = 40)
-    @test norm(v_jac - v_direct, Inf) ≈ 0.022858373200932647 rtol = 1e-5
+    @test norm(v_jac - v_direct, Inf) ≈ 0.022858373200932647
 
     # Gauss-Seidel: ~1E-5 error after 40 iterations
-    v_gs = zeros(N)
-    gauss_seidel!(v_gs, A, r, maxiter = 40)
-    @test norm(v_gs - v_direct, Inf) ≈ 1.5616376089155892e-5 rtol = 1e-5
+    @test norm(v_gs - v_direct, Inf) ≈ 1.5616376089155892e-5 rtol = 1e-7
 
     # SOR (omega=1.1): ~1E-7 error after 40 iterations
-    v_sor = zeros(N)
-    sor!(v_sor, A, r, 1.1, maxiter = 40)
-    @test norm(v_sor - v_direct, Inf) ≈ 3.745356593753968e-7 rtol = 1e-5
+    @test norm(v_sor - v_direct, Inf) ≈ 3.745356593753968e-7 rtol = 1e-6
 end
 ```
 
@@ -626,17 +631,19 @@ A = A * A'  # easy way to generate a symmetric positive-definite matrix
 @show isposdef(A)
 b = rand(N)
 x_direct = A \ b  # sparse direct solver more appropriate here
-cond(Matrix(A * A'))
+cond(Matrix(A))
 ```
 
 Notice that the condition numbers tend to be large for large random matrices.
 
-Solving this system with the conjugate gradient method:
+Solving this system with the conjugate gradient method in [LinearSolve.jl](https://docs.sciml.ai/LinearSolve/stable/):
 
 ```{code-cell} julia
-x = zeros(N)
-sol = cg!(x, A, b, log = true, maxiter = 1000)
-sol[end]
+prob = LinearProblem(A, b)
+sol = solve(prob, KrylovJL_CG(); maxiters = 1000)
+successful_retcode(sol) || error("Failed to converge")
+@show norm(sol.u - x_direct)
+@show sol.iters;
 ```
 
 ### Introduction to Preconditioning
@@ -646,7 +653,7 @@ are using an iterative method, they may ask "which preconditioner?".
 
 As discussed at the beginning of the lecture, the spectral properties of matrices determine the rate of convergence
 of iterative methods. In particular, ill-conditioned matrices can converge slowly with iterative methods, for the same
-reasons that naive value-function iteration will converge slowly if the discount rate is close to `1`.
+reasons that naive value-function iteration will converge slowly if the discount factor is close to `1`.
 
 Preconditioning solves this problem by adjusting the spectral properties of the matrix, at the cost of some extra computational
 operations.
@@ -664,10 +671,12 @@ $$
 
 That is, solve $(A P^{-1})y = b$ for $y$, and then solve $P x = y$ for $x$.
 
+A left-preconditioner instead solves $P^{-1} A x = P^{-1} b$, and is passed to the solvers below as `Pl`.
+
 There are all sorts of preconditioners, and they are specific to the particular problem at hand. The key features are that they have convenient (and lower-order!) ways to solve the
 resulting system and they lower the condition number of the matrix.  To see this in action, we can look at a simple preconditioner.
 
-The diagonal precondition is simply `P = Diagonal(A)`.  Depending on the matrix, this can change the condition number a little or a lot.
+The diagonal preconditioner is simply `P = Diagonal(A)`.  Depending on the matrix, this can change the condition number a little or a lot.
 
 ```{code-cell} julia
 AP = A * inv(Diagonal(A))
@@ -678,34 +687,33 @@ AP = A * inv(Diagonal(A))
 But it may or may not decrease the number of iterations
 
 ```{code-cell} julia
-using Preconditioners
-x = zeros(N)
-P = DiagonalPreconditioner(A)
-sol = cg!(x, A, b, log = true, maxiter = 1000)
-sol[end]
+P = Diagonal(A)
+sol = solve(prob, KrylovJL_CG(); Pl = P, maxiters = 1000)
+successful_retcode(sol) || error("Failed to converge")
+@show norm(sol.u - x_direct)
+@show sol.iters;
 ```
-
-Another classic preconditioner is the incomplete LU decomposition
-
-```{code-cell} julia
-using IncompleteLU
-x = zeros(N)
-P = ilu(A, τ = 0.1)
-sol = cg!(x, A, b, Pl = P, log = true, maxiter = 1000)
-sol[end]
-```
-
-The `τ` parameter determines the degree of the LU decomposition to conduct, providing a tradeoff between preconditioner and solve speed.
 
 A good rule of thumb is that you should almost always be using a preconditioner with iterative methods, and you should experiment to find preconditioners that are appropriate for your problem.
 
-Finally, naively trying another preconditioning approach (called [Algebraic Multigrid](https://en.wikipedia.org/wiki/Multigrid_method#Algebraic_MultiGrid_%28AMG%29)) gives us a further drop in the number of iterations.
+Finally, naively trying another preconditioning approach (called [Algebraic Multigrid](https://en.wikipedia.org/wiki/Multigrid_method#Algebraic_multigrid_%28AMG%29)) gives us a further drop in the number of iterations.
 
 ```{code-cell} julia
-x = zeros(N)
-P = AMGPreconditioner{RugeStuben}(A)
-sol = cg!(x, A, b, Pl = P, log = true, maxiter = 1000)
-sol[end]
+P = aspreconditioner(ruge_stuben(A))
+sol = solve(prob, KrylovJL_CG(); Pl = P, maxiters = 1000)
+successful_retcode(sol) || error("Failed to converge")
+@show norm(sol.u - x_direct)
+@show sol.iters;
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Conjugate Gradient" begin
+    @test norm(sol.u - x_direct) < 1e-6 * norm(x_direct)
+    @test sol.iters < 100  # around 180 without a preconditioner
+end
 ```
 
 *Note:* Preconditioning is also available for stationary, iterative methods (see [this example](https://en.wikipedia.org/wiki/Preconditioner#Preconditioned_iterative_methods)), but
@@ -720,38 +728,51 @@ On the other hand, if there is no structure to a sparse matrix, then GMRES is a 
 To experiment with these methods, we will use our ill-conditioned interpolation problem with a monomial basis.
 
 ```{code-cell} julia
-using IterativeSolvers
-
 N = 10
 f(x) = exp(x)
 x = range(0.0, 10.0, length = N + 1)
 y = f.(x)  # generate some data to interpolate
 A = sparse([x_i^n for x_i in x, n in 0:N])
-c = zeros(N + 1)  # initial guess required for iterative solutions
-results = gmres!(c, A, y, log = true, maxiter = 1000)
-println("cond(A) = $(cond(Matrix(A))), $(results[end]) Norm error $(norm(A*c - y, Inf))")
+sol = solve(LinearProblem(A, y), KrylovJL_GMRES(); maxiters = 1000)
+successful_retcode(sol) || error("Failed to converge")
+println("cond(A) = $(cond(Matrix(A))), converged in $(sol.iters) iterations, " *
+        "norm error $(norm(A * sol.u - y, Inf))")
 ```
 
-That method converged in 11 iterations.  Now if we try it with an incomplete LU preconditioner, we see that it converges immediately.
+That method converged in 11 iterations.
+
+Another classic preconditioner is the incomplete LU decomposition.  Since it is not symmetric, it is not appropriate for conjugate gradient but can be used with GMRES.  Now if we try it, we see that it converges immediately.
 
 ```{code-cell} julia
 N = 10
 f(x) = exp(x)
 x = range(0.0, 10.0, length = N + 1)
 y = f.(x)  # generate some data to interpolate
-A = [x_i^n for x_i in x, n in 0:N]
-P = ilu(sparse(A), τ = 0.1)
-c = zeros(N + 1)  # initial guess required for iterative solutions
-results = gmres!(c, A, y, Pl = P, log = true, maxiter = 1000)
-println("$(results[end]) Norm error $(norm(A*c - y, Inf))")
+A = sparse([x_i^n for x_i in x, n in 0:N])
+P = ilu(A, τ = 0.1)
+sol = solve(LinearProblem(A, y), KrylovJL_GMRES(); Pl = P, maxiters = 1000)
+successful_retcode(sol) || error("Failed to converge")
+println("Converged in $(sol.iters) iterations, " *
+        "norm error $(norm(A * sol.u - y, Inf))")
 ```
 
-With other preconditioners (e.g., `DiagonalPreconditioner`), we may save only one or two iterations.  Keep in mind,
-however, to consider the cost of the preconditioning process in your problem.
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "GMRES with ILU" begin
+    @test sol.iters == 1
+    @test norm(A * sol.u - y, Inf) < 1e-5
+end
+```
+
+The `τ` parameter is the threshold below which entries of the LU decomposition are dropped, providing a tradeoff between preconditioner and solve speed.  Here no entries are below the threshold, so this is the complete LU decomposition and a single iteration is enough.
+
+Keep in mind to consider the cost of the preconditioning process in your problem.
 
 ### Matrix-Free Methods
 
-First, lets use a Krylov method to solve our simple valuation problem
+First, let's use a Krylov method to solve our simple valuation problem
 
 ```{code-cell} julia
 alpha = 0.1
@@ -759,14 +780,14 @@ N = 100
 Q = Tridiagonal(fill(alpha, N - 1), [-alpha; fill(-2alpha, N - 2); -alpha],
                 fill(alpha, N - 1))
 
-r = range(0.0, 10.0, length = N)
+r = collect(range(0.0, 10.0, length = N))
 rho = 0.05
 
 A = rho * I - Q
-v = zeros(N)
-results = gmres!(v, A, r, log = true)
-v_sol = results[1]
-println("$(results[end])")
+sol = solve(LinearProblem(A, r), KrylovJL_GMRES())
+successful_retcode(sol) || error("Failed to converge")
+v_sol = sol.u
+@show sol.iters;
 ```
 
 While the `A` matrix was important to be kept in memory for direct methods, Krylov methods such as GMRES are built on matrix-vector products, i.e., $A x$ for iterations on the $x$.
@@ -806,11 +827,14 @@ as a map that satisfies a number of requirements (e.g., it has a left-multiply t
 is just one possible implementation of the abstract concept of a linear operator.
 
 Convenience wrappers can provide some of the boilerplate which turns the `A_mul` function into something that behaves like a matrix.  One
-package is [LinearMaps.jl](https://github.com/Jutho/LinearMaps.jl) and another is [LinearOperators.jl](https://github.com/JuliaSmoothOptimizers/LinearOperators.jl)
+package is [SciMLOperators.jl](https://docs.sciml.ai/SciMLOperators/stable/) and another is [LinearOperators.jl](https://github.com/JuliaSmoothOptimizers/LinearOperators.jl)
+
+In the former, a `FunctionOperator` wraps a function of the vector `x` and three further arguments `(u, p, t)`, of which we will only use the parameters `p`.  It also takes example input and output vectors to determine the size.
 
 ```{code-cell} julia
-using LinearMaps
-A_map = LinearMap(A_mul, N)  # map uses the A_mul function
+# map uses the A_mul function
+A_map = FunctionOperator((x, u, p, t) -> A_mul(x), zeros(N), zeros(N);
+                         islinear = true)
 ```
 
 Now, with the `A_map` object, we can fulfill many of the operations we would expect from a matrix
@@ -821,13 +845,20 @@ x = rand(N)
 y = similar(x)
 mul!(y, A_map, x) # in-place multiplication
 @show norm(y - A * x)
-@show size(A_map)
-@show norm(Matrix(A_map) - A)
-@show nnz(sparse(A_map));
+@show size(A_map);
 ```
 
-**Note:**  In the case of `sparse(A_map)` and `Matrix(A_map)`, the code is using the left-multiplication operator with `N` standard basis vectors to construct
+To compare with the original matrix, we can use the left-multiplication operator with the `N` standard basis vectors to construct
 the full matrix.  This should be used only for testing purposes.
+
+```{code-cell} julia
+function to_sparse(A)
+    N = size(A, 2)
+    return reduce(hcat, [sparse(A * Float64.(1:N .== i)) for i in 1:N])
+end
+@show norm(to_sparse(A_map) - A)
+@show nnz(to_sparse(A_map));
+```
 
 But notice that as the linear operator does not have indexing operations, it is not an array or a matrix.
 
@@ -835,14 +866,17 @@ But notice that as the linear operator does not have indexing operations, it is 
 typeof(A_map) <: AbstractArray
 ```
 
-As long as algorithms using linear operators are written generically (e.g., using the matrix-vector `*` or `mul!` functionss) and the types of functions are not
+As long as algorithms using linear operators are written generically (e.g., using the matrix-vector `*` or `mul!` functions) and the types of functions are not
 unnecessarily constrained to be `Matrix` or `AbstractArray` when it isn't strictly necessary, then the `A_map` type can work in places which would otherwise require a matrix.
 
-For example, the Krylov methods in `IterativeSolvers.jl` are written for generic left-multiplication
+For example, the Krylov methods in `LinearSolve.jl` are written for generic left-multiplication
 
 ```{code-cell} julia
-results = gmres(A_map, r, log = true)  # Krylov method using the matrix-free type
-println("$(results[end])")
+# Krylov method using the matrix-free type
+sol = solve(LinearProblem(A_map, r), KrylovJL_GMRES())
+successful_retcode(sol) || error("Failed to converge")
+@show norm(sol.u - v_sol)
+@show sol.iters;
 ```
 
 These methods are typically not competitive with sparse, direct methods unless the problems become very large.  In that case,
@@ -858,12 +892,13 @@ function A_mul!(y, x)  # in-place version
     y[end] = -alpha * x[end - 1] + (rho + alpha) * x[end]
     return y
 end
-A_map_2 = LinearMap(A_mul!, N, ismutating = true)  # ismutating == in-place
+A_map_2 = FunctionOperator((y, x, u, p, t) -> A_mul!(y, x), zeros(N), zeros(N);
+                           isinplace = true, islinear = true)
 
-v = zeros(N)
-@show norm(A_map_2 * v - A * v)  # can still call with * and have it allocate
-results = gmres!(v, A_map_2, r, log = true)  # in-place gmres
-println("$(results[end])")
+@show norm(A_map_2 * x - A * x)  # can still call with * and have it allocate
+sol = solve(LinearProblem(A_map_2, r), KrylovJL_GMRES())  # uses in-place mul!
+successful_retcode(sol) || error("Failed to converge")
+@show sol.iters;
 ```
 
 Finally, keep in mind that the linear operators can compose, so that $A (c_1 x) + B (c_2 x) + x  = (c_1 A + c_2 B + I) x$ is well defined for any linear operators - just as
@@ -874,14 +909,14 @@ For example, take $2 A x + x = (2 A + I) x \equiv B x$ as a new linear map,
 ```{code-cell} julia
 B = 2.0 * A_map + I  # composite linear operator
 B * rand(N)  # left-multiply works with the composition
-typeof(B)
+B
 ```
 
-The wrappers, such as `LinearMap` wrappers, make this composition possible by keeping the composition
-graph of the expression (i.e., `LinearCombination`) and implementing the left-multiply recursively using the rules of linearity.
+The wrappers, such as `FunctionOperator`, make this composition possible by keeping the composition
+graph of the expression (i.e., `AddedOperator`) and implementing the left-multiply recursively using the rules of linearity.
 
-Another example is to solve the $\rho v = r + Q v$ equation for $v$ with composition of matrix-free methods for $L$
-rather than by creating the full $A = \rho - Q$ operator, which we implemented as `A_mul`
+Another example is to solve the $\rho v = r + Q v$ equation for $v$ with composition of matrix-free methods for $Q$
+rather than by creating the full $A = \rho I - Q$ operator, which we implemented as `A_mul`
 
 ```{code-cell} julia
 function Q_mul(x)
@@ -889,14 +924,28 @@ function Q_mul(x)
      [alpha * x[i - 1] - 2 * alpha * x[i] + alpha * x[i + 1] for i in 2:(N - 1)];  # comprehension
      alpha * x[end - 1] - alpha * x[end]]
 end
-Q_map = LinearMap(Q_mul, N)
+Q_map = FunctionOperator((x, u, p, t) -> Q_mul(x), zeros(N), zeros(N);
+                         islinear = true)
 A_composed = rho * I - Q_map   # map composition, performs no calculations
-@show norm(A - sparse(A_composed))  # test produces the same matrix
-gmres(A_composed, r, log = true)[2]
+@show norm(A - to_sparse(A_composed))  # test produces the same matrix
+A_composed = cache_operator(A_composed, r)  # preallocate for in-place mul!
+sol = solve(LinearProblem(A_composed, r), KrylovJL_GMRES())
+successful_retcode(sol) || error("Failed to converge")
+@show sol.iters;
 ```
 
-In this example, the left-multiply of the `A_composed` used by `gmres` uses the left-multiply of `Q_map` and `I` with the rules
-of linearity.  The `A_composed = rho * I - Q_map` operation simply creates the `LinearMaps.LinearCombination` type, and doesn't perform any calculations on its own.
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Matrix-Free GMRES" begin
+    @test norm(sol.u - v_sol) < 1e-10
+    @test norm(sol.u - v_direct) < 1e-5
+end
+```
+
+In this example, the left-multiply of the `A_composed` used by GMRES uses the left-multiply of `Q_map` and `I` with the rules
+of linearity.  The `A_composed = rho * I - Q_map` operation simply creates the `AddedOperator` type, and doesn't perform any calculations on its own.  The `cache_operator` function allocates the temporary vectors that the in-place multiplication requires.
 
 ## Iterative Methods for Linear Least Squares
 
@@ -912,7 +961,7 @@ $$
 $$
 
 The purpose of the $\lambda \geq 0$ parameter is to dampen the iteration process and/or regularize the solution.  This isn't required, but can help convergence for ill-conditioned matrices $A$.  With the
-damping parameter, the normalized equations would become $(A'A + \lambda^2 I) x  = A'b$.
+damping parameter, the normal equations would become $(A'A + \lambda^2 I) x  = A'b$.
 
 We can compare solving the least-squares problem with LSMR and direct methods
 
@@ -925,10 +974,11 @@ beta = rand(M)
 X = sprand(N, M, 0.1)
 y = X * beta + sigma * randn(N)
 beta_direct = X \ y
-results = lsmr(X, y, log = true)
-beta_lsmr = results[1]
+sol = solve(LinearProblem(X, y), KrylovJL_LSMR())
+successful_retcode(sol) || error("Failed to converge")
+beta_lsmr = sol.u
 @show norm(beta_direct - beta_lsmr)
-println("$(results[end])")
+@show sol.iters;
 ```
 
 Note that rather than forming this version of the normal equations, the LSMR algorithm uses the $A x$ and $A' y$ (i.e., the matrix-vector product and the matrix-transpose vector product) to implement an iterative
@@ -940,9 +990,13 @@ matrix-free methods, we need to define the `A * x` and `transpose(A) * y` functi
 X_func(u) = X * u  # matrix-vector product
 X_T_func(v) = X' * v  # i.e., adjoint-vector product
 
-X_map = LinearMap(X_func, X_T_func, N, M)
-results = lsmr(X_map, y, log = true)
-println("$(results[end])")
+X_map = FunctionOperator((v, u, p, t) -> X_func(v), zeros(M), zeros(N);
+                         op_adjoint = (v, u, p, t) -> X_T_func(v),
+                         islinear = true)
+sol = solve(LinearProblem(X_map, y), KrylovJL_LSMR())
+successful_retcode(sol) || error("Failed to converge")
+@show norm(beta_direct - sol.u)
+@show sol.iters;
 ```
 
 ```{code-cell} julia
@@ -952,6 +1006,7 @@ tags: [remove-cell]
 @testset "LSMR Least Squares" begin
     # LSMR and direct solver should agree closely for the large sparse least-squares problem
     @test norm(beta_direct - beta_lsmr) < 1e-4
+    @test norm(beta_direct - sol.u) < 1e-4  # matrix-free
 end
 ```
 
@@ -969,33 +1024,49 @@ eigenvector associated with the eigenvalue 1.  As usual, a little linear algebra
 
 From the [Perron-Frobenius theorem](https://en.wikipedia.org/wiki/Perron%E2%80%93Frobenius_theorem#Stochastic_matrices), the largest eigenvalue of an irreducible stochastic matrix is 1 - the same eigenvalue we are looking for.
 
-Iterative methods for solving eigensystems allow targeting the smallest magnitude, the largest magnitude, and many others.  The easiest library
-to use is [Arpack.jl](https://julialinearalgebra.github.io/Arpack.jl/latest/).
+Iterative methods for solving eigensystems allow targeting the smallest magnitude, the largest magnitude, and many others.  Here we use
+the `EigenvalueProblem` of `LinearSolve.jl` with the Arnoldi method from [ArnoldiMethod.jl](https://julialinearalgebra.github.io/ArnoldiMethod.jl/stable/).  The
+solution has the eigenvalues in `sol.u` and the eigenvectors in the columns of `sol.vectors`.
 
 As an example,
 
 ```{code-cell} julia
-using Arpack, LinearAlgebra
 N = 1000
 A = Tridiagonal([fill(0.1, N - 2); 0.2], fill(0.8, N), [0.2; fill(0.1, N - 2)])
 A_adjoint = A'
 
 # Find 1 of the largest magnitude eigenvalue
-lambda, phi = eigs(A_adjoint, nev = 1, which = :LM, maxiter = 1000)
-phi = real(phi) ./ sum(real(phi))
+prob = EigenvalueProblem(A_adjoint; num_eigenpairs = 1,
+                         eigentarget = EigenvalueTarget.LargestMagnitude)
+sol = solve(prob, ArnoldiMethodJL(; tol = 1e-10, restarts = 1000))
+successful_retcode(sol) || error("Failed to converge")
+lambda = sol.u
+phi = real(sol.vectors[:, 1])
+phi = phi ./ sum(phi)
 @show lambda
 @show mean(phi);
 ```
 
-Indeed, the `lambda` is equal to `1`.  If we choose `nev = 2`, it will provide the eigenpairs with the two eigenvalues of largest absolute value.
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Arnoldi Eigenvalue" begin
+    @test lambda[1] ≈ 1.0
+    @test phi[1] ≈ 0.5 / 999 rtol = 1e-5  # half of an interior state
+    @test phi[500] ≈ 1 / 999 rtol = 1e-5
+end
+```
 
-*Hint*: If you get errors using `Arpack`, increase the `maxiter` parameter for your problems.
+Indeed, the `lambda` is equal to `1`.  If we choose `num_eigenpairs = 2`, it will provide the eigenpairs with the two eigenvalues of largest absolute value.
+
+*Hint*: If the solver fails to converge, increase the `restarts` parameter for your problems.
 
 Iterative methods for eigensystems rely on matrix-vector products rather than decompositions, and are amenable to matrix-free approaches.  For example,
 take the Markov chain for a simple counting process:
 
 1. The count starts at $1$ and has a maximum of $N$.
-1. With probability $\theta \geq 0$, an existing count is lost with probability $\zeta \geq 0$ such that $\theta + \zeta \leq 1$.
+1. With probability $\theta \geq 0$ a count is added, and with probability $\zeta \geq 0$ an existing count is lost, such that $\theta + \zeta \leq 1$.
 1. If the count is at $1$, then the only transition is to add a count with probability $\theta$.
 1. If the current count is $N$, then the only transition is to lose the count with probability $\zeta$.
 
@@ -1020,17 +1091,33 @@ function P_adj_mul(x)
       for i in 2:(N - 1)]  # comprehension
      theta * x[end - 1] + (1 - zeta) * x[end]]
 end
-P_adj_map = LinearMap(P_adj_mul, N)
-@show norm(P' - sparse(P_adj_map))
+P_adj_map = FunctionOperator((x, u, p, t) -> P_adj_mul(x), zeros(N), zeros(N);
+                             islinear = true)
+@show norm(P' - to_sparse(P_adj_map))
 ```
 
 Finally, solving for the stationary distribution using the matrix-free method (which could be verified against the decomposition approach of $P'$)
 
 ```{code-cell} julia
-lambda, phi = eigs(P_adj_map, nev = 1, which = :LM, maxiter = 1000)
-phi = real(phi) ./ sum(real(phi))
+prob = EigenvalueProblem(P_adj_map; num_eigenpairs = 1,
+                         eigentarget = EigenvalueTarget.LargestMagnitude)
+sol = solve(prob, ArnoldiMethodJL(; tol = 1e-10))
+successful_retcode(sol) || error("Failed to converge")
+lambda = sol.u
+phi = real(sol.vectors[:, 1])
+phi = phi ./ sum(phi)
 @show lambda
 @show phi
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Matrix-Free Stationary Distribution" begin
+    @test lambda[1] ≈ 1.0
+    @test phi ≈ [1, 2, 4, 8, 16] ./ 31
+end
 ```
 
 Of course, for a problem this simple, the direct eigendecomposition will be significantly faster.  Use matrix-free iterative methods only for large systems where
@@ -1051,7 +1138,7 @@ The stochastic process is a simple counting/forgetting process, as follows:
 
 ### Matrix-free Infinitesimal Generator
 
-In order to define an intensity matrix $Q$ of size $\mathbf{N}\times \mathcal{N}$, we need to choose a consistent ordering of the states.  But
+In order to define an intensity matrix $Q$ of size $\mathbf{N}\times \mathbf{N}$, we need to choose a consistent ordering of the states.  But
 before we enumerate them linearly, take a $v\in R^{\mathbf{N}}$ interpreted as a multidimensional array and look at the left product of the linear operator $Q v \to R^{\mathbf{N}}$.
 
 For example, if we were implementing the product at the row of $Q$ corresponding to the $(n_1, \ldots, n_M)$ state, then
@@ -1071,10 +1158,10 @@ Here:
 - the second term is the loss of a customer for the various $m$
 - the last term is the intensity of all exits from this state (i.e., counting the intensity of all other transitions, to ensure that the row will sum to $0$)
 
-In practice, rather than working with the $f$ as a multidimensional type, we will need to enumerate the discrete states linearly, so that we can iterate $f$ between $1$ and $\mathbf{N}$.  An especially convenient
-approach is to enumerate them in the same order as the $K$-dimensional Cartesian product of the $N$ states in the multi-dimensional array above.
+In practice, rather than working with the $v$ as a multidimensional type, we will need to enumerate the discrete states linearly, so that we can iterate $v$ between $1$ and $\mathbf{N}$.  An especially convenient
+approach is to enumerate them in the same order as the $M$-dimensional Cartesian product of the $N$ states in the multi-dimensional array above.
 
-This can be done with the `CartesianIndices` function, which is used internally in Julia for the `eachindex` function.  For example,
+This can be done with the `CartesianIndices` function.  For example,
 
 ```{code-cell} julia
 N = 2
@@ -1087,7 +1174,7 @@ for ind in CartesianIndices(v)
 end
 ```
 
-The added benefit of this approach is that it will be the most efficient way to iterate through vectors in the implementation.
+The added benefit of this approach is that it iterates through the array in the order it is stored in memory.
 
 For the counting process with arbitrary dimensions, we will frequently be incrementing or decrementing the $m$ unit vectors of the `CartesianIndex` type with
 
@@ -1112,11 +1199,10 @@ This works, of course, because the `CartesianIndex` type is written to support e
 @show count(ind.I .< N);
 ```
 
-With this, we are now able to write the $Q$ operator on the $f$ vector, which is enumerated by the Cartesian indices.  First, collect the
+With this, we are now able to write the $Q$ operator on the $v$ vector, which is enumerated by the Cartesian indices.  First, collect the
 parameters in a named tuple generator
 
 ```{code-cell} julia
-using BenchmarkTools
 function default_params(; theta = 0.1, zeta = 0.05, rho = 0.03, N = 10, M = 6,
                         shape = Tuple(fill(N, M)),  # for reshaping vector to M-d array
                         e_m = ([CartesianIndex((1:M .== i) * 1...) for i in 1:M]))
@@ -1160,12 +1246,12 @@ From the output of the benchmarking, note that the implementation of the left-mu
 As before, we could use this Markov chain to solve a Bellman equation.  Assume that the firm discounts at rate $\rho > 0$ and gets a flow payoff of a different $z_m$ per
 customer of type $m$.  For example, if the state of the firm is $(n_1, n_2, n_3) = (2,3,2)$, then it gets $\begin{bmatrix}2 & 3 & 2\end{bmatrix} \cdot \begin{bmatrix}z_1& z_2 & z_3\end{bmatrix}$ in flow profits.
 
-Given this profit function, we can write the simple Bellman equation in our standard form of $\rho v = r + Q v$, defining the appropriate payoff $r$.  For example, if $z_m = m^2$, then
+Given this profit function, we can write the simple Bellman equation in our standard form of $\rho v = r + Q v$, defining the appropriate payoff $r$.  For example, if $z_m = \frac{1}{2} m^2$, then
 
 ```{code-cell} julia
 function r_vec(p)
-    z = (1:(p.M)) .^ 2  # payoffs per type m
-    r = [0.5 * dot(ind.I, z) for ind in CartesianIndices(p.shape)]
+    z = 0.5 .* (1:(p.M)) .^ 2  # payoffs per type m
+    r = [dot(ind.I, z) for ind in CartesianIndices(p.shape)]
     return reshape(r, p.N^p.M)  # return as a vector
 end
 @show typeof(r_vec(p))
@@ -1174,29 +1260,27 @@ r_vec(p) |> mean
 
 Note that the returned $r$ is a vector, enumerated in the same order as the $n_m$ states.
 
-Since the ordering of $r$ is consistent with that of $Q$, we can solve $(\rho - Q) v = r$ as a linear system.
+Since the ordering of $r$ is consistent with that of $Q$, we can solve $(\rho I - Q) v = r$ as a linear system.
 
-Below, we create a linear operator and compare the algorithm for a few different iterative methods [(GMRES, BiCGStab(l), IDR(s), etc.)](https://juliamath.github.io/IterativeSolvers.jl/dev/#What-method-should-I-use-for-linear-systems?-1) with a small problem
+Below, we create a linear operator and compare the algorithm for a few different iterative methods [(GMRES, BiCGStab, etc.)](https://docs.sciml.ai/LinearSolve/stable/solvers/solvers/) with a small problem
 of only 10,000 possible states.
 
 ```{code-cell} julia
 p = default_params(; N = 10, M = 4)
-Q = LinearMap((df, f) -> Q_mul!(df, f, p), p.N^p.M, ismutating = true)
-A = p.rho * I - Q
-A_sparse = sparse(A)  # expensive: use only in tests
 r = r_vec(p)
+Q = FunctionOperator((df, f, u, p, t) -> Q_mul!(df, f, p), r, r; p,
+                     isinplace = true, islinear = true)
+A = cache_operator(p.rho * I - Q, r)
+A_sparse = to_sparse(A)  # expensive: use only in tests
 v_direct = A_sparse \ r
-iv = zero(r)
+prob = LinearProblem(A, r)
 
 @btime $A_sparse \ $r  # direct
-@show norm(gmres(A, r) - v_direct)
-@btime gmres!(iv, $A, $r) setup=(iv = zero(r))
+@show norm(solve(prob, KrylovJL_GMRES()).u - v_direct)
+@btime solve($prob, KrylovJL_GMRES())
 
-@show norm(bicgstabl(A, r) - v_direct)
-@btime bicgstabl!(iv, $A, $r) setup=(iv = zero(r))
-
-@show norm(idrs(A, r) - v_direct)
-@btime idrs($A, $r);
+@show norm(solve(prob, KrylovJL_BICGSTAB()).u - v_direct)
+@btime solve($prob, KrylovJL_BICGSTAB());
 ```
 
 Here, we see that even if the $A$ matrix has been created, the direct sparse solver (which uses a sparse LU or QR) is at least an order of magnitude slower and allocates over an order of magnitude more memory.  This is in addition to the allocation for the `A_sparse` matrix itself, which is not needed for iterative methods.
@@ -1206,37 +1290,39 @@ The different iterative methods have tradeoffs when it comes to accuracy, speed,
 Putting everything together to solving much larger systems with GMRES as our linear solvers
 
 ```{code-cell} julia
-function solve_bellman(p; iv = zeros(p.N^p.M))
-    (; rho, N, M) = p
-    Q = LinearMap((df, f) -> Q_mul!(df, f, p), N^M, ismutating = true)
-    A = rho * I - Q
+function solve_bellman(p)
     r = r_vec(p)
+    Q = FunctionOperator((df, f, u, p, t) -> Q_mul!(df, f, p), r, r; p,
+                         isinplace = true, islinear = true)
+    A = cache_operator(p.rho * I - Q, r)
 
-    sol = gmres!(iv, A, r, log = false)  # iterative solver, matrix-free
-    return sol
+    # iterative solver, matrix-free
+    sol = solve(LinearProblem(A, r), KrylovJL_GMRES())
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u
 end
 p = default_params(; N = 10, M = 6)
 @btime solve_bellman($p);
 ```
 
-This solves a value function with a Markov chain of a million states in a little over a second!  This general approach seems to scale roughly linearly.  For example, try $N=10, M=8$
-to solve an equation with a Markov chain with 100 million possible states, which can be solved in about 3-4 minutes.  Above that order of magnitude, you may need to tinker with the linear solver parameters to ensure that you are not memory limited (e.g., change the `restart` parameter of GMRES).
+This solves a value function with a Markov chain of a million states in under a second!  This general approach seems to scale roughly linearly.  For example, try $N=10, M=8$
+to solve an equation with a Markov chain with 100 million possible states, which can be solved in a few minutes.  Above that order of magnitude, you may need to tinker with the linear solver parameters to ensure that you are not memory limited (e.g., change the `gmres_restart` parameter of `KrylovJL_GMRES`).
 
 ### Markov Chain Steady State and Dynamics
 
-Recall that given an $N$-dimensional intensity matrix $Q$ of a CTMC, the evolution of the pdf from an initial condition $\psi(0)$ is the system of linear differential equations
+Recall that given an $\mathbf{N}$-dimensional intensity matrix $Q$ of a CTMC, the evolution of the pdf from an initial condition $\psi(0)$ is the system of linear differential equations
 
 $$
 \dot{\psi}(t) = Q^T \psi(t)
 $$
 
-If $Q$ is a matrix, we could just take its transpose to find the adoint.  However, with matrix-free methods, we need to implement the
+If $Q$ is a matrix, we could just take its transpose to find the adjoint.  However, with matrix-free methods, we need to implement the
 adjoint-vector product directly.
 
 The logic for the adjoint is that for a given $n = (n_1,\ldots, n_m, \ldots, n_M)$, the $Q^T$ product for that row has terms enter when
 
-1. $1 < n_m \leq N$, entering into the identical $n$ except with one less customer in the $m$ position
-1. $1 \leq n_m < N$, entering into the identical $n$ except with one more customer in the $m$ position
+1. $1 < n_m \leq N$, entering from the identical $n$ except with one less customer in the $m$ position
+1. $1 \leq n_m < N$, entering from the identical $n$ except with one more customer in the $m$ position
 
 Implementing this logic, first in math and then in code,
 
@@ -1272,14 +1358,18 @@ function Q_T_mul!(dpsi, psi, p)
 end
 ```
 
-The `sparse` function for the operator is useful for testing that the function is correct, and is the adjoint of
+The `to_sparse` function for the operator is useful for testing that the function is correct, and is the adjoint of
 our `Q` operator.
 
 ```{code-cell} julia
 p = default_params(; N = 5, M = 4)  # sparse is too slow for the full matrix
-Q = LinearMap((df, f) -> Q_mul!(df, f, p), p.N^p.M, ismutating = true)
-Q_T = LinearMap((dpsi, psi) -> Q_T_mul!(dpsi, psi, p), p.N^p.M, ismutating = true)
-@show norm(sparse(Q)' - sparse(Q_T));  # reminder: use sparse only for testing!
+psi_0 = fill(1 / (p.N^p.M), p.N^p.M)
+Q = FunctionOperator((df, f, u, p, t) -> Q_mul!(df, f, p), psi_0, psi_0; p,
+                     isinplace = true, islinear = true)
+Q_T = FunctionOperator((dpsi, psi, u, p, t) -> Q_T_mul!(dpsi, psi, p),
+                       psi_0, psi_0; p, isinplace = true, islinear = true)
+# reminder: use to_sparse only for testing!
+@show norm(to_sparse(Q)' - to_sparse(Q_T));
 ```
 
 As discussed previously, the steady state can be found as the eigenvector associated with the zero eigenvalue (i.e., the one that solves $Q^T \psi = 0 \psi$).  We could
@@ -1287,7 +1377,7 @@ do this with a dense eigenvalue solution for relatively small matrices
 
 ```{code-cell} julia
 p = default_params(; N = 5, M = 4)
-eig_Q_T = eigen(Matrix(Q_T))
+eig_Q_T = eigen(Matrix(to_sparse(Q_T)))
 vec = real(eig_Q_T.vectors[:, end])
 direct_psi = vec ./ sum(vec)
 @show eig_Q_T.values[end];
@@ -1295,23 +1385,28 @@ direct_psi = vec ./ sum(vec)
 
 This approach relies on a full factorization of the underlying matrix, delivering the entire spectrum.  For our purposes, this is not necessary.
 
-Instead, we could use the `Arpack.jl` package to target the eigenvalue of smallest absolute value, which relies on an iterative method.
+Instead, we could use an `EigenvalueProblem` to target the eigenvalue with the largest real part, which relies on an iterative method.
 
 A final approach in this case is to notice that the $\mathbf{N}\times\mathbf{N}$ matrix is of
 rank $\mathbf{N} - 1$ when the Markov chain is irreducible.  The stationary solution is a vector in the $1$-dimensional nullspace
 of the matrix.
 
-Using Krylov methods to solve a linear system with the right-hand side all 0 values will converge to a point in the nullspace.  That is, $\min_x ||A x - 0||_2$ solved
-iteratively from a non-zero initial condition will converge to a point in the nullspace.
+We can find a point in this nullspace by using Krylov methods to solve a linear system with the right-hand side all 0 values.  That is, $\min_x ||Q^T x - 0||_2$ solved
+iteratively from an initial condition which sums to $1$ will converge to a non-zero point in the nullspace, since the columns of $Q^T$ sum to $0$ and hence the iterations do not change the sum.
 
-We can use various Krylov methods for this trick (e.g., if the matrix is symmetric and positive definite, we could use Conjugate Gradient) but in our case we will
-use GMRES since we do not have any structure.
+We can use various Krylov methods for this trick (e.g., if the matrix is symmetric, we could use MINRES) but in our case we will
+use GMRES since we do not have any structure.  As the solver starts at $0$, we write $\psi = \psi_0 + \delta$ for a uniform
+initial guess $\psi_0$, and solve for the correction in $Q^T \delta = -Q^T \psi_0$.
 
 ```{code-cell} julia
 p = default_params(; N = 5, M = 4)  # sparse is too slow for the full matrix
-Q_T = LinearMap((dpsi, psi) -> Q_T_mul!(dpsi, psi, p), p.N^p.M, ismutating = true)
-psi = fill(1 / (p.N^p.M), p.N^p.M) # can't use 0 as initial guess
-sol = gmres!(psi, Q_T, zeros(p.N^p.M))  # i.e., solve Ax = 0 iteratively
+psi_0 = fill(1 / (p.N^p.M), p.N^p.M) # can't use 0 as initial guess
+Q_T = FunctionOperator((dpsi, psi, u, p, t) -> Q_T_mul!(dpsi, psi, p),
+                       psi_0, psi_0; p, isinplace = true, islinear = true)
+prob = LinearProblem(Q_T, -(Q_T * psi_0))  # i.e., solve Ax = 0 iteratively
+sol = solve(prob, KrylovJL_GMRES(); abstol = 0.0, reltol = 1e-10)
+successful_retcode(sol) || error("Failed to converge")
+psi = psi_0 + sol.u
 psi = psi / sum(psi)
 @show norm(psi - direct_psi);
 ```
@@ -1335,29 +1430,155 @@ The speed and memory differences between these methods can be orders of magnitud
 
 ```{code-cell} julia
 p = default_params(; N = 4, M = 4)  # Dense and sparse matrices are too slow for the full dataset.
-Q_T = LinearMap((dpsi, psi) -> Q_T_mul!(dpsi, psi, p), p.N^p.M, ismutating = true)
-Q_T_dense = Matrix(Q_T)
-Q_T_sparse = sparse(Q_T)
-b = zeros(p.N^p.M)
+psi_0 = fill(1 / (p.N^p.M), p.N^p.M)
+Q_T = FunctionOperator((dpsi, psi, u, p, t) -> Q_T_mul!(dpsi, psi, p),
+                       psi_0, psi_0; p, isinplace = true, islinear = true)
+Q_T_sparse = to_sparse(Q_T)
+Q_T_dense = Matrix(Q_T_sparse)
+prob_eigen = EigenvalueProblem(Q_T_sparse; num_eigenpairs = 1,
+                               eigentarget = EigenvalueTarget.LargestRealPart)
+prob = LinearProblem(Q_T, -(Q_T * psi_0))
 @btime eigen($Q_T_dense)
-@btime eigs($Q_T_sparse, nev = 1, which = :SM, v0 = iv) setup=(iv = fill(1 /
-                                                                         (p.N^p.M),
-                                                                         p.N^p.M))
-@btime gmres!(iv, $Q_T, $b) setup=(iv = fill(1 / (p.N^p.M), p.N^p.M));
+@btime solve($prob_eigen, ArnoldiMethodJL(; tol = 1e-10))
+@btime solve($prob, KrylovJL_GMRES(); abstol = 0.0, reltol = 1e-10);
 ```
 
-The differences become even more stark as the matrix grows.  With `default_params(N=5, M=5)`, the `gmres` solution is at least 3 orders of magnitude faster, and uses close to 3 orders of magnitude less memory than the dense solver.  In addition, the `gmres` solution is about an order of magnitude faster than the iterative sparse eigenvalue solver.
+The differences become even more stark as the matrix grows.  With `default_params(N=5, M=5)`, the GMRES solution is about 3 orders of magnitude faster, and uses over 2 orders of magnitude less memory than the dense solver.  The iterative sparse eigenvalue solver has a similar speed to GMRES, but here it uses the sparse matrix rather than the matrix-free operator.
 
-The algorithm can solve for the steady state of $10^5$ states in a few seconds
+The algorithm can solve for the steady state of $10^5$ states in under a second
 
 ```{code-cell} julia
 function stationary_psi(p)
-    Q_T = LinearMap((dpsi, psi) -> Q_T_mul!(dpsi, psi, p), p.N^p.M,
-                    ismutating = true)
-    psi = fill(1 / (p.N^p.M), p.N^p.M) # can't use 0 as initial guess
-    sol = gmres!(psi, Q_T, zeros(p.N^p.M))  # i.e., solve Ax = 0 iteratively
+    psi_0 = fill(1 / (p.N^p.M), p.N^p.M) # can't use 0 as initial guess
+    Q_T = FunctionOperator((dpsi, psi, u, p, t) -> Q_T_mul!(dpsi, psi, p),
+                           psi_0, psi_0; p, isinplace = true, islinear = true)
+    prob = LinearProblem(Q_T, -(Q_T * psi_0))  # i.e., solve Ax = 0 iteratively
+    sol = solve(prob, KrylovJL_GMRES(); abstol = 0.0, reltol = 1e-10)
+    successful_retcode(sol) || error("Failed to converge")
+    psi = psi_0 + sol.u
     return psi / sum(psi)
 end
 p = default_params(; N = 10, M = 5)
 @btime stationary_psi($p);
+```
+
+Finally, consider the full evolution of $\psi(t)$ from an initial condition $\psi(0)$.  The solution to the system of differential equations is
+
+$$
+\psi(t) = \exp(t\, Q^T) \psi(0)
+$$
+
+Krylov methods can calculate the product of a matrix exponential and a vector using only matrix-vector products, as in the `expv` function of [ExponentialUtilities.jl](https://docs.sciml.ai/ExponentialUtilities/stable/).  Starting with a single customer of each type, we step this forward for a million states and use the solution to the Bellman equation to find the expected valuation $\mathbb{E}_t(v) = \psi(t) \cdot v$.
+
+```{code-cell} julia
+p = default_params(; N = 10, M = 6)
+v = solve_bellman(p)
+t = 0.0:5.0:100.0
+psi = [1.0; zeros(p.N^p.M - 1)]  # n_m = 1 for all m
+Q_T = FunctionOperator((dpsi, psi, u, p, t) -> Q_T_mul!(dpsi, psi, p),
+                       psi, psi; p, isinplace = true, islinear = true)
+E_v = zeros(length(t))
+E_v[1] = dot(psi, v)
+for i in 2:length(t)
+    psi = expv(step(t), Q_T, psi; m = 20)  # m is the size of the Krylov subspace
+    E_v[i] = dot(psi, v)
+end
+plot(t, E_v, xlabel = L"t", label = L"E_t(v)")
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Transition Dynamics" begin
+    # types are independent and payoffs additive, so use the chain for one type
+    Q_1 = Matrix(Tridiagonal(fill(p.zeta, p.N - 1),
+                             [-p.theta; fill(-p.theta - p.zeta, p.N - 2); -p.zeta],
+                             fill(p.theta, p.N - 1)))
+    v_1 = (p.rho * I - Q_1) \ (0.5 * (1:(p.N)))
+    E_v_exact = [sum((1:(p.M)) .^ 2) * dot(exp(t_i * Q_1)[1, :], v_1) for t_i in t]
+    @test E_v ≈ E_v_exact
+    @test sum(psi) ≈ 1.0
+end
+```
+
+### Differentiating the Solutions
+
+The solutions to these problems can be differentiated with respect to parameters, despite the dimensionality.  For a linear system $A(x) v = r$, differentiating both sides shows that the derivative of $v$ solves another linear system with the same $A$.  The `LinearSolve.jl` package has this rule built in, so that {doc}`automatic differentiation <../more_julia/auto_differentiation>` does not need to go through the steps of the algorithm.
+
+For example, take the simple valuation problem with $A = \rho I - Q$ and differentiate the value in the first state with respect to $\alpha$ and $\rho$.  The built-in rule works with a matrix (e.g., `Tridiagonal` or sparse) rather than a matrix-free operator.
+
+```{code-cell} julia
+function v_first(x, r)
+    alpha, rho = x
+    N = length(r)
+    Q = Tridiagonal(fill(alpha, N - 1),
+                    [-alpha; fill(-2alpha, N - 2); -alpha],
+                    fill(alpha, N - 1))
+    sol = solve(LinearProblem(rho * I - Q, r))
+    successful_retcode(sol) || error("Failed to converge")
+    return sol.u[1]
+end
+r = collect(range(0.0, 10.0, length = 100))
+grad_v = ForwardDiff.gradient(x -> v_first(x, r), [0.1, 0.05])
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Gradient of Linear Solve" begin
+    # A dv = dQ v for alpha, and A dv = -v for rho
+    Q_unit = Tridiagonal(fill(1.0, 99), [-1.0; fill(-2.0, 98); -1.0], fill(1.0, 99))
+    A_1 = 0.05 * I - 0.1 * Q_unit
+    v_1 = A_1 \ r
+    @test v_first([0.1, 0.05], r) ≈ v_1[1]
+    @test grad_v ≈ [(A_1 \ (Q_unit * v_1))[1], -(A_1 \ v_1)[1]]
+end
+```
+
+For the matrix-free $Q$, consider the second eigenvalue $\mu_2 < 0$ of the generator, which governs the speed of convergence to the stationary distribution.  Given a right eigenvector $\phi$ and a left eigenvector $l$, differentiate $Q \phi = \mu_2 \phi$ with respect to a parameter $x$ and premultiply by $l^T$, where $l^T Q = \mu_2 l^T$, to find
+
+$$
+\frac{d \mu_2}{d x} = \frac{l^T \frac{d Q}{d x} \phi}{l^T \phi}
+$$
+
+That is, we only need to differentiate a single matrix-vector product with the eigenvectors held fixed.  As this chain is reversible (i.e., $\psi_i Q_{ij} = \psi_j Q_{ji}$ for the stationary distribution $\psi$), the left eigenvector is $l_i = \psi_i \phi_i$, and one eigenvalue problem is sufficient.
+
+```{code-cell} julia
+p = default_params(; N = 10, M = 6)
+psi = stationary_psi(p)
+Q = FunctionOperator((df, f, u, p, t) -> Q_mul!(df, f, p), psi, psi; p,
+                     isinplace = true, islinear = true)
+prob = EigenvalueProblem(Q; num_eigenpairs = 2,
+                         eigentarget = EigenvalueTarget.LargestRealPart)
+sol = solve(prob, ArnoldiMethodJL(; tol = 1e-10))
+successful_retcode(sol) || error("Failed to converge")
+mu_2 = real(sol.u[2])  # the first is the zero eigenvalue
+phi = real(sol.vectors[:, 2])
+l = psi .* phi
+
+function mu_2_fixed(x, l, phi, p)
+    Q_phi = similar(x, length(phi))
+    Q_mul!(Q_phi, phi, merge(p, (; theta = x[1], zeta = x[2])))
+    return dot(l, Q_phi) / dot(l, phi)
+end
+grad_mu_2 = ForwardDiff.gradient(x -> mu_2_fixed(x, l, phi, p), [p.theta, p.zeta])
+@show mu_2
+@show grad_mu_2;
+```
+
+Since the types are identical, $\mu_2$ is repeated $M$ times, but the formula holds for any of its eigenvectors because a change in $\theta$ or $\zeta$ moves all $M$ copies together.
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Gradient of Second Eigenvalue" begin
+    # closed form from the chain for one type
+    (; theta, zeta, N) = p
+    @test mu_2 ≈ -(theta + zeta) + 2 * sqrt(theta * zeta) * cos(pi / N) atol = 1e-9
+    @test grad_mu_2 ≈ [-1 + sqrt(zeta / theta) * cos(pi / N),
+                       -1 + sqrt(theta / zeta) * cos(pi / N)] atol = 1e-8
+end
 ```

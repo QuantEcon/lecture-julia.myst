@@ -177,7 +177,7 @@ function coleman_egm(g, k_grid, beta, u_prime, u_prime_inv, f, f_prime,
 
     # Update policy function and return
     # Anchor at (0, 0) so linear interpolation on (0, y[1]) stays feasible
-    Kg = LinearInterpolation([zero(eltype(y)); y], [zero(eltype(c)); c],
+    Kg = linear_interpolation([zero(eltype(y)); y], [zero(eltype(c)); c],
                              extrapolation_bc = Line())
     Kg_f(x) = Kg(x)
     return Kg_f
@@ -197,7 +197,7 @@ end
 
 function K(g, grid, beta, u_prime, f, f_prime, shocks;
            opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
-    g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
+    g_func = linear_interpolation(grid, g, extrapolation_bc = Line())
     Kg = similar(g)
 
     # solve for updated consumption value
@@ -223,7 +223,7 @@ The first step is to bring in the model that we used in the {doc}`time iteration
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
-function Model(; alpha = 0.65,            # Productivity parameter
+function Model(; alpha = 0.65,            # Production function parameter
                beta = 0.95,             # Discount factor
                gamma = 1.0,             # Risk aversion
                mu = 0.0,                # First parameter in lognorm(mu, s)
@@ -309,13 +309,6 @@ end
 verify_true_policy(mlog, shocks, c_star)
 ```
 
-```{code-cell} julia
----
-tags: [remove-cell]
----
-# This should look like a 45-degree line.
-```
-
 Notice that we're passing `u_prime` to `coleman_egm` twice.
 
 The reason is that, in the case of log utility, $u'(c) = (u')^{-1}(c) = 1/c$.
@@ -384,7 +377,7 @@ We see that the policy has converged nicely, in only a few steps.
 
 ## Speed
 
-Now let's compare the clock times per iteration for the standard Coleman
+Now let's compare the clock times of 20 iterations for the standard Coleman
 operator (with exogenous grid) and the EGM version.
 
 We'll do so using the CRRA model adopted in the exercises of the {doc}`Euler equation time iteration lecture <../dynamic_programming/coleman_policy_iter>`.
@@ -410,7 +403,6 @@ Here's the result
 
 ```{code-cell} julia
 function coleman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     g = grid
     for i in 1:sim_length
@@ -420,7 +412,6 @@ function coleman(m, shocks; sim_length = 20)
 end
 function egm(m, shocks, g = identity,
              u_prime_inv = c -> c^(-1 / m.gamma); sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     for i in 1:sim_length
         g = coleman_egm(g, grid, beta, u_prime, u_prime_inv, f, f_prime,

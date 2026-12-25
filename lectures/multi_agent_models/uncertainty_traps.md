@@ -33,8 +33,8 @@ The model features self-reinforcing uncertainty that has big impacts on economic
 In the model,
 
 * Fundamentals  vary stochastically and are not fully observable.
-* At any moment there are both active and inactive entrepreneurs; only active entrepreneurs produce.
-* Agents -- active and inactive entrepreuneurs --  have beliefs about the fundamentals expressed as probability distributions.
+* Entrepreneurs can be active or inactive, and only active entrepreneurs produce.
+* Agents -- active and inactive entrepreneurs --  have beliefs about the fundamentals expressed as probability distributions.
 * Greater uncertainty means greater dispersions of these distributions.
 * Entrepreneurs are risk averse and hence less inclined to be active  when uncertainty is high.
 * The output of active entrepreneurs is observable, supplying a noisy signal that helps everyone inside the model infer fundamentals.
@@ -46,7 +46,7 @@ Uncertainty traps emerge because:
 * A low level of participation -- i.e., a smaller number of active entrepreneurs -- diminishes the flow of information about fundamentals.
 * Less information translates to higher uncertainty, further discouraging entrepreneurs from choosing to be active, and so on.
 
-Uncertainty traps stem from a positive externality: high aggregate economic activity levels generates valuable information.
+Uncertainty traps stem from a positive externality: high aggregate economic activity levels generate valuable information.
 
 ## The Model
 
@@ -226,8 +226,7 @@ The method to evaluate the number of active firms generates $F_1,
 ---
 tags: [remove-cell]
 ---
-using Test, Random
-using DataFrames, LaTeXStrings, LinearAlgebra, Plots, Statistics
+using Test
 ```
 
 ```{code-cell} julia
@@ -235,24 +234,23 @@ using DataFrames, LaTeXStrings, LinearAlgebra, Plots, Statistics
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["DataFrames", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using Random, Statistics
 using DataFrames, LaTeXStrings, Plots
 
 ```
 
 ```{code-cell} julia
-function # standard dev. of shock
-UncertaintyTrapEcon(; a = 1.5,                       # risk aversion
-                    gamma_x = 0.5,                  # production shock precision
-                    rho = 0.99,                     # correlation coefficient for theta
-                    sigma_theta = 0.5,              # standard dev. of theta shock
-                    num_firms = 100,                # number of firms
-                    sigma_F = 1.5,                  # standard dev. of fixed costs
-                    c = -420.0,                     # external opportunity cost
-                    mu_init = 0.0,                  # initial value for mu
-                    gamma_init = 4.0,               # initial value for gamma
-                    theta_init = 0.0,               # initial value for theta
-                    sigma_x = sqrt(a / gamma_x)) # standard dev. of shock
+function UncertaintyTrapEcon(; a = 1.5,             # risk aversion
+                             gamma_x = 0.5,        # production shock precision
+                             rho = 0.99,           # correlation coefficient for theta
+                             sigma_theta = 0.5,    # standard dev. of theta shock
+                             num_firms = 100,      # number of firms
+                             sigma_F = 1.5,        # standard dev. of fixed costs
+                             c = -420.0,           # external opportunity cost
+                             mu_init = 0.0,        # initial value for mu
+                             gamma_init = 4.0,     # initial value for gamma
+                             theta_init = 0.0,     # initial value for theta
+                             sigma_x = sqrt(1 / gamma_x)) # standard dev. of production shock
     (; a, gamma_x, rho, sigma_theta, num_firms, sigma_F, c, mu_init, gamma_init,
      theta_init, sigma_x)
 end
@@ -351,7 +349,7 @@ then evaluate the distribution of $\rho \theta + \sigma_\theta w$
 where $w$ is independent and standard normal, we get the
 expressions for $\mu'$ and $\gamma'$ given in the lecture.
 
-## Exercise 2
+### Exercise 2
 
 First let's replicate the plot that illustrates the law of motion for
 precision, which is
@@ -415,7 +413,7 @@ function simulate(uc, capT = 2_000)
     # auxiliary function psi
     function psi(gamma, mu, F)
         temp1 = -a * (mu - F)
-        temp2 = 0.5 * a^2 / (gamma + gamma_x)
+        temp2 = 0.5 * a^2 * (1 / gamma + 1 / gamma_x)
         return (1 - exp(temp1 + temp2)) / a - c
     end
 
@@ -423,7 +421,7 @@ function simulate(uc, capT = 2_000)
     function gen_aggregates(gamma, mu, theta)
         F_vals = sigma_F * randn(num_firms)
         M = sum(psi.(Ref(gamma), Ref(mu), F_vals) .> 0) # counts number of active firms
-        if any(psi(gamma, mu, f) > 0 for f in F_vals) # there is an active firm
+        if M > 0 # there is an active firm
             x_vals = theta .+ sigma_x * randn(M)
             X = mean(x_vals)
         else
@@ -464,19 +462,12 @@ First let's see how well $\mu$ tracks $\theta$ in these
 simulations
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # set random seed for reproducible results
-```
-
-```{code-cell} julia
+Random.seed!(42) # set random seed for reproducible results
 df = simulate(econ)
 
 plot(eachindex(df.mu), df.mu, lw = 2, label = L"\mu")
 plot!(eachindex(df.theta), df.theta, lw = 2, label = L"\theta")
-plot!(xlabel = L"x", ylabel = L"y", legend_title = "Variable",
-      legend = :bottomright)
+plot!(xlabel = L"t", legend_title = "Variable", legend = :bottomright)
 ```
 
 Now let's plot the whole thing together
@@ -503,11 +494,13 @@ mdf = DataFrame(t = eachindex(df.theta), theta = df.theta, mu = df.mu, gamma = d
 @testset "Uncertainty Traps Simulation" begin
     @test stack(mdf, collect(2:5))[:, :value][3] ≈ -0.0539933455315153 atol = 1e-3
     @test stack(mdf, collect(2:5))[:, :value][30] ≈ 1.0740239800006401 atol = 1e-3
-    # canary tests: endpoint values depend on full simulation history
+    # canary tests: values that depend on the simulation history
     @test df.theta[end] ≈ -1.3672437957464458
-    @test df.mu[end] ≈ -1.9970861443368142
-    @test df.gamma[end] ≈ 3.7155278878696496
-    @test df.M[end] == 97
+    @test df.mu[200] ≈ -0.23418890986435506
+    @test df.gamma[200] ≈ 3.7206100372995223
+    @test df.M[200] == 96
+    @test findlast(>(0), df.M) == 274 # no firm is active after this date
+    @test df.gamma[end] ≈ (1 - rho^2) / sigma_theta^2 # steady state with no active firms
 end
 ```
 

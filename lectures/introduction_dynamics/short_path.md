@@ -48,7 +48,7 @@ Dynamic programming is an extremely powerful optimization technique that we appl
 
 ## Outline of the Problem
 
-The shortest path problem is one of finding how to traverse a [graph](https://en.wikipedia.org/wiki/Graph_%28mathematics%29) from one specified node to another at minimum cost.
+The shortest path problem is one of finding how to traverse a [graph](https://en.wikipedia.org/wiki/Graph_%28discrete_mathematics%29) from one specified node to another at minimum cost.
 
 Consider the following graph
 
@@ -115,7 +115,7 @@ Hence, if we know the function $J$, then finding the best path is almost trivial
 
 But how to find $J$?
 
-Some thought will convince you that, for every node $v$,
+Some thought will convince you that, for every node $v$ other than the destination,
 the function $J$ satisfies
 
 ```{math}
@@ -141,7 +141,7 @@ where $M$ is some large number.
 Now we use the following algorithm
 
 1. Set $n = 0$.
-1. Set $J_{n+1} (v) = \min_{w \in F_v} \{ c(v, w) + J_n(w) \}$ for all $v$.
+1. Set $J_{n+1} (v) = \min_{w \in F_v} \{ c(v, w) + J_n(w) \}$ for all $v$ other than the destination, and $J_{n+1}(v) = 0$ at the destination.
 1. If $J_{n+1}$ and $J_n$ are not equal then increment $n$, go to 2.
 
 In general, this sequence converges to $J$---the proof is omitted.
@@ -160,15 +160,6 @@ listed in its adjacency list (e.g., you can travel from `0` to `1`, but not from
 start and node `99` as the destination.  As an extension, you can symmetrize the
 edges to create an undirected version and compare the resulting path and cost.
 
-
-```{code-cell} julia
----
-tags: [hide-output]
----
-using Pkg; pkgs = ["Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using Plots
-```
 
 ```{code-cell} julia
 ---

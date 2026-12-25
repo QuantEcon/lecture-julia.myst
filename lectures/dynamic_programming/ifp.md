@@ -26,7 +26,7 @@ kernelspec:
 
 ## Overview
 
-Next we study an optimal savings problem for an infinitely lived consumer---the "common ancestor" described in {cite}`Ljungqvist2012`, section 1.3.
+Next we study an optimal savings problem for an infinitely lived consumer---the "common ancestor" described in {cite}`Ljungqvist2012`, sections 1.2 and 1.3.
 
 This is an essential sub-problem for many representative macroeconomic models
 
@@ -43,12 +43,12 @@ Our presentation of the model will be relatively brief.
 
 ```{only} html
 * For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of all mathematical results stated below can be found in <a href="/_static/pdfs/pi2.pdf" download>this paper</a>
+* Proofs of mathematical results stated below can be found in <a href="/_static/pdfs/pi2.pdf" download>this paper</a>
 ```
 
 ```{only} latex
 * For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of all mathematical results stated below can be found in [this paper](https://lectures.quantecon.org/_downloads/pi2.pdf)
+* Proofs of mathematical results stated below can be found in [this paper](https://julia.quantecon.org/_static/pdfs/pi2.pdf)
 ```
 
 To solve the model we will use Euler equation based time iteration, similar to {doc}`this lecture <../dynamic_programming/coleman_policy_iter>`.
@@ -109,7 +109,7 @@ $$
 
 We further assume that
 
-1. $r > 0$ and $\beta R < 1$
+1. $r > 0$, $\beta R < 1$ and $r b < \min Z$
 1. $u$ is smooth, strictly increasing and strictly concave with $\lim_{c \to 0} u'(c) = \infty$ and $\lim_{c \to \infty} u'(c) = 0$
 
 The asset space is $[-b, \infty)$ and the state is the pair $(a,z) \in S := [-b,\infty) \times Z$.
@@ -190,7 +190,7 @@ Given our assumptions, it is <a href=/_static/pdfs/pi2.pdf download>known</a> th
 ```
 
 ```{only} latex
-Given our assumptions, it is [known](https://lectures.quantecon.org/_downloads/pi2.pdf) that
+Given our assumptions, it is [known](https://julia.quantecon.org/_static/pdfs/pi2.pdf) that
 ```
 
 1. For each $(a,z) \in S$, a unique optimal consumption path from $(a,z)$ exists.
@@ -259,7 +259,7 @@ Equation {eq}`eqeul1` is a functional equation in $c$.
 In order to identify a solution, let $\mathscr{C}$ be the set of candidate consumption functions $c \colon S \to \mathbb R$ such that
 
 * each $c \in \mathscr{C}$ is continuous and (weakly) increasing
-* $\min Z \leq c(a,z) \leq Ra + z + b$ for all $(a,z) \in S$
+* $\min Z - r b \leq c(a,z) \leq Ra + z + b$ for all $(a,z) \in S$
 
 In addition, let $K \colon \mathscr{C} \to \mathscr{C}$ be defined as follows:
 
@@ -282,7 +282,7 @@ where
 ```{math}
 :label: eqbos
 
-J(a,z) := \{t \in \mathbb{R} \,:\, \min Z \leq t \leq Ra+ z + b\}
+J(a,z) := \{t \in \mathbb{R} \,:\, \min Z - r b \leq t \leq Ra+ z + b\}
 ```
 
 We refer to $K$ as Coleman's policy function operator {cite}`Coleman1990`.
@@ -292,7 +292,7 @@ It is <a href=/_static/pdfs/pi2.pdf download>known</a> that
 ```
 
 ```{only} latex
-It is [known](https://lectures.quantecon.org/_downloads/pi2.pdf) that
+It is [known](https://julia.quantecon.org/_static/pdfs/pi2.pdf) that
 ```
 
 * $K$ is a contraction mapping on $\mathscr{C}$ under the metric
@@ -319,7 +319,7 @@ the unique optimal path from $(a_0,z_0) \in S$.
 ```
 
 ```{only} latex
-In particular, it [can be shown](https://lectures.quantecon.org/_downloads/pi2.pdf) that the path $\{c_t\}$
+In particular, it [can be shown](https://julia.quantecon.org/_static/pdfs/pi2.pdf) that the path $\{c_t\}$
 generated from $(a_0,z_0) \in S$ using policy function $c^*$ is
 the unique optimal path from $(a_0,z_0) \in S$.
 ```
@@ -363,7 +363,7 @@ Here's the code for a named-tuple constructor called `consumer_problem` that sto
 
 * a `T` function, which implements the Bellman operator $T$ specified above
 * a `K` function, which implements the Coleman operator $K$ specified above
-* an `initialize`, which generates suitable initial conditions for iteration
+* an `initialize` function, which generates suitable initial conditions for iteration
 
 
 
@@ -419,7 +419,7 @@ function T(v, p; opt_lb = 1e-8, xtol_rel = 1e-8)
     z_idx = 1:length(z_vals)
 
     # value function when the shock index is z_i
-    vf = LinearInterpolation((asset_grid, z_idx), v;
+    vf = linear_interpolation((asset_grid, z_idx), v;
                              extrapolation_bc = Interpolations.Flat())
     # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
     opt = Opt(:LN_BOBYQA, 1)
@@ -466,7 +466,7 @@ function K(c, p; opt_lb = 1e-8, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
     gam = R * beta
 
     # policy function when the shock index is z_i
-    cf = LinearInterpolation((asset_grid, z_idx), c;
+    cf = linear_interpolation((asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())
 
     out = similar(c)
@@ -513,8 +513,6 @@ Both `T` and `K` use linear interpolation along the asset grid to approximate th
 The following exercises walk you through several applications where policy functions are computed.
 
 In exercise 1 you will see that while VFI and TI produce similar results, the latter is much faster.
-
-Intuition behind this fact was provided in {doc}`a previous lecture on time iteration <../dynamic_programming/coleman_policy_iter>`.
 
 ## Exercises
 
@@ -620,9 +618,9 @@ plot!(xlabel = "Current assets", ylabel = "Next period assets",
 tags: [remove-cell]
 ---
 @testset begin
-    @test c[3,1] ≈ 0.6425652598985643 rtol = 1e-3
-    @test c[end,end] ≈ 1.283999183488841 rtol = 1e-3
-    @test c[25,1] ≈ 1.0307188403814795 rtol = 1e-3  # canary: mid-grid converged policy
+    @test c[3,1] ≈ 0.6425623026591307
+    @test c[end,end] ≈ 1.283417483056258
+    @test c[25,1] ≈ 1.0307188356291195  # canary: mid-grid converged policy
 end
 ```
 
@@ -718,9 +716,9 @@ plot!(legend = :topleft)
 tags: [remove-cell]
 ---
 @testset begin
-    @test c2[3,1] ≈ 0.8371006275720512
-    @test c2[15,2] ≈ 1.5155277331860886
-    @test c2[end, 2] ≈ 2.2815588806465343  # canary: TI endpoint, high-asset high-income
+    @test c2[3,1] ≈ 0.8371006227563202
+    @test c2[15,2] ≈ 1.5155277299207504
+    @test c2[end, 2] ≈ 2.2815589104956446  # canary: TI endpoint, high-asset high-income
 end
 ```
 
@@ -754,8 +752,8 @@ plot!(legend = :topleft)
 tags: [remove-cell]
 ---
 @testset begin
-    @test traces[2][5] ≈ 0.9859378883165114 atol = 1e-3
-    @test traces[3][10] ≈ 1.1440806582742995 atol = 1e-3
+    @test traces[2][5] ≈ 0.9859377458549231
+    @test traces[3][10] ≈ 1.1440788064701144
 end
 ```
 
@@ -773,7 +771,7 @@ function compute_asset_series(cp, T = 500_000; alg = Broyden(; alpha = -1.0),
     successful_retcode(sol) || error("Failed to converge")
     c = sol.u
 
-    cf = LinearInterpolation((cp.asset_grid, z_idx), c;
+    cf = linear_interpolation((cp.asset_grid, z_idx), c;
                              extrapolation_bc = Interpolations.Flat())
 
     a = zeros(T + 1)
@@ -809,13 +807,7 @@ histogram(a, nbins = 20, leg = false, normed = true, xlabel = "assets")
 ### Exercise 4
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # for reproducibility
-```
-
-```{code-cell} julia
+Random.seed!(42) # for reproducibility
 M = 25
 r_vals = range(0, 0.04, length = M)
 
@@ -844,8 +836,8 @@ plot!(legend = :bottomright)
 tags: [remove-cell]
 ---
 @testset begin
-    @test xs[1][10] ≈ -0.7842525469134315 atol = 1e-3
-    @test xs[2][5] ≈ -2.857179797124988 atol = 1e-3
-    @test ys[1] ≈ 0.0:0.0016666666666666668:0.04 atol = 1e-3
+    @test xs[1][10] ≈ -0.7833222972484064
+    @test xs[2][5] ≈ -2.8579469782715
+    @test ys[1] ≈ 0.0:0.0016666666666666668:0.04
 end
 ```

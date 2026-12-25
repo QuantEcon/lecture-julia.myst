@@ -9,7 +9,7 @@ kernelspec:
   name: julia
 ---
 
-(mc)=
+(geom_series)=
 ```{raw} html
 <div id="qe-notebook-header" style="text-align:right;">
         <a href="https://quantecon.org/" title="quantecon.org">
@@ -49,10 +49,15 @@ Below we'll use the following packages:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "Latexify", "Plots", "Symbolics"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using Distributions, LaTeXStrings, Random, Symbolics, Latexify
-using Plots
+using Pkg; pkgs = ["ForwardDiff", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using ForwardDiff, LaTeXStrings, Plots
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+using Test
 ```
 
 ## Key Formulas
@@ -69,7 +74,7 @@ We want to evaluate geometric series of two types -- infinite and finite.
 
 ### Infinite Geometric Series
 
-The first type of geometric that interests us is the infinite series
+The first type of geometric series that interests us is the infinite series
 
 $$
 1 + c + c^2 + c^3 + \cdots
@@ -106,7 +111,7 @@ $$
 $$
 
 **Remark:** The above formula works for any value of the scalar
-$c$. We don't have to restrict $c$ to be in the
+$c \neq 1$. We don't have to restrict $c$ to be in the
 set $(-1,1)$.
 
 We now move on to describe some famous economic applications of
@@ -407,7 +412,7 @@ y_t \rightarrow \frac{1}{1-b} i
 $$
 
 **Remark 1:** The above formula is often applied to assert that an
-exogenous increase in investment of $\Delta i$ at time $0$
+exogenous permanent increase in investment of $\Delta i$ starting at time $0$
 ignites a dynamic process of increases in national income by successive amounts
 
 $$
@@ -454,7 +459,7 @@ $$
 - if $r=.05$, then $R = 1.05$
 
 **Remark:** The gross nominal interest rate $R$ is an **exchange
-rate** or **relative price** of dollars at between times $t$ and
+rate** or **relative price** of dollars between times $t$ and
 $t+1$. The units of $R$ are dollars at time $t+1$ per
 dollar at time $t$.
 
@@ -466,7 +471,7 @@ rate.
 
 - If I sell $x$ dollars to you today, you pay me $R x$
   dollars tomorrow.
-- This means that you borrowed $x$ dollars for me at a gross
+- This means that you borrowed $x$ dollars from me at a gross
   interest rate $R$ and a net interest rate $r$.
 
 We assume that the net nominal interest rate $r$ is fixed over
@@ -548,7 +553,7 @@ $$
 
 where $G = (1+g)$ and $g \in (0,1)$.
 
-Thus, lease payments increase at $g$ percent per period.
+Thus, lease payments increase at rate $g$ per period.
 
 For a reason soon to be revealed, we assume that $G < R$.
 
@@ -583,7 +588,7 @@ Use this approximation to write $p_0$ as
 $$
 \begin{aligned}
  p_0 &= x_0 \frac{1}{1 - G R^{-1}} \\
- &= x_0 \frac{1}{1 - (1+g) (1-r) } \\
+ &\approx x_0 \frac{1}{1 - (1+g) (1-r) } \\
  &= x_0 \frac{1}{1 - (1+g - r - rg)} \\
  & \approx x_0 \frac{1}{r -g }
 \end{aligned}
@@ -594,7 +599,7 @@ where the last step uses the approximation $r g \approx 0$.
 The approximation
 
 $$
-p_0 = \frac{x_0 }{r -g }
+p_0 \approx \frac{x_0 }{r -g }
 $$
 
 is known as the **Gordon formula** for the present value or current
@@ -603,7 +608,7 @@ one-period interest rate is $r$ and when $r > g$.
 
 We can also extend the asset pricing formula so that it applies to finite leases.
 
-Let the payment stream on the lease now be $x_t$ for $t= 1,2, \dots,T$, where again
+Let the payment stream on the lease now be $x_t$ for $t= 0,1, \dots,T$, where again
 
 $$
 x_t = G^t x_0
@@ -619,49 +624,32 @@ p_0&=x_0 + x_1/R  + \dots +x_T/R^T \\ &= x_0(1+GR^{-1}+\dots +G^{T}R^{-T}) \\ &=
 \end{aligned}
 $$
 
-Applying the Taylor series to $R^{-(T+1)}$ about $r=0$ we get:
+Applying the Taylor series to $R^{-t}$ about $r=0$ we get:
 
 $$
-\frac{1}{(1+r)^{T+1}}= 1-r(T+1)+\frac{1}{2}r^2(T+1)(T+2)+\dots \approx 1-r(T+1)
+\frac{1}{(1+r)^t}= 1-rt+\frac{1}{2}r^2t(t+1)+\dots \approx 1-rt
 $$
 
-Similarly, applying the Taylor series to $G^{T+1}$ about $g=0$:
+Similarly, applying the Taylor series to $G^t$ about $g=0$:
 
 $$
-(1+g)^{T+1} = 1+(T+1)g(1+g)^T+(T+1)Tg^2(1+g)^{T-1}+\dots \approx 1+ (T+1)g
+(1+g)^t = 1+tg+\frac{t(t-1)}{2!}g^2+\frac{t(t-1)(t-2)}{3!}g^3+\dots \approx 1+tg
 $$
 
-Thus, we get the following approximation:
+Thus, to first order in $r$ and $g$, each term is $G^t R^{-t} \approx 1 - (r-g)t$, and summing over $t$ gives the following approximation:
 
 $$
-p_0 =\frac{x_0(1-(1+(T+1)g)(1-r(T+1)))}{1-(1-r)(1+g) }
-$$
-
-Expanding:
-
-$$
-\begin{aligned} 
-p_0 &=\frac{x_0(1-1+(T+1)^2 rg -r(T+1)+g(T+1))}{1-1+r-g+rg}  \\&=\frac{x_0(T+1)((T+1)rg+r-g)}{r-g+rg} \\ &\approx \frac{x_0(T+1)(r-g)}{r-g}+\frac{x_0rg(T+1)}{r-g}\\ &= x_0(T+1) + \frac{x_0rg(T+1)}{r-g}  
-\end{aligned}
+p_0 \approx x_0 \sum_{t=0}^T \left(1 - (r-g) t\right) = x_0(T+1) - x_0 (r-g) \frac{T(T+1)}{2}
 $$
 
 We could have also approximated by removing the second term
-$rgx_0(T+1)$ when $T$ is relatively small compared to
-$1/(rg)$ to get $x_0(T+1)$ as in the finite stream
-approximation.
+when $T(r-g)$ is small compared to $1$ to get $x_0(T+1)$.
 
 We will plot the true finite stream present-value and the two
 approximations, under different values of $T$, and $g$ and $r$ in Julia.
 
 First we plot the true finite stream present-value after computing it
 below
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-using Test
-```
 
 ```{code-cell} julia
 # True present value of a finite lease
@@ -673,7 +661,7 @@ end
 
 # First approximation for our finite lease
 function finite_lease_pv_approx(T, g, r, x_0)
-    x_0 * (T + 1) + x_0 * r * g * (T + 1) / (r - g)
+    x_0 * (T + 1) - x_0 * (r - g) * T * (T + 1) / 2
 end
 
 # Second approximation for our finite lease
@@ -704,7 +692,7 @@ plt = plot(title = L"Finite Lease Present Value $T$ Periods Ahead",
            legend = :topleft)
 plot!(plt, T, y_1, label = L"True $T$-period Lease PV")
 plot!(plt, T, y_2, label = L"$T$-period Lease First-order Approx.")
-plot!(plt, T, y_3, label = L"$T$-period Lease First-order Approx. adj.")
+plot!(plt, T, y_3, label = L"$T$-period Lease Zeroth-order Approx.")
 ```
 
 Evidently our approximations perform well for small values of $T$.
@@ -731,7 +719,7 @@ The graph above shows how as duration $T \rightarrow +\infty$,
 the value of a lease of duration $T$ approaches the value of a
 perpetual lease.
 
-Now we consider two different views of what happens as $r$ and
+Now we consider what happens as $r$ and
 $g$ covary
 
 ```{code-cell} julia
@@ -739,12 +727,12 @@ T = 0:10
 
 plt = plot(title = L"Value of lease of length $T$", legend = :topleft,
            xlabel = L"$T$ periods ahead", ylabel = L"Present Value, $p_0$")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.9, x_0),
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.9, x_0),
       label = L"r=0.9 \gg 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.5, x_0), label = L"r=0.5 > 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.4001, x_0),
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.5, x_0), label = L"r=0.5 > 0.4 = g")
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.4001, x_0),
       label = L"r=0.4001 \approx 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.5, 0.4, x_0), label = L"r=0.4 < 0.5 = g")
+plot!(plt, T, finite_lease_pv_true.(T, 0.5, 0.4, x_0), label = L"r=0.4 < 0.5 = g")
 ```
 
 This graph gives a big hint for why the condition $r > g$ is
@@ -754,43 +742,44 @@ value.
 We can use a little calculus to study how the present value $p_0$
 of a lease varies with $r$ and $g$.
 
-We will use a new package called [Symbolics.jl](https://github.com/JuliaSymbolics/Symbolics.jl).
+Using $G = 1+g$ and $R = 1+r$, the present value formula for an infinite lease is
 
-`Symbolics.jl` enables us to do symbolic math calculations including
-computing derivatives of algebraic equations.
+$$
+p_0 = \frac{x_0}{1 - G R^{-1}} = \frac{x_0 (1+r)}{r-g}
+$$
 
-We will illustrate how it works by creating a symbolic expression that
-represents our present value formula for an infinite lease.
+Its partial derivatives can be computed by hand
 
-After that, we'll use `Symbolics.jl` to compute derivatives
+$$
+\frac{\partial p_0}{\partial g} = \frac{x_0 (1+r)}{(r-g)^2}
+\qquad \text{and} \qquad
+\frac{\partial p_0}{\partial r} = -\frac{x_0 (1+g)}{(r-g)^2}
+$$
+
+We can check these formulas with {doc}`auto-differentiation <../more_julia/auto_differentiation>` of the `infinite_lease` function.
 
 ```{code-cell} julia
-# Creates algebraic symbols that can be used in an algebraic expression
-@variables g, r, x0
-G = (1 + g)
-R = (1 + r)
-p0 = x0 / (1 - G * R^(-1))
-print("Our formula is")
-latexify(p0) |> s -> render(s, MIME("image/png"))
+# partial derivatives of the infinite lease with AD
+dp_dg = ForwardDiff.derivative(g -> infinite_lease(g, r, x_0), g)
+dp_dr = ForwardDiff.derivative(r -> infinite_lease(g, r, x_0), r)
+
+# compare to the formulas
+@show dp_dg, x_0 * (1 + r) / (r - g)^2
+@show dp_dr, -x_0 * (1 + g) / (r - g)^2;
 ```
 
 ```{code-cell} julia
-# Partial derivative with respect to g
-dg = Differential(g)
-dp_dg = expand_derivatives(dg(p0))
-print("dp0 / dg is")
-latexify(dp_dg) |> s -> render(s, MIME("image/png"))
+---
+tags: [remove-cell]
+---
+@testset "Lease present values and derivatives" begin
+    @test finite_lease_pv_true(10, 0.02, 0.03, 1) ≈ sum((1.02 / 1.03)^t for t in 0:10)
+    @test dp_dg ≈ 10300
+    @test dp_dr ≈ -10200
+end
 ```
 
-```{code-cell} julia
-# Partial derivative with respect to r
-dr = Differential(r)
-dp_dr = expand_derivatives(dr(p0))
-print("dp0 / dr is")
-latexify(dp_dr) |> s -> render(s, MIME("image/png"))
-```
-
-We can see that for $\frac{\partial p_0}{\partial r}<0$ as long as
+We can see that $\frac{\partial p_0}{\partial r}<0$ as long as
 $r>g$, $r>0$ and $g>0$ and $x_0$ is positive,
 so $\frac{\partial p_0}{\partial r}$ will always be negative.
 
@@ -801,7 +790,7 @@ will always be positive.
 
 We will now go back to the case of the Keynesian multiplier and plot the
 time path of $y_t$, given that consumption is a constant fraction
-of national income, and investment is fixed.
+of last period's national income, and investment is fixed.
 
 ```{code-cell} julia
 # Function that calculates a path of y
@@ -834,15 +823,16 @@ the infinite geometric series sum of income.
 
 We now examine what will
 happen if we vary the so-called **marginal propensity to consume**,
-i.e., the fraction of income that is consumed
+i.e., the fraction of last period's income that is consumed
 
 ```{code-cell} julia
 # Changing fraction of consumption
-bs = round.([1 / 3, 2 / 3, 5 / 6, 0.9], digits = 2)
+bs = [1 / 3, 2 / 3, 5 / 6, 0.9]
 
 plt = plot(title = "Changing Consumption as a Fraction of Income",
            xlabel = L"t", ylabel = L"y_t", legend = :topleft)
-[plot!(plt, 0:T, calculate_y(i_0, b, g_0, T, y_init), label = L"b = %$b")
+[plot!(plt, 0:T, calculate_y(i_0, b, g_0, T, y_init),
+       label = L"b = %$(round(b, digits = 2))")
  for b in bs]
 plt
 ```

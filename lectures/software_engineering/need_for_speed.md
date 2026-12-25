@@ -57,7 +57,7 @@ This lecture covers the key points.
 
 ### Requirements
 
-You should read our {doc}`earlier lecture <../more_julia/generic_programming>` on types, methods and multiple dispatch before this one.
+You should read our {doc}`earlier lecture <../getting_started_julia/introduction_to_types>` on types, methods and multiple dispatch before this one.
 
 
 ```{code-cell} julia
@@ -65,7 +65,6 @@ You should read our {doc}`earlier lecture <../more_julia/generic_programming>` o
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
 using BenchmarkTools
 ```
 
@@ -132,7 +131,7 @@ Again, the call has been dispatched to a + method specifically designed for hand
 
 It's straightforward to add methods to existing functions.
 
-For example, we can't at present add an integer and a string in Julia (i.e. `100 + "100"` is not valid syntax).
+For example, we can't at present add an integer and a string in Julia (i.e. there is no method for `100 + "100"`).
 
 This is sensible behavior, but if you want to change it there's nothing to stop you.
 
@@ -158,7 +157,7 @@ It then parses the list of methods belonging to `f`, searching for a match.
 
 If it finds a method matching `(S, T)` it calls that method.
 
-If not, it looks to see whether the pair `(S, T)` matches any method defined for *immediate parent types*.
+If not, it looks for methods defined for *supertypes* of `S` and `T`.
 
 For example, if `S` is `Float64` and `T` is `ComplexF32` then the
 immediate parents are `AbstractFloat` and `Number` respectively
@@ -171,11 +170,9 @@ supertype(Float64)
 supertype(ComplexF32)
 ```
 
-Hence the interpreter looks next for a method of the form `f(x::AbstractFloat, y::Number)`.
+Hence a method of the form `f(x::AbstractFloat, y::Number)` also matches, as do methods defined for types further up the tree.
 
-If the interpreter can't find a match in immediate parents (supertypes) it proceeds up the tree, looking at the parents of the last type it checked at each iteration.
-
-* If it eventually finds a matching method, it invokes that method.
+* If there are matching methods, it invokes the most specific one.
 * If not, we get an error.
 
 This is the process that leads to the following error (even if we had added the `+` method for `Integer` and `String` above)
@@ -188,7 +185,7 @@ tags: [raises-exception]
 100.0 + "100"
 ```
 
-Because the dispatch procedure starts from concrete types and works upwards, dispatch always invokes the *most specific method* available.
+Hence dispatch always invokes the *most specific method* available.
 
 For example, if you have methods for function `f` that handle
 
@@ -256,7 +253,7 @@ f(x) = 2x
 
 The `@code_warntype` macro compiles `f(x)` using the type of `x` as an example -- i.e., the `[1, 2, 3]` is used as a prototype for analyzing the compilation, rather than simply calculating the value.
 
-Here, the `Body::Array{Int64,1}` tells us the type of the return value of the
+Here, the `Body::Vector{Int64}` tells us the type of the return value of the
 function, when called with types like `[1, 2, 3]`, is always a vector of integers.
 
 In contrast, consider a function potentially returning `nothing`, as in {doc}`this lecture <../getting_started_julia/fundamental_types>`
@@ -277,7 +274,7 @@ f(x) = x > 0.0 ? x : 0.0
 
 Which shows that, when called with an integer, the type could be that integer or the floating point `0.0`.
 
-On the other hand, if we use change the function to return `0` if `x <= 0`, it is type-unstable with  floating point.
+On the other hand, if we change the function to return `0` if `x <= 0`, it is type-unstable with  floating point.
 
 ```{code-cell} julia
 f(x) = x > 0.0 ? x : 0
@@ -389,7 +386,7 @@ Moreover, these low level languages lack the interactivity that's so crucial for
 
 #### Interpreted Languages
 
-Interpreted languages like Python generate machine code "on the fly", during program execution.
+Interpreted languages like Python translate instructions "on the fly", during program execution.
 
 This allows them to be flexible and interactive.
 
@@ -409,8 +406,6 @@ Typically the runtime environment has to check the type of these objects one by 
 This involves substantial overheads.
 
 There are also significant overheads associated with accessing the data values themselves, which might not be stored contiguously in memory.
-
-The resulting machine code is often complex and slow.
 
 #### Just-in-time compilation
 
@@ -508,15 +503,13 @@ The main Julia package for benchmarking is [BenchmarkTools.jl](https://www.githu
 
 Below, we'll use the `@btime` macro it exports to evaluate the performance of Julia code.
 
-As mentioned in an {doc}`earlier lecture <../software_engineering/testing>`, we can also save benchmark results to a file and guard against performance regressions in code.
-
 For more, see the package docs.
 
 ### Global Variables
 
 Global variables are names assigned to values outside of any function or type definition.
 
-The are convenient and novice programmers typically use them with abandon.
+They are convenient and novice programmers typically use them with abandon.
 
 But global variables are also dangerous, especially in medium to large size programs, since
 
@@ -549,8 +542,6 @@ end
 The code executes relatively slowly and uses a huge amount of memory.
 
 ```{code-cell} julia
-using BenchmarkTools
-
 @btime g(1.0)
 ```
 
@@ -594,7 +585,7 @@ Also, the machine code is simple and clean
 Now the compiler is certain of types throughout execution of the function and
 hence can optimize accordingly.
 
-If global variations are strictly needed (and they almost never are) then you can declare them with a `const` to declare to Julia that the type never changes (the value can).  For example, 
+If global variables are strictly needed (and they almost never are) then you can declare them with a `const` to declare to Julia that the value never changes.  For example,
 
 ```{code-cell} julia
 const b_const = 1.0
@@ -606,19 +597,19 @@ function g_const(a)
     end
     return tmp
 end
-@btime g_const(1)
+@btime g_const(1.0)
 ```
 
 Now the compiler can again generate efficient machine code.
 
-However, global variables within a function is almost always a bad idea.  Instead, the `b_const` should be passed as a parameter to the function.
+However, using global variables within a function is almost always a bad idea.  Instead, the `b_const` should be passed as a parameter to the function.
 
 ### Composite Types with Abstract Field Types
 
 Another scenario that trips up the JIT compiler is when composite types have
 fields with abstract types.
 
-We met this issue {ref}`earlier <spec_field_types>`, when we discussed AR(1) models.
+We met this issue in the {doc}`introduction to types <../getting_started_julia/introduction_to_types>`.
 
 Let's experiment, using, respectively,
 
@@ -644,7 +635,7 @@ struct Foo_abstract
 end
 ```
 
-Finally, here's the parametrically typed case (where the `{T <: Real}` is not necessary for performance, and could simply be `{T}`
+Finally, here's the parametrically typed case (where the `{T <: Real}` is not necessary for performance, and could simply be `{T}`)
 
 ```{code-cell} julia
 struct Foo_concrete{T <: Real}
@@ -722,7 +713,7 @@ A hint is in the simplicity of the corresponding machine code
 
 This machine code has none of the hallmark assembly instructions associated with a loop, in particular loops (e.g. `for` in julia) end up as jumps in the machine code (e.g. `jne`).
 
-Here, the compiler was smart enough to realize that only the final step in the loop matters, i.e. it could generate the equivalent to `f(a) = 1_000_000 + foo.a` and then it can return that directly and skip the loop.  These sorts of code optimizations are only possible if the compiler is able to use a great deal of information about the types.
+Here, the compiler was smart enough to realize that only the final step in the loop matters, i.e. it could generate the equivalent to `f(foo) = 1_000_000 + foo.a` and then it can return that directly and skip the loop.  These sorts of code optimizations are only possible if the compiler is able to use a great deal of information about the types.
 
 
 Finally, note that if we compile a slightly different version of the function, which doesn't actually return the value
@@ -734,14 +725,14 @@ function f_no_return(foo)
 end
 @code_native f_no_return(fc)
 ```
-We see that the code is even simpler.  In effect, if figured out that because `tmp` wasn't returned, and the `foo.a` could have no side effects (since it knows the type of `a`), that it doesn't even need to execute any of the code in the function.
+We see that the code is even simpler.  In effect, it figured out that because `tmp` wasn't returned, and the `foo.a` could have no side effects (since it knows the type of `a`), that it doesn't even need to execute any of the code in the function.
 
 ### Type Inference
 
 Consider the following function, which essentially does the same job as Julia's `sum()` function but acts only on floating point data
 
 ```{code-cell} julia
-function sum_float_array(x::AbstractVector{<:Number})
+function sum_float_array(x::AbstractVector{Float64})
     sum = 0.0
     for i in eachindex(x)
         sum += x[i]
@@ -777,7 +768,7 @@ end
 @btime sum_array($x)
 ```
 
-Note that this has the same running time as the one with the explicit types.  In julia, there is (almost never) performance gain from declaring types, and if anything they can make things worse by limited the potential for specialized algorithms.  See {doc}`generic programming <../more_julia/generic_programming>` for more.
+Note that this has the same running time as the one with the explicit types.  In julia, there is (almost) never a performance gain from declaring types, and if anything they can make things worse by limiting the potential for specialized algorithms.  See {doc}`generic programming <../more_julia/generic_programming>` for more.
 
 As an example within Julia code, look at the built-in sum for array
 
@@ -827,7 +818,7 @@ Things get tougher for the interpreter when the data type within the array is im
 For example, the following snippet creates an array where the element type is `Any`
 
 ```{code-cell} julia
-x = Any[1 / i for i in 1:1e6];
+x = Any[1 / i for i in 1:100_000];
 ```
 
 ```{code-cell} julia

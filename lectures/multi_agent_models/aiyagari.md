@@ -33,7 +33,7 @@ We begin by discussing an example of a Bewley model due to <a href=/_static/pdfs
 ```
 
 ```{only} latex
-We begin by discussing an example of a Bewley model due to [Rao Aiyagari](https://lectures.quantecon.org/_downloads/aiyagari_obit.pdf).
+We begin by discussing an example of a Bewley model due to [Rao Aiyagari](https://julia.quantecon.org/_static/pdfs/aiyagari_obit.pdf).
 ```
 
 The model features
@@ -116,12 +116,12 @@ where
 
 * $A$ and $\alpha$ are parameters with $A > 0$ and $\alpha \in (0, 1)$
 * $K_t$ is aggregate capital
-* $N$ is total labor supply (which is constant in this simple version of the model)
+* $N$ is total labor supply (which is constant in this simple version of the model and equals the mean of $z_t$ across households)
 
 The firm's problem is
 
 $$
-max_{K, N} \left\{ A K_t^{\alpha} N^{1 - \alpha} - (r + \delta) K - w N \right\}
+\max_{K, N} \left\{ A K^{\alpha} N^{1 - \alpha} - (r + \delta) K - w N \right\}
 $$
 
 The parameter $\delta$ is the depreciation rate.
@@ -156,7 +156,7 @@ In more detail, an SREE lists a set of prices, savings and production policies s
 
 * households want to choose the specified savings policies taking the prices as given
 * firms maximize profits taking the same prices as given
-* the resulting aggregate quantities are consistent with the prices; in particular, the demand for capital equals the supply
+* the resulting aggregate quantities are consistent with the prices; in particular, the demands for capital and labor equal the supplies
 * aggregate quantities (defined as cross-sectional averages) are constant
 
 In practice, once parameter values are set, we can check for an SREE by the following steps
@@ -172,9 +172,9 @@ If this final quantity agrees with $K$ then we have a SREE.
 
 Let's look at how we might compute such an equilibrium in practice.
 
-To solve the household's dynamic programming problem we'll use the [DiscreteDP](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/markov/ddp.jl) type from [QuantEcon.jl](http://quantecon.org/quantecon-jl).
+To solve the household's dynamic programming problem we'll use policy iteration, as described in {doc}`this lecture <../dynamic_programming/discrete_dp>`.
 
-Our first task is the least exciting one: write code that maps parameters for a household problem into the `R` and `Q` matrices needed to generate an instance of `DiscreteDP`.
+Our first task is the least exciting one: write code that maps parameters for a household problem into the `R` and `Q` matrices needed to represent it as a discrete dynamic program.
 
 Below is a piece of boilerplate code that does just this.
 
@@ -182,8 +182,6 @@ In reading the code, the following information will be helpful
 
 * `R` needs to be a matrix where `R[s, a]` is the reward at state `s` under action `a`.
 * `Q` needs to be a three dimensional array where `Q[s, a, s']` is the probability of transitioning to state `s'` when the current state is `s` and the current action is `a`.
-
-(For a detailed discussion of `DiscreteDP` see {doc}`this lecture <../dynamic_programming/discrete_dp>`)
 
 Here we take the state to be $s_t := (a_t, z_t)$, where $a_t$ is assets and $z_t$ is the shock.
 
@@ -197,18 +195,16 @@ The object also includes a default set of parameters that we'll adopt unless oth
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["LaTeXStrings", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using LaTeXStrings, QuantEcon
-using Random
-using Plots
+using Pkg; pkgs = ["LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra
+using LaTeXStrings, Plots
 ```
 
 ```{code-cell} julia
 ---
 tags: [remove-cell]
 ---
-using Test, Random
+using Test
 ```
 
 ```{code-cell} julia
@@ -216,7 +212,8 @@ function Household(; r = 0.01,
                    w = 1.0,
                    sigma = 1.0,
                    beta = 0.96,
-                   z_chain = MarkovChain([0.9 0.1; 0.1 0.9], [0.1; 1.0]),
+                   P = [0.9 0.1; 0.1 0.9],
+                   z_vals = [0.1, 1.0],
                    a_min = 1e-10,
                    a_max = 18.0,
                    a_size = 200,
@@ -226,10 +223,10 @@ function Household(; r = 0.01,
                        x -> (x^(1 - sigma) - 1) / (1 - sigma))
 
     # Create grids
-    z_size = length(z_chain.state_values)
+    z_size = length(z_vals)
     n = a_size * z_size
-    s_vals = gridmake(a_vals, z_chain.state_values)
-    s_i_vals = gridmake(1:a_size, 1:z_size)
+    s_vals = [repeat(a_vals, z_size) repeat(z_vals, inner = a_size)]
+    s_i_vals = [repeat(1:a_size, z_size) repeat(1:z_size, inner = a_size)]
 
     # Fill in the Q and R
     Q = zeros(n, a_size, n)
@@ -240,7 +237,7 @@ function Household(; r = 0.01,
                 next_z_i = s_i_vals[next_s_i, 2]
                 next_a_i = s_i_vals[next_s_i, 1]
                 if next_a_i == a_i
-                    Q[s_i, a_i, next_s_i] = z_chain.p[z_i, next_z_i]
+                    Q[s_i, a_i, next_s_i] = P[z_i, next_z_i]
                 end
             end
         end
@@ -258,33 +255,49 @@ function Household(; r = 0.01,
             end
         end
     end
-    return (; r, w, sigma, beta, z_chain, a_min, a_max, a_size, a_vals, z_size,
-            n, s_vals, s_i_vals, u, R, Q)
+    return (; r, w, sigma, beta, P, z_vals, a_min, a_max, a_size, a_vals,
+            z_size, n, s_vals, s_i_vals, u, R, Q)
+end
+```
+
+The next function solves the household problem by policy iteration.
+
+It follows `policy_iteration` in {doc}`the discrete DP lecture <../dynamic_programming/discrete_dp>`, but works directly with the arrays `R[s, a]` and `Q[s, a, s']` instead of a list of state-action pairs.
+
+```{code-cell} julia
+function policy_iteration(R, Q, beta; maxiters = 250)
+    n, m = size(R)
+    Q_sa = reshape(Q, n * m, n)  # one row for each state-action pair
+
+    # idx[s] is the index (s, sigma(s)) of the greedy action in state s
+    v = vec(maximum(R, dims = 2))
+    vals = R + beta * reshape(Q_sa * v, n, m)
+    idx = vec(argmax(vals, dims = 2))
+    for i in 1:maxiters
+        idx_old = idx
+        Q_sigma = Q[idx, :]
+        v = (I - beta * Q_sigma) \ R[idx]
+        vals = R + beta * reshape(Q_sa * v, n, m)
+        idx = vec(argmax(vals, dims = 2))
+        if idx == idx_old
+            return (; v, sigma = getindex.(idx, 2), num_iter = i, Q_sigma)
+        end
+    end
+    error("Failed to converge")
 end
 ```
 
 As a first example of what we can do, let's compute and plot an optimal accumulation policy at fixed prices
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
 # Create an instance of Household
-am = Household(; a_max = 20.0, r = 0.03, w = 0.956)
-
-# Use the instance to build a discrete dynamic program
-am_ddp = DiscreteDP(am.R, am.Q, am.beta)
+am = Household(; a_max = 20.0, r = 0.01, w = 1.0)
 
 # Solve using policy function iteration
-results = solve(am_ddp, PFI)
+results = policy_iteration(am.R, am.Q, am.beta)
 
 # Simplify names
-(; z_size, a_size, n, a_vals) = am
-z_vals = am.z_chain.state_values
+(; z_size, a_size, n, a_vals, z_vals) = am
 
 # Get all optimal actions across the set of
 # a indices with z fixed in each column
@@ -303,10 +316,11 @@ tags: [remove-cell]
 @testset begin
     @test a_vals[4] ≈ 0.3015075377869347
     @test a_star[4] ≈ 0.2010050252246231
-    @test results.v[4] ≈ -27.48291672016239
+    @test results.v[4] ≈ -27.837343258708515
+    @test results.num_iter == 12
     @test z_vals ≈ [0.1, 1.0]
-    @test results.v[end] ≈ 4.643796227930035
-    @test a_star[end, 1] ≈ 19.29648241206382
+    @test results.v[end] ≈ 0.18860701047634032
+    @test a_star[end, 1] ≈ 18.69346733668995
 end
 ```
 
@@ -318,32 +332,35 @@ Let's do this visually as a first pass.
 
 The following code draws aggregate supply and demand curves.
 
-The intersection gives equilibrium interest rates and capital
+The intersection gives equilibrium interest rates and capital.
+
+The function `stationary_distributions` is from {doc}`this lecture <../introduction_dynamics/finite_markov>`
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
+function stationary_distributions(P)
+    ev = eigen(Matrix{Float64}(P'))
+    idxs = findall(x -> isapprox(x, 1), ev.values)
+    dists = Vector{Vector{Float64}}()
+    for idx in idxs
+        v = real.(ev.vectors[:, idx])
+        push!(dists, vec(v ./ sum(v)))
+    end
+    return dists
+end
 
 # Calculate supply of capital for a given r
-function prices_to_capital_stock(r; beta, A, N, alpha, delta, a_max)
+function prices_to_capital_stock(r; beta, A, alpha, delta, a_max)
     # Create an instance of Household given the parameters
 
     # Calculate the equilibrium wages
     w = A * (1 - alpha) * (A * alpha / (r + delta))^(alpha / (1 - alpha))
     am = Household(; beta, a_max, w, r)
 
-    aiyagari_ddp = DiscreteDP(am.R, am.Q, am.beta)
-
     # Compute the optimal policy
-    results = solve(aiyagari_ddp, PFI)
+    results = policy_iteration(am.R, am.Q, am.beta)
 
     # Compute the stationary distribution
-    stationary_probs = stationary_distributions(results.mc)[:, 1][1]
+    stationary_probs = stationary_distributions(results.Q_sigma)[1]
 
     # Return K
     K = dot(am.s_vals[:, 1], stationary_probs)
@@ -362,16 +379,16 @@ r_vals = range(0.005, 0.04, length = 20)
 
 # Firms' parameters
 A = 1
-N = 1
+N = dot(stationary_distributions(am.P)[1], z_vals)  # total labor supply, the mean of z
 alpha = 0.33
 beta = 0.96
 delta = 0.05
 a_max = 20.0
 
-prices_to_capital_stock(r_vals[1]; A, N, alpha, beta, delta, a_max)
+prices_to_capital_stock(r_vals[1]; A, alpha, beta, delta, a_max)
 
 # Compute supply of capital
-k_vals = prices_to_capital_stock.(r_vals; A, N, alpha, beta, delta, a_max)
+k_vals = prices_to_capital_stock.(r_vals; A, alpha, beta, delta, a_max)
 
 r_inverse_demand_vals = r_inverse_demand.(k_vals; A, N, alpha, delta)
 
@@ -380,7 +397,7 @@ labels = ["demand for capital" "supply of capital"]
 plot(k_vals, [r_inverse_demand_vals r_vals], label = labels, lw = 2,
      alpha = 0.6)
 plot!(xlabel = "capital", ylabel = "interest rate", xlim = (2, 14),
-      ylim = (0.0, 0.1))
+      ylim = (-0.01, 0.1))
 ```
 
 ```{code-cell} julia
@@ -390,6 +407,7 @@ tags: [remove-cell]
 @testset begin
     @test k_vals[1] ≈ 3.5498729204008814
     @test k_vals[end] ≈ 12.566683133027787
-    @test r_inverse_demand_vals[end] ≈ 0.010539118730251179
+    @test r_inverse_demand_vals[end] ≈ -0.009441760392318047
+    @test k_vals[10] ≈ 5.258518161677303 # canary
 end
 ```

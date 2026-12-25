@@ -66,7 +66,8 @@ At time $t$, our worker either
 
 The wage sequence $\{W_t\}$ is iid and generated from known density $h$.
 
-The worker aims to maximize the expected discounted sum of earnings $\mathbb{E} \sum_{t=0}^{\infty} \beta^t y_t$
+The worker aims to maximize the expected discounted sum of earnings $\mathbb{E} \sum_{t=0}^{\infty} \beta^t y_t$.
+
 The function $V$ satisfies the recursion
 
 ```{math}
@@ -95,7 +96,7 @@ The worker knows there are two possible distributions $F$ and $G$ --- with densi
 At the start of time, "nature" selects $h$ to be either $f$ or
 $g$ --- the wage distribution from which the entire sequence $\{W_t\}$ will be drawn.
 
-This choice is not observed by the worker, who puts prior probability $\pi_0$ on $f$ being chosen.
+This choice is not observed by the worker, who puts prior probability $\pi_{-1}$ on $f$ being chosen.
 
 Update rule: worker's time $t$ estimate of the distribution is $\pi_t f + (1 - \pi_t) g$, where $\pi_t$ updates via
 
@@ -274,7 +275,7 @@ end
 
 function res_wage_operator(phi, p)
     (; f, g, beta, c, pi_grid, quad_nodes, quad_weights) = p
-    phi_f = LinearInterpolation(pi_grid, phi, extrapolation_bc = Line())
+    phi_f = linear_interpolation(pi_grid, phi, extrapolation_bc = Line())
     out = similar(phi)
 
     for (i, _pi) in enumerate(pi_grid)
@@ -357,11 +358,11 @@ tags: [remove-cell]
 ---
 @testset "VFI Value Function and Policy" begin
     # Canary: mid-grid value depends on entire VFI convergence
-    @test v[50, 50] ≈ 32.13518832831757
+    @test v[50, 50] ≈ 32.13518833416036
     # Corner: highest wage, lowest pi => accept immediately, v = w_max/(1-β) = 40
     @test v[end, 1] ≈ 40.0 atol = 1e-10
     # Canary: low wage, high pi (pessimistic prior)
-    @test v[1, end] ≈ 31.019488537886197
+    @test v[1, end] ≈ 31.019488547003224
     # Policy: total accept cells on 100×100 grid
     @test sum(policy) == 1999
     # Policy spot checks
@@ -386,7 +387,7 @@ We will use iteration with an operator that has the same contraction rate as the
 * one dimensional rather than two dimensional
 * no maximization step
 
-As a consequence, the algorithm is orders of magnitude faster than VFI.
+As a consequence, the algorithm is much faster than VFI.
 
 This section illustrates the point that when it comes to programming, a bit of
 mathematical analysis goes a long way.
@@ -467,7 +468,7 @@ Comparing {eq}`odu_mvf4` and {eq}`odu_dq`, we see that the set of fixed points o
 * If $Q \bar w = \bar w$ then $\bar w$ solves {eq}`odu_mvf4` and vice versa.
 
 Moreover, for any $\psi, \phi \in b[0,1]$, basic algebra and the
-triangle inequality for integrals tells us that
+triangle inequality for integrals tell us that
 
 ```{math}
 :label: odu_nt
@@ -570,9 +571,9 @@ tags: [remove-cell]
 ---
 @testset "Reservation Wage (RWFE)" begin
     # Canary: endpoints and midpoint of w_bar on 50-point pi grid
-    @test w_bar[1] ≈ 1.6621015443934533
-    @test w_bar[25] ≈ 1.6072467334823612
-    @test w_bar[end] ≈ 1.5503726080138507
+    @test w_bar[1] ≈ 1.6621015618143125
+    @test w_bar[25] ≈ 1.6072467434104023
+    @test w_bar[end] ≈ 1.5503726207567714
     # w_bar should be decreasing in pi (higher pi = more weight on worse dist)
     @test all(diff(w_bar) .< 0)
 
@@ -643,11 +644,10 @@ Agent(_pi = 1e-3) = Agent(_pi, 1)
 function update!(ag, H)
     if ag.employed == 0
         w = rand(H) * sp.w_max   # account for scale in julia
+        ag._pi = 1.0 /
+                 (1 + ((1 - ag._pi) * sp.g(w)) / (ag._pi * sp.f(w)))
         if w >= w_bar(ag._pi)
             ag.employed = 1
-        else
-            ag._pi = 1.0 /
-                     (1 + ((1 - ag._pi) * sp.g(w)) / (ag._pi * sp.f(w)))
         end
     end
     nothing
@@ -660,7 +660,7 @@ agent_indices = collect(1:num_agents)
 agents = [Agent() for i in 1:num_agents]
 sim_length = 600
 H = sp.G                 # Start with distribution G
-change_date = 200        # Change to F after this many periods
+change_date = 200        # first period with distribution F
 unempl_rate = zeros(sim_length)
 
 for i in 1:sim_length
@@ -698,13 +698,13 @@ tags: [remove-cell]
 ---
 @testset "Unemployment Simulation" begin
     # Pre-change mean unemployment (distribution switches to F at period 200)
-    @test mean(unempl_rate[1:200]) ≈ 0.045484 atol = 1e-6
-    # Post-change mean unemployment (periods 201–600, distribution F is worse)
-    @test mean(unempl_rate[201:600]) ≈ 0.086135 atol = 1e-6
+    @test mean(unempl_rate[1:199]) ≈ 0.04510452261306532
+    # Post-change mean unemployment (periods 200–600, distribution F is worse)
+    @test mean(unempl_rate[200:600]) ≈ 0.08984339152119702
     # Spot checks at specific periods
-    @test unempl_rate[100] ≈ 0.0498
-    @test unempl_rate[300] ≈ 0.0938
+    @test unempl_rate[100] ≈ 0.048
+    @test unempl_rate[300] ≈ 0.0972
     # Post-change unemployment should be higher on average
-    @test mean(unempl_rate[201:600]) > mean(unempl_rate[1:200])
+    @test mean(unempl_rate[200:600]) > mean(unempl_rate[1:199])
 end
 ```

@@ -60,10 +60,7 @@ The Harrison-Kreps model illustrates the following notion of a bubble that attra
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using QuantEcon
-using Plots
+using LinearAlgebra
 ```
 
 ## Structure of the Model
@@ -74,7 +71,7 @@ asset payouts.
 
 There is a fixed number $A$ of shares of an asset.
 
-Each share entitles its owner to a stream of dividends $\{d_t\}$ governed by a Markov chain defined on a state space $S \in \{0, 1\}$.
+Each share entitles its owner to a stream of dividends $\{d_t\}$ governed by a Markov chain defined on a state space $S = \{0, 1\}$.
 
 The dividend obeys
 
@@ -116,7 +113,7 @@ P_b =
     \end{bmatrix}
 $$
 
-The stationary (i.e., invariant) distributions of these two matrices can be calculated as follows:
+The stationary (i.e., invariant) distributions of these two matrices can be calculated with the function `stationary_distributions` from {doc}`this lecture <../introduction_dynamics/finite_markov>`:
 
 ```{code-cell} julia
 ---
@@ -126,17 +123,24 @@ using Test
 ```
 
 ```{code-cell} julia
-using QuantEcon
+function stationary_distributions(P)
+    ev = eigen(Matrix{Float64}(P'))
+    idxs = findall(x -> isapprox(x, 1), ev.values)
+    dists = Vector{Vector{Float64}}()
+    for idx in idxs
+        v = real.(ev.vectors[:, idx])
+        push!(dists, vec(v ./ sum(v)))
+    end
+    return dists
+end
 
 qa = [1/2 1/2; 2/3 1/3]
 qb = [2/3 1/3; 1/4 3/4]
-mcA = MarkovChain(qa)
-mcB = MarkovChain(qb)
-stA = stationary_distributions(mcA)
+stA = stationary_distributions(qa)
 ```
 
 ```{code-cell} julia
-stB = stationary_distributions(mcB)
+stB = stationary_distributions(qb)
 ```
 
 ```{code-cell} julia
@@ -190,9 +194,9 @@ Remember that state $1$ is the high dividend state.
 
 However, the stationary distributions $\pi_A = \begin{bmatrix} .57 & .43 \end{bmatrix}$ and $\pi_B = \begin{bmatrix} .43 & .57 \end{bmatrix}$ tell us that a type $B$ person is more optimistic about the dividend process in the long run than is a type A person.
 
-Transition matrices for the temporarily optimistic and pessimistic investors are constructed as follows.
+Transition matrices for two hypothetical investors, one permanently optimistic and one permanently pessimistic, are constructed as follows.
 
-Temporarily optimistic investors (i.e., the investor with the most optimistic
+Permanently optimistic investors (i.e., with the most optimistic
 beliefs in each state) believe the transition matrix
 
 $$
@@ -203,13 +207,13 @@ P_o =
     \end{bmatrix}
 $$
 
-Temporarily pessimistic believe the transition matrix
+Permanently pessimistic investors believe the transition matrix
 
 $$
 P_p =
     \begin{bmatrix}
-        \frac{1}{2} & \frac{1}{2} \\
-        \frac{1}{4} & \frac{3}{4}
+        \frac{2}{3} & \frac{1}{3} \\
+        \frac{2}{3} & \frac{1}{3}
     \end{bmatrix}
 $$
 
@@ -288,13 +292,11 @@ These equations imply that the equilibrium price vector is
 = \beta [I - \beta P_h]^{-1} P_h \begin{bmatrix} 0 \cr 1 \end{bmatrix}
 ```
 
-The first two rows of of the table report $p_a(s)$ and $p_b(s)$.
+The first two rows of the table report $p_a(s)$ and $p_b(s)$.
 
 Here's a function that can be used to compute these values
 
 ```{code-cell} julia
-using LinearAlgebra
-
 function price_single_beliefs(transition, dividend_payoff;
                               beta = 0.75)
     # First compute inverse piece
@@ -349,8 +351,8 @@ $$
 The marginal investor is of type  $b$ if
 
 $$
-P_a(s,1)  \bar p(0) + P_a(s,1) ( 1 +  \bar  p(1)) <
-P_b(s,1)  \bar p(0) + P_b(s,1) ( 1 +  \bar  p(1))
+P_a(s,0)  \bar p(0) + P_a(s,1) ( 1 +  \bar  p(1)) <
+P_b(s,0)  \bar p(0) + P_b(s,1) ( 1 +  \bar  p(1))
 $$
 
 **Thus the marginal investor is the (temporarily) optimistic type**.
@@ -414,7 +416,7 @@ Evidently, $\hat p_a(1) < \bar p(1)$ and $\hat p_b(0) < \bar p(0)$.
 Investors of type $a$ want to sell the asset in state $1$ while investors of type $b$ want to sell it in state $0$.
 
 * The asset changes hands whenever the state changes from $0$ to $1$ or from $1$ to $0$.
-* The valuations $\hat p_a(s)$ and $\hat p_b(s)$ are displayed in the fourth and fifth rows of the table.
+* The valuations $\hat p_a(s)$ and $\hat p_b(s)$ are displayed in the fifth and sixth rows of the table.
 * Even the pessimistic investors who don't buy the asset think that it is worth more than they think future dividends are worth.
 
 Here's code to solve for $\bar p$, $\hat p_a$ and $\hat p_b$ using the iterative method described above
@@ -423,7 +425,7 @@ Here's code to solve for $\bar p$, $\hat p_a$ and $\hat p_b$ using the iterative
 function price_optimistic_beliefs(transitions,
                                   dividend_payoff;
                                   beta = 0.75, max_iter = 50000,
-                                  tol = 1e-16)
+                                  tol = 1e-12)
 
     # We will guess an initial price vector of [0, 0]
     p_new = [0, 0]
@@ -432,21 +434,18 @@ function price_optimistic_beliefs(transitions,
     # We know this is a contraction mapping, so we can iterate to conv
     for i in 1:max_iter
         p_old = p_new
-        temp = [maximum((q * p_old) + (q * dividend_payoff))
-                for q in transitions]
+        temp = max.([(q * p_old) + (q * dividend_payoff) for q in transitions]...)
         p_new = beta * temp
 
-        # If we succed in converging, break out of for loop
-        if maximum(sqrt, ((p_new - p_old) .^ 2)) < 1e-12
+        # If we succeed in converging, break out of for loop
+        if maximum(sqrt, ((p_new - p_old) .^ 2)) < tol
             break
         end
     end
 
-    temp = [minimum((q * p_old) + (q * dividend_payoff)) for q in transitions]
-    ptwiddle = beta * temp
-
-    phat_a = [p_new[1], ptwiddle[2]]
-    phat_b = [ptwiddle[1], p_new[2]]
+    # each investor's valuation of the asset at the equilibrium price
+    phat_a = beta * transitions[1] * (p_new + dividend_payoff)
+    phat_b = beta * transitions[2] * (p_new + dividend_payoff)
 
     return p_new, phat_a, phat_b
 end
@@ -466,8 +465,8 @@ Instead of equation {eq}`hakr2`, the equilibrium price satisfies
 \check p(s)
 = \beta \min
 \left\{
-    P_a(s,1)  \check  p(0) + P_a(s,1) ( 1 +   \check  p(1)) ,\;
-    P_b(s,1)  \check p(0) + P_b(s,1) ( 1 + \check p(1))
+    P_a(s,0)  \check  p(0) + P_a(s,1) ( 1 +   \check  p(1)) ,\;
+    P_b(s,0)  \check p(0) + P_b(s,1) ( 1 + \check p(1))
 \right\}
 ```
 
@@ -475,7 +474,7 @@ and the marginal investor who prices the asset is always the one that values it 
 
 Now the marginal investor is always the (temporarily) pessimistic type.
 
-Notice from the sixth row of that the pessimistic price $\underline p$ is lower than the homogeneous belief prices $p_a$ and $p_b$ in both states.
+Notice from the fourth row of the table that the pessimistic price $\check p$ is lower than the homogeneous belief prices $p_a$ and $p_b$ in both states.
 
 When pessimistic investors price the asset according to {eq}`HarrKrep4`, optimistic investors think that the asset is underpriced.
 
@@ -491,7 +490,7 @@ Here's code to solve for $\check p$ using iteration
 
 ```{code-cell} julia
 function price_pessimistic_beliefs(transitions, dividend_payoff; beta = 0.75,
-                                   max_iter = 50000, tol = 1e-16)
+                                   max_iter = 50000, tol = 1e-12)
     # We will guess an initial price vector of [0, 0]
     p_new = [0, 0]
     p_old = [10.0, 10.0]
@@ -499,12 +498,11 @@ function price_pessimistic_beliefs(transitions, dividend_payoff; beta = 0.75,
     # We know this is a contraction mapping, so we can iterate to conv
     for i in 1:max_iter
         p_old = p_new
-        temp = [minimum((q * p_old) + (q * dividend_payoff))
-                for q in transitions]
+        temp = min.([(q * p_old) + (q * dividend_payoff) for q in transitions]...)
         p_new = beta * temp
 
-        # If we succed in converging, break out of for loop
-        if maximum(sqrt, ((p_new - p_old) .^ 2)) < 1e-12
+        # If we succeed in converging, break out of for loop
+        if maximum(sqrt, ((p_new - p_old) .^ 2)) < tol
             break
         end
     end
@@ -519,7 +517,7 @@ end
 
 Scheinkman stresses these features of the Harrison-Kreps model:
 
-* Compared to the homogeneous beliefs setting leading to the pricing formula, high volume occurs when the Harrison-Kreps pricing formula prevails.
+* High volume occurs when the Harrison-Kreps pricing formula {eq}`hakr2` prevails.
 
 Type $a$ investors sell the entire stock of the asset to type $b$ investors every time the state switches from $s_t =0$ to $s_t =1$.
 
@@ -624,11 +622,15 @@ opt_vals = price_optimistic_beliefs([qa, qb], dividendreturn)
   @test opt_vals[1] ≈ [1.846153846151143, 2.076923076920374]
   @test opt_vals[2] ≈ [1.846153846151143, 1.6923076923049891]
   @test opt_vals[3] ≈ [1.6923076923049891, 2.076923076920374]
+  @test price_optimistic_beliefs([qb, qa], dividendreturn)[1] ≈ opt_vals[1]
+  @test price_pessimistic_beliefs([qa, qb], dividendreturn) ≈ [1.0, 1.0]
+  @test price_pessimistic_beliefs([qa, qopt], dividendreturn) ≈ price_valsA
+  @test price_pessimistic_beliefs([qopt, qa], dividendreturn) ≈ price_valsA
 end
 ```
 
 Notice that the equilibrium price with heterogeneous beliefs is equal to the price under single beliefs
-with optimistic investors - this is due to the marginal investor being the temporarily optimistic type.
+with permanently optimistic investors - this is due to the marginal investor always being the temporarily optimistic type.
 
 [^f1]: By assuming that both types of agent always have "deep enough pockets" to purchase all of the asset, the model takes wealth dynamics off the table. The Harrison-Kreps model generates high trading volume when the state changes either from 0 to 1 or from 1 to 0.
 

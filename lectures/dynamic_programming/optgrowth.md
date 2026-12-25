@@ -32,7 +32,7 @@ The model is a version of the standard one sector infinite horizon growth model 
 
 * {cite}`StokeyLucas1989`, chapter 2
 * {cite}`Ljungqvist2012`, section 3.1
-* [EDTC](http://johnstachurski.net/edtc.html), chapter 1
+* [EDTC](http://johnstachurski.net/edtc.html), section 6.2
 * {cite}`Sundaram1996`, chapter 12
 
 The technique we use to solve the model is dynamic programming.
@@ -149,7 +149,7 @@ For dynamic programming problems such as this one (in fact for any [Markov decis
 In other words, the current state $y_t$ provides a sufficient statistic
 for the history in terms of making an optimal decision today.
 
-This is quite intuitive but if you wish you can find proofs in texts such as {cite}`StokeyLucas1989` (section 4.1).
+This is quite intuitive but if you wish you can find proofs in texts such as {cite}`StokeyLucas1989` (section 9.1).
 
 Hereafter we focus on finding the best Markov policy.
 
@@ -258,7 +258,7 @@ The term $\int w(f(y - c) z) \phi(dz)$ can be understood as the expected next pe
 * the state is $y$
 * consumption is set to $c$
 
-As shown in [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.11 and a range of other texts.
+As shown in [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.8 and a range of other texts,
 
 > *The value function* $v^*$ *satisfies the Bellman equation*
 
@@ -303,7 +303,7 @@ In our setting, we have the following key result
 The intuition is similar to the intuition for the Bellman equation, which was
 provided after {eq}`fpb30`.
 
-See, for example, theorem 10.1.11 of [EDTC](http://johnstachurski.net/edtc.html).
+See, for example, theorem 10.1.8 of [EDTC](http://johnstachurski.net/edtc.html).
 
 Hence, once we have a good approximation to $v^*$, we can compute the (approximately) optimal policy by computing the corresponding greedy policy.
 
@@ -331,7 +331,7 @@ Tw(y) := \max_{0 \leq c \leq y}
 ```
 
 In other words, $T$ sends the function $w$ into the new function
-$Tw$ defined {eq}`fcbell20_optgrowth`.
+$Tw$ defined by {eq}`fcbell20_optgrowth`.
 
 By construction, the set of solutions to the Bellman equation {eq}`fpb30` *exactly coincides with* the set of fixed points of $T$.
 
@@ -361,7 +361,7 @@ $$
 \rho(g, h) = \sup_{y \geq 0} |g(y) - h(y)|
 $$
 
-See  [EDTC](http://johnstachurski.net/edtc.html), lemma 10.1.18.
+See  [EDTC](http://johnstachurski.net/edtc.html), lemma 10.1.13.
 
 Hence it has exactly one fixed point in this set, which we know is equal to the value function.
 
@@ -374,7 +374,7 @@ This iterative method is called **value function iteration**.
 
 We also know that a feasible policy is optimal if and only if it is $v^*$-greedy.
 
-It's not too hard to show that a $v^*$-greedy policy exists (see  [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.11 if you get stuck).
+It's not too hard to show that a $v^*$-greedy policy exists (see  [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.8 if you get stuck).
 
 Hence at least one optimal policy exists.
 
@@ -453,7 +453,7 @@ One good choice from both respects is continuous piecewise linear interpolation 
 ```
 
 ```{only} latex
-One good choice from both respects is continuous piecewise linear interpolation (see [this paper](https://lectures.quantecon.org/_downloads/3ndp.pdf) for further discussion).
+One good choice from both respects is continuous piecewise linear interpolation (see [this paper](https://julia.quantecon.org/_static/pdfs/3ndp.pdf) for further discussion).
 ```
 
 The next figure illustrates piecewise linear interpolation of an arbitrary function on grid points $0, 0.2, 0.4, 0.6, 0.8, 1$.
@@ -464,7 +464,7 @@ The next figure illustrates piecewise linear interpolation of an arbitrary funct
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Interpolations", "LaTeXStrings", "NonlinearSolve", "Optimization", "OptimizationNLopt", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using Statistics
 using LaTeXStrings, Interpolations, NonlinearSolve, Optimization
 using OptimizationNLopt, Random
 using SciMLBase: successful_retcode
@@ -483,7 +483,7 @@ f(x) = 2 .* cos.(6x) .+ sin.(14x) .+ 2.5
 c_grid = 0:0.2:1
 f_grid = range(0, 1, length = 150)
 
-Af = LinearInterpolation(c_grid, f(c_grid))
+Af = linear_interpolation(c_grid, f(c_grid))
 
 plt = plot(xlim = (0, 1), ylim = (0, 6))
 plot!(plt, f, f_grid, color = :blue, lw = 2, alpha = 0.8,
@@ -511,7 +511,7 @@ end
 
 function T(w, p; opt_lb = 1e-10, xtol_rel = 1e-8)
     (; y) = p # unpack parameters
-    w_func = LinearInterpolation(y, w; extrapolation_bc = Line())
+    w_func = linear_interpolation(y, w; extrapolation_bc = Line())
 
     # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
     opt = Opt(:LN_BOBYQA, 1)
@@ -670,7 +670,7 @@ The sequence of iterates converges towards $v^*$.
 
 We are clearly getting closer.
 
-We can write a function that computes the exact fixed point
+We can write a function that computes the fixed point
 
 ```{code-cell} julia
 function solve_optgrowth(initial_w; p, alg = Broyden(; alpha = -1.0),
@@ -701,7 +701,7 @@ plot!(plt, p.y, v_star.(p.y; p), linewidth = 2, alpha = 0.6,
 plot!(plt, legend = :bottomright)
 ```
 
-The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws, amplified by $1 / (1 - \beta)$).
+The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws).
 
 Note that Broyden's quasi-Newton method converges in far fewer Bellman evaluations than naive value function iteration.
 
@@ -730,8 +730,8 @@ tags: [remove-cell]
 ---
 @testset "Policy function and convergence" begin
     @test c_star.(p.y; p)[102] ≈ 1.2505758978894472
-    @test v_star_approx[end] ≈ -25.001919822329
-    @test sol.sigma[end] ≈ 2.4641570099288597
+    @test v_star_approx[end] ≈ -25.00191986592541
+    @test sol.sigma[end] ≈ 2.46415702447412
 end
 ```
 
@@ -759,15 +759,9 @@ We have also dialed down the shocks a bit.
 
 ```{code-cell} julia
 ---
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
----
 tags: [hide-output]
 ---
+Random.seed!(42)
 p = OptimalGrowthModel(s = 0.05)
 p.Xi
 ```
@@ -803,7 +797,7 @@ for beta in beta_vals
     p = OptimalGrowthModel(; beta, s = 0.05)
     initial_w = 5 * log.(p.y)
     sol = solve_optgrowth(initial_w; p)
-    sigma_func = LinearInterpolation(p.y, sol.sigma; extrapolation_bc = Line())
+    sigma_func = linear_interpolation(p.y, sol.sigma; extrapolation_bc = Line())
     y = simulate_og(sigma_func, p, y0, ts_length)
 
     plot!(plt, 0:(ts_length - 1), y, lw = 2, alpha = 0.6,

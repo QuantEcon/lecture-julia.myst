@@ -47,7 +47,7 @@ Once separation enters the picture, the agent comes to view
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using LinearAlgebra
 using Distributions, LaTeXStrings, NonlinearSolve, Plots
 using SciMLBase: successful_retcode
 ```
@@ -70,7 +70,7 @@ He wants to maximize
 {\mathbb E} \sum_{t=0}^\infty \beta^t u(Y_t)
 ```
 
-The only difference from the {doc}`baseline model <../dynamic_programming/mccall_model>` is that
+Relative to the {doc}`baseline model <../dynamic_programming/mccall_model>`,
 we've added some flexibility over preferences by introducing a utility function $u$.
 
 It satisfies $u'> 0$ and $u'' < 0$.
@@ -127,7 +127,7 @@ U = u(c) + \beta \sum_i \max \left\{ U, V(w_i) \right\} p_i
 Let's interpret these two equations in light of the fact that today's tomorrow is tomorrow's today.
 
 * The left hand sides of equations {eq}`bell1_mccall` and {eq}`bell2_mccall` are the values of a worker in a particular situation *today*.
-* The right hand sides of the equations are the discounted (by $\beta$) expected values of the possible situations that worker can be in *tomorrow*.
+* The right hand sides of the equations are current utility plus the discounted (by $\beta$) expected values of the possible situations that worker can be in *tomorrow*.
 * But *tomorrow* the worker can be in only one of the situations whose values *today* are on the left sides of our two equations.
 
 Equation {eq}`bell2_mccall` incorporates the fact that a currently unemployed worker will maximize his own welfare.
@@ -255,10 +255,6 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
                             maxiters = 500)
     (; alpha, beta, c, gamma, w, u, p) = mcm
 
-    # parameter validation
-    @assert c > 0.0
-    @assert minimum(w) > 0.0 # perhaps not strictly necessary, but useful here
-
     # solve fixed point T(x, params) = x
     params = (; alpha, beta, gamma, u_w = u.(w), u_c = u(c), p)
     prob = NonlinearProblem((x, params) -> T(x, params) .- x,
@@ -285,13 +281,13 @@ Rather than iterating $T$ directly, `solve_mccall_model` finds the fixed point b
 
 Let's plot the approximate solutions $U$ and $V$ to see what they look like.
 
-We'll use the default parameterizations found in the code above.
+We'll use the default parameterizations found in the code below.
 
 ```{code-cell} julia
 u_crra(c, sigma) = (c^(1 - sigma) - 1) / (1 - sigma)
 
 function mccall_model(; alpha = 0.2,
-                      beta = 0.98, # discount rate
+                      beta = 0.98, # discount factor
                       gamma = 0.7,
                       c = 6.0, # unemployment compensation
                       sigma = 2.0,
@@ -318,9 +314,9 @@ plot(mcm.w, [V U_vec], lw = 2, alpha = 0.7, label = [L"V" L"U"])
 tags: [remove-cell]
 ---
 @testset "First Plot Tests" begin
-    @test U ≈ 45.62368379729247 atol = 1e-3 # U value
-    @test V[3] ≈ 45.5811085926348 atol = 1e-3 # Arbitrary V
-    @test V[end] ≈ 45.797410960576535 atol = 1e-3 # Canary: endpoint of V
+    @test U ≈ 45.62374663653248 # U value
+    @test V[3] ≈ 45.5811714318748 # Arbitrary V
+    @test V[end] ≈ 45.797473799816515 # Canary: endpoint of V
     @test solve_mccall_model(mcm).w_bar ≈ 11.525423728813559 # Canary: reservation wage
 end
 ```

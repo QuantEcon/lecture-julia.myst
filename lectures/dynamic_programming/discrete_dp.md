@@ -50,7 +50,7 @@ This lecture covers
 
 * the theory of dynamic programming in a discrete setting, plus examples and
   applications
-* a powerful set of routines for solving discrete DPs from the [QuantEcon code library](http://quantecon.org/quantecon-jl)
+* a set of routines for solving discrete DPs
 
 ### How to Read this Lecture
 
@@ -122,7 +122,7 @@ In particular, a stationary Markov policy is a map $\sigma$ from states to actio
 
 It is known that, for any arbitrary policy, there exists a stationary Markov policy that dominates it at least weakly.
 
-* See section 5.5 of {cite}`puterman2005` for discussion and proofs.
+* See sections 5.5 and 6.2 of {cite}`puterman2005` for discussion and proofs.
 
 In what follows, stationary Markov policies are referred to simply as policies.
 
@@ -292,7 +292,7 @@ $$
 
 Now that the theory has been set out, let's turn to solution methods.
 
-Code for solving discrete DPs is available in [ddp.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/markov/ddp.jl) from the [QuantEcon.jl](http://quantecon.org/quantecon-jl) code library.
+Below we write code for solving discrete DPs, adapted from [ddp.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/markov/ddp.jl) in QuantEcon.jl.
 
 It implements the three most important solution methods for discrete dynamic programs, namely
 
@@ -390,10 +390,9 @@ Q(s, a, s')
 \end{cases}
 ```
 
-### Defining a DiscreteDP Instance
+### Defining the Discrete DP in Code
 
-This information will be used to create an instance of DiscreteDP by passing
-the following information
+To set up this problem in code we use the following objects
 
 1. An $n \times m$ reward array $R$
 1. An $n \times m \times n$ transition probability array $Q$
@@ -415,9 +414,8 @@ The following code sets up these objects for us.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "LaTeXStrings", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using BenchmarkTools, LaTeXStrings, LinearAlgebra, Plots, QuantEcon, Statistics
-using Random, SparseArrays
+using Pkg; pkgs = ["BenchmarkTools", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using BenchmarkTools, LaTeXStrings, LinearAlgebra, Plots, SparseArrays
 ```
 
 ```{code-cell} julia
@@ -428,15 +426,10 @@ using Test
 ```
 
 ```{code-cell} julia
-using BenchmarkTools, Plots, QuantEcon
-
-```
-
-```{code-cell} julia
 SimpleOG(; B = 10, M = 5, alpha = 0.5, beta = 0.9) = (; B, M, alpha, beta)
 
 function transition_matrices(g)
-    (; B, M, alpha, beta) = g
+    (; B, M, alpha) = g
     u(c) = c^alpha
     n = B + M + 1
     m = M + 1
@@ -469,7 +462,7 @@ In case the preceding code was too concise, we can see a more verbose form
 tags: [output_scroll]
 ---
 function verbose_matrices(g)
-    (;B, M, alpha, beta) = g
+    (; B, M, alpha) = g
     u(c) = c^alpha
 
     #Matrix dimensions. The +1 is due to the 0 state.
@@ -498,31 +491,117 @@ function verbose_matrices(g)
                     Q[s + 1, a + 1, sp + 1] = 1 / (B + 1) # Same prob of all
                 end
             end
-            @assert sum(Q[s + 1, a + 1, :]) ≈ 1 #Optional check that matrix is stochastic
          end
     end
 return (;Q,R)
 end
 ```
 
-Instances of `DiscreteDP` are created using the signature `DiscreteDP(R, Q, beta)`.
+Our solvers work with a list of state-action pairs, where pair `i` has state `s_indices[i]`, action `a_indices[i]`, reward `R[i]` and transition probabilities `Q[i, :]`.
 
-Let's create an instance using the objects stored in `g`
+Listing all $n \times m$ pairs only requires reshaping the arrays above, and we collect everything in a named tuple
 
 ```{code-cell} julia
-ddp = DiscreteDP(R, Q, g.beta);
+n, m = size(R)
+ddp = (; R = vec(R), Q = reshape(Q, n * m, n), beta = g.beta,
+       s_indices = repeat(1:n, m), a_indices = repeat(1:m, inner = n));
 ```
 
-Now that we have an instance `ddp` of `DiscreteDP` we can solve it as follows
+The following function applies the Bellman operator $T$ to `v`.
+
+Along with $Tv$, it returns the $v$-greedy policy `sigma` and the index `idx[s]` of the maximizing pair in each state `s`, so that `R[idx]` is $r_{\sigma}$ and `Q[idx, :]` is $Q_{\sigma}$.
 
 ```{code-cell} julia
-results = solve(ddp, PFI)
+function bellman_operator(ddp, v; vals = similar(ddp.R))
+    (; R, Q, beta, s_indices, a_indices) = ddp
+    mul!(vals, Q, v)
+    vals .= R .+ beta .* vals  # value of each state-action pair
+
+    # maximize over the pairs belonging to each state
+    Tv = fill(-Inf, length(v))
+    idx = zeros(Int, length(v))
+    for i in eachindex(vals)
+        s = s_indices[i]
+        if vals[i] > Tv[s]
+            Tv[s] = vals[i]
+            idx[s] = i
+        end
+    end
+    return (; v = Tv, sigma = a_indices[idx], idx)
+end
+```
+
+The three solution methods follow the steps listed in {ref}`the appendix <ddp_algorithms>`, with ties between maximizing actions going to the first one.
+
+Value and policy iteration start from $v^0(s) = \max_{a \in A(s)} r(s, a)$, while modified policy iteration starts from the constant $\min_{(s, a) \in \mathit{SA}} r(s, a) / (1 - \beta)$, which ensures that $T v^0 \geq v^0$.
+
+```{code-cell} julia
+function value_iteration(ddp; epsilon = 1e-3, maxiters = 250)
+    (; R, Q, beta) = ddp
+    vals = similar(R)
+    v = bellman_operator(ddp, zeros(size(Q, 2)); vals).v  # max_a r(s, a)
+    for i in 1:maxiters
+        v_old = v
+        v = bellman_operator(ddp, v_old; vals).v
+        if norm(v - v_old, Inf) < epsilon * (1 - beta) / (2 * beta)
+            (; sigma, idx) = bellman_operator(ddp, v; vals)
+            return (; v, sigma, num_iter = i, Q_sigma = Q[idx, :])
+        end
+    end
+    error("Failed to converge")
+end
+
+function policy_iteration(ddp; maxiters = 250)
+    (; R, Q, beta) = ddp
+    vals = similar(R)
+    Q_t = copy(Q')  # selecting columns of a sparse matrix is faster than rows
+    v = bellman_operator(ddp, zeros(size(Q, 2)); vals).v  # max_a r(s, a)
+    (; sigma, idx) = bellman_operator(ddp, v; vals)
+    for i in 1:maxiters
+        sigma_old = sigma
+        Q_sigma = copy(Q_t[:, idx]')
+        v = (I - beta * Q_sigma) \ R[idx]
+        (; sigma, idx) = bellman_operator(ddp, v; vals)
+        if sigma == sigma_old
+            return (; v, sigma, num_iter = i, Q_sigma)
+        end
+    end
+    error("Failed to converge")
+end
+
+function modified_policy_iteration(ddp; epsilon = 1e-3, k = 20, maxiters = 250)
+    (; R, Q, beta) = ddp
+    vals = similar(R)
+    Q_t = copy(Q')  # selecting columns of a sparse matrix is faster than rows
+    v = fill(minimum(R[R .> -Inf]) / (1 - beta), size(Q, 2))
+    for i in 1:maxiters
+        v_old = v
+        (; v, sigma, idx) = bellman_operator(ddp, v_old; vals)
+        R_sigma = R[idx]
+        Q_sigma = copy(Q_t[:, idx]')
+        lb, ub = extrema(v - v_old)
+        if ub - lb < epsilon * (1 - beta) / beta
+            v = v .+ beta / (1 - beta) * (lb + ub) / 2
+            return (; v, sigma, num_iter = i, Q_sigma)
+        end
+        for _ in 1:k
+            v = R_sigma + beta * (Q_sigma * v)
+        end
+    end
+    error("Failed to converge")
+end
+```
+
+Now we can solve `ddp` as follows
+
+```{code-cell} julia
+results = policy_iteration(ddp)
 ```
 
 Let's see what we've got here
 
 ```{code-cell} julia
-fieldnames(typeof(results))
+keys(results)
 ```
 
 The most important attributes are `v`, the value function, and `sigma`, the optimal policy
@@ -557,9 +636,9 @@ end
 
 Here 1 is subtracted from results.sigma because we added 1 to each state and action to create valid indices.
 
-Since we've used policy iteration, these results will be exact unless we hit the iteration bound `max_iter`.
+Since we've used policy iteration, these results are exact, and the function raises an error if it hits the iteration bound `maxiters`.
 
-Let's make sure this didn't happen
+Let's see how many iterations were needed
 
 ```{code-cell} julia
 results.num_iter
@@ -570,21 +649,31 @@ results.num_iter
 tags: [remove-cell]
 ---
 @testset "Iteration Tests" begin
-    @test results.num_iter <= 3 # Make sure we didn't take more cycles, compared to v0.6
+    @test results.num_iter == 3
 end
 ```
 
 In this case we converged in only 3 iterations.
 
-Another interesting object is `results.mc`, which is the controlled chain defined by $Q_{\sigma^*}$, where $\sigma^*$ is the optimal policy.
+Another interesting object is `results.Q_sigma`, which is the transition matrix $Q_{\sigma^*}$ of the controlled chain, where $\sigma^*$ is the optimal policy.
 
 In other words, it gives the dynamics of the state when the agent follows the optimal policy.
 
-Since this object is an instance of MarkovChain from  [QuantEcon.jl](http://quantecon.org/quantecon-jl) (see {doc}`this lecture <../introduction_dynamics/finite_markov>` for more discussion), we
-can easily simulate it, compute its stationary distribution and so on
+Since this object is a stochastic matrix, we can compute its stationary distribution with the function `stationary_distributions` from {doc}`this lecture <../introduction_dynamics/finite_markov>`
 
 ```{code-cell} julia
-stationary_distributions(results.mc)[1]
+function stationary_distributions(P)
+    ev = eigen(Matrix{Float64}(P'))
+    idxs = findall(x -> isapprox(x, 1), ev.values)
+    dists = Vector{Vector{Float64}}()
+    for idx in idxs
+        v = real.(ev.vectors[:, idx])
+        push!(dists, vec(v ./ sum(v)))
+    end
+    return dists
+end
+
+stationary_distributions(results.Q_sigma)[1]
 ```
 
 ```{code-cell} julia
@@ -592,9 +681,9 @@ stationary_distributions(results.mc)[1]
 tags: [remove-cell]
 ---
 @testset "Stationary Distributions Test" begin
-    @test stationary_distributions(results.mc)[1][10] ≈ 0.09090909090909091
-    @test stationary_distributions(results.mc)[1][14] ≈ 0.033169533169533166
-    @test stationary_distributions(results.mc)[1][5] ≈ 0.08095823095823096 # canary
+    @test stationary_distributions(results.Q_sigma)[1][10] ≈ 0.09090909090909091
+    @test stationary_distributions(results.Q_sigma)[1][14] ≈ 0.033169533169533166
+    @test stationary_distributions(results.Q_sigma)[1][5] ≈ 0.08095823095823096 # canary
 end
 ```
 
@@ -610,11 +699,11 @@ What happens if the agent is more patient?
 g_2 = SimpleOG(beta = 0.99);
 Q_2, R_2 = transition_matrices(g_2);
 
-ddp_2 = DiscreteDP(R_2, Q_2, g_2.beta)
+ddp_2 = (; ddp..., R = vec(R_2), Q = reshape(Q_2, n * m, n), beta = g_2.beta)
 
-results_2 = solve(ddp_2, PFI)
+results_2 = policy_iteration(ddp_2)
 
-std_2 = stationary_distributions(results_2.mc)[1]
+std_2 = stationary_distributions(results_2.Q_sigma)[1]
 ```
 
 ```{code-cell} julia
@@ -623,24 +712,27 @@ tags: [remove-cell]
 ---
 @testset "Patience Shock Tests" begin
     @test std_2[3] ≈ 0.031477880408361684
+    @test results_2.v[end] ≈ 219.71447857378442 # canary
 end
 ```
 
 ```{code-cell} julia
-bar(std_2, label = "stationary dist")
+bar(0:(n - 1), std_2, label = "stationary dist")
 ```
 
 We can see the rightward shift in probability mass.
 
 ### State-Action Pair Formulation
 
-The `DiscreteDP` type in fact provides a second interface to setting up an instance.
+The list of state-action pairs above includes the infeasible ones, which have reward $-\infty$.
+
+Alternatively, we can list only the feasible pairs and construct the arrays directly.
 
 One of the advantages of this alternative set up is that it permits use of a sparse matrix for `Q`.
 
 (An example of using sparse matrices is given in the exercises below)
 
-The call signature of the second formulation is `DiscreteDP(R, Q, beta, s_indices, a_indices)` where
+The problem is again a named tuple `(; R, Q, beta, s_indices, a_indices)` where
 
 * `s_indices` and `a_indices` are arrays of equal length `L` enumerating all feasible state-action pairs
 * `R` is an array of length `L` giving corresponding rewards
@@ -675,8 +767,8 @@ for s in 0:(M + B)
     end
 end
 
-ddp = DiscreteDP(R, Q, beta, s_indices, a_indices);
-results = solve(ddp, PFI)
+ddp = (; R, Q, beta, s_indices, a_indices);
+results = policy_iteration(ddp)
 ```
 
 ```{code-cell} julia
@@ -694,7 +786,7 @@ end
 In the {doc}`stochastic optimal growth lecture <../dynamic_programming/optgrowth>`, we solve a
 {ref}`benchmark model <benchmark_growth_mod>` that has an analytical solution to check we could replicate it numerically.
 
-The exercise is to replicate this solution using `DiscreteDP`.
+The exercise is to replicate this solution in the special case without shocks, using the discrete DP methods above.
 
 ## Solutions
 
@@ -702,9 +794,8 @@ These were written jointly by Max Huber and Daisuke Oyama.
 
 ### Setup
 
-Details of the model can be found in {doc}`the
-lecture <optgrowth>`. As in the lecture,
-we let $f(k) = k^{\alpha}$ with $\alpha = 0.65$,
+This is the model of {doc}`the lecture <optgrowth>` without shocks, with capital $k$ as the state, so that output is $y = f(k)$.
+We let $f(k) = k^{\alpha}$ with $\alpha = 0.65$,
 $u(c) = \log c$, and $\beta = 0.95$.
 
 ```{code-cell} julia
@@ -781,8 +872,6 @@ end
 ```
 
 ```{code-cell} julia
-using SparseArrays
-
 Q = spzeros(L, grid_size)
 
 for i in 1:L
@@ -790,17 +879,17 @@ for i in 1:L
 end
 ```
 
-We're now in a position to create an instance of `DiscreteDP`
+We're now in a position to define the discrete DP
 corresponding to the growth model.
 
 ```{code-cell} julia
-ddp = DiscreteDP(R, Q, beta, s_indices, a_indices);
+ddp = (; R, Q, beta, s_indices, a_indices);
 ```
 
 ### Solving the Model
 
 ```{code-cell} julia
-results = solve(ddp, PFI)
+results = policy_iteration(ddp)
 v, sigma, num_iter = results.v, results.sigma, results.num_iter
 num_iter
 ```
@@ -917,13 +1006,13 @@ function iteration and modified policy function iteration are much
 faster than value function iteration.
 
 ```{code-cell} julia
-results = solve(ddp, PFI)
-@benchmark solve($ddp, PFI)
+results = policy_iteration(ddp)
+@benchmark policy_iteration($ddp)
 ```
 
 ```{code-cell} julia
-res1 = solve(ddp, VFI, max_iter = 500, epsilon = 1e-4)
-@benchmark solve($ddp, VFI, max_iter = 500, epsilon = 1e-4)
+res1 = value_iteration(ddp; maxiters = 500, epsilon = 1e-4)
+@benchmark value_iteration($ddp; maxiters = 500, epsilon = 1e-4)
 ```
 
 ```{code-cell} julia
@@ -940,12 +1029,14 @@ tags: [remove-cell]
 ---
 @testset "Equivalence Test" begin
     @test sigma == res1.sigma
+    @test res1.num_iter == 294
+    @test res1.v[250] ≈ -34.78936888602684 # canary
 end
 ```
 
 ```{code-cell} julia
-res2 = solve(ddp, MPFI, max_iter = 500, epsilon = 1e-4)
-@benchmark solve($ddp, MPFI, max_iter = 500, epsilon = 1e-4)
+res2 = modified_policy_iteration(ddp; maxiters = 500, epsilon = 1e-4)
+@benchmark modified_policy_iteration($ddp; maxiters = 500, epsilon = 1e-4)
 ```
 
 ```{code-cell} julia
@@ -962,6 +1053,8 @@ tags: [remove-cell]
 ---
 @testset "Other Equivalence Test" begin
     @test sigma == res2.sigma
+    @test res2.num_iter == 16
+    @test res2.v[250] ≈ -34.78939851310221 # canary
 end
 ```
 
@@ -972,13 +1065,13 @@ lecture.
 
 ```{code-cell} julia
 w_init = 5log.(grid) .- 25  # Initial condition
-n = 50
+n = 35
 
 ws = []
 colors = []
 w = w_init
-for i in 0:(n - 1)
-    w = bellman_operator(ddp, w)
+for i in 1:n
+    w = bellman_operator(ddp, w).v
     push!(ws, w)
     push!(colors, RGBA(0, 0, 0, i / n))
 end
@@ -1013,9 +1106,9 @@ function compute_policies(n_vals...)
     c_policies = []
     w = w_init
     for n in 1:maximum(n_vals)
-        w = bellman_operator(ddp, w)
+        w = bellman_operator(ddp, w).v
         if n in n_vals
-            sigma = compute_greedy(ddp, w)
+            sigma = bellman_operator(ddp, w).sigma
             c_policy = f(grid) - grid[sigma]
             push!(c_policies, c_policy)
         end
@@ -1058,14 +1151,14 @@ end
 
 ### Dynamics of the capital stock
 
-Finally, as in {ref}`Exercise 1 of the optimal growth lecture <og_ex1>`, let us
+Finally, let us
 plot the trajectories of the capital stock for three different discount
 factors, $0.9$, $0.94$, and $0.98$, with initial
 condition $k_0 = 0.1$.
 
-```{code-cell} julia
-Random.seed!(42)
+Since the model is deterministic, the path follows from applying the optimal policy repeatedly.
 
+```{code-cell} julia
 discount_factors = (0.9, 0.94, 0.98)
 k_init = 0.1
 
@@ -1073,20 +1166,21 @@ k_init_ind = findfirst(collect(grid) .>= k_init)
 
 sample_size = 25
 
-ddp0 = DiscreteDP(R, Q, beta, s_indices, a_indices)
 k_paths = []
 labels = []
 
 for beta in discount_factors
-    ddp0.beta = beta
-    res0 = solve(ddp0, PFI)
-    k_path_ind = simulate(res0.mc, sample_size, init = k_init_ind)
+    res0 = policy_iteration((; R, Q, beta, s_indices, a_indices))
+    k_path_ind = fill(k_init_ind, sample_size)
+    for t in 1:(sample_size - 1)
+        k_path_ind[t + 1] = res0.sigma[k_path_ind[t]]
+    end
     k_path = grid[k_path_ind]
     push!(k_paths, k_path)
     push!(labels, L"\beta = %$beta")
 end
 
-plot(k_paths,
+plot(0:(sample_size - 1), k_paths,
      xlabel = "time",
      ylabel = "capital",
      ylim = (0.1, 0.3),
@@ -1110,7 +1204,7 @@ end
 (ddp_algorithms)=
 ## Appendix: Algorithms
 
-This appendix covers the details of the solution algorithms implemented for `DiscreteDP`.
+This appendix covers the details of the solution algorithms implemented above.
 
 We will make use of the following notions of approximate optimality:
 
@@ -1119,7 +1213,7 @@ We will make use of the following notions of approximate optimality:
 
 ### Value Iteration
 
-The `DiscreteDP` value iteration method implements value function iteration as
+The function `value_iteration` implements value function iteration as
 follows
 
 1. Choose any $v^0 \in \mathbb{R}^n$, and specify $\varepsilon > 0$; set $i = 0$.
@@ -1131,21 +1225,20 @@ follows
 Given $\varepsilon > 0$, the value iteration algorithm
 
 * terminates in a finite number of iterations
-* returns an $\varepsilon/2$-approximation of the optimal value function and an $\varepsilon$-optimal policy function (unless `iter_max` is reached)
+* returns an $\varepsilon/2$-approximation of the optimal value function and an $\varepsilon$-optimal policy function
 
-(While not explicit, in the actual implementation each algorithm is
-terminated if the number of iterations reaches `iter_max`)
+(While not explicit, in the actual implementation each algorithm
+raises an error if it has not converged after `maxiters` iterations)
 
 ### Policy Iteration
 
-The `DiscreteDP` policy iteration method runs as follows
+The function `policy_iteration` runs as follows
 
 1. Choose any $v^0 \in \mathbb{R}^n$ and compute a $v^0$-greedy policy $\sigma^0$; set $i = 0$.
 1. Compute the value $v_{\sigma^i}$ by solving
    the equation $v = T_{\sigma^i} v$.
 1. Compute a $v_{\sigma^i}$-greedy policy
-   $\sigma^{i+1}$; let $\sigma^{i+1} = \sigma^i$ if
-   possible.
+   $\sigma^{i+1}$, with ties going to the first maximizing action.
 1. If $\sigma^{i+1} = \sigma^i$, then return $v_{\sigma^i}$
    and $\sigma^{i+1}$; otherwise, set $i = i + 1$ and go to
    step 2.
@@ -1153,24 +1246,22 @@ The `DiscreteDP` policy iteration method runs as follows
 The policy iteration algorithm terminates in a finite number of
 iterations.
 
-It returns an optimal value function and an optimal policy function (unless `iter_max` is reached).
+It returns an optimal value function and an optimal policy function.
 
 ### Modified Policy Iteration
 
-The `DiscreteDP` modified policy iteration method runs as follows:
+The function `modified_policy_iteration` runs as follows:
 
 1. Choose any $v^0 \in \mathbb{R}^n$, and specify $\varepsilon > 0$ and $k \geq 0$; set $i = 0$.
-1. Compute a $v^i$-greedy policy $\sigma^{i+1}$; let $\sigma^{i+1} = \sigma^i$ if possible (for $i \geq 1$).
+1. Compute a $v^i$-greedy policy $\sigma^{i+1}$.
 1. Compute $u = T v^i$ ($= T_{\sigma^{i+1}} v^i$). If $\mathrm{span}(u - v^i) < [(1 - \beta) / \beta] \varepsilon$, then go to step 5; otherwise go to step 4.
     * Span is defined by $\mathrm{span}(z) = \max(z) - \min(z)$
 1. Compute $v^{i+1} = (T_{\sigma^{i+1}})^k u$ ($= (T_{\sigma^{i+1}})^{k+1} v^i$); set $i = i + 1$ and go to step 2.
-1. Return $v = u + [\beta / (1 - \beta)] [(\min(u - v^i) + \max(u - v^i)) / 2] \mathbf{1}$ and $\sigma_{i+1}$.
+1. Return $v = u + [\beta / (1 - \beta)] [(\min(u - v^i) + \max(u - v^i)) / 2] \mathbf{1}$ and $\sigma^{i+1}$.
 
 Given $\varepsilon > 0$, provided that $v^0$ is such that
 $T v^0 \geq v^0$, the modified policy iteration algorithm
 terminates in a finite number of iterations.
 
-It returns an $\varepsilon/2$-approximation of the optimal value function and an $\varepsilon$-optimal policy function (unless `iter_max` is reached).
-
-See also the documentation for `DiscreteDP`.
+It returns an $\varepsilon/2$-approximation of the optimal value function and an $\varepsilon$-optimal policy function.
 

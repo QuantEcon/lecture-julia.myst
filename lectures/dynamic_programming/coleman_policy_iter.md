@@ -329,7 +329,7 @@ $$
 
 Although we omit details, for any $v \in \mathscr V$, the policy $\sigma := M(Tv)$ is actually the unique $v$-greedy policy (and at the fixed point $v^*$, $M v^* = c^*$).
 
-* See proposition 12.1.18 of [EDTC](http://johnstachurski.net/edtc.html)
+* See proposition 12.1.9 of [EDTC](http://johnstachurski.net/edtc.html)
 
 Setting $(Mv)(0) := 0$, it turns out that $M$ is a bijection from $\mathscr V$ onto the set of policies $\sigma \in \mathscr P$ satisfying $\int_0^y u'(\sigma(x)) \, dx < \infty$ for all $y > 0$.
 
@@ -398,7 +398,7 @@ end
 
 function K(g, grid, beta, u_prime, f, f_prime, shocks;
            opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
-    g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
+    g_func = linear_interpolation(grid, g, extrapolation_bc = Line())
     Kg = similar(g)
 
     # solve for updated consumption value
@@ -428,7 +428,7 @@ end
 
 function T(w, grid, beta, u, f, shocks; opt_lb = 1e-10, xtol_rel = 1e-8)
     # apply linear interpolation to w
-    w_func = LinearInterpolation(grid, w, extrapolation_bc = Line())
+    w_func = linear_interpolation(grid, w, extrapolation_bc = Line())
     Tw = similar(w)
     sigma = similar(w)
 
@@ -461,7 +461,7 @@ Here's an object containing parameters for the log-linear growth model
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
-function Model(; alpha = 0.65,            # Productivity parameter
+function Model(; alpha = 0.65,            # Production function parameter
                beta = 0.95,             # Discount factor
                gamma = 1.0,             # Risk aversion
                mu = 0.0,                # First parameter in lognorm(mu, s)
@@ -488,7 +488,6 @@ m = Model();
 We also need some shock draws for Monte Carlo integration
 
 ```{code-cell} julia
-using Random
 Random.seed!(42) # for reproducible results.
 
 shock_size = 250 # number of shock draws in Monte Carlo integral
@@ -539,7 +538,6 @@ tags: [remove-cell]
     @test c_star[4] ≈ 0.023065703366834174
     @test c_star[200] ≈ 1.5300000000000002
     @test length(c_star) == 200
-    # The plot should look like a 45-degree line.
 end
 ```
 
@@ -600,8 +598,6 @@ end
 
 function compare_error(m, shocks, g_init = m.grid, w_init = m.u.(m.grid);
                        sim_length = 20)
-    @assert isone(m.gamma)
-    @assert sim_length >= 1
     (; alpha, beta, grid, u, u_prime, f, f_prime) = m
     c_star = (1 - alpha * beta) * grid
 
@@ -762,7 +758,6 @@ m_ex = Model(gamma = 1.5);
 ```{code-cell} julia
 function exercise3(m, shocks, g_init = m.grid, w_init = m.u.(m.grid);
                    sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u, u_prime, f, f_prime) = m
     bellman_single_arg(w) = T(w, grid, beta, u, f, shocks).w
     coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
@@ -792,7 +787,6 @@ It assumes that you've just run the code from the previous exercise
 
 ```{code-cell} julia
 function bellman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u, f) = m
     bellman_single_arg(w) = T(w, grid, beta, u, f, shocks).w
     w = iterate_updating(bellman_single_arg, u.(grid);
@@ -800,7 +794,6 @@ function bellman(m, shocks; sim_length = 20)
     return T(w, grid, beta, u, f, shocks).sigma
 end
 function coleman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
     return iterate_updating(coleman_single_arg, grid; sim_length)

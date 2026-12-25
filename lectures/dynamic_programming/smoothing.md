@@ -33,24 +33,25 @@ This lecture describes two types of consumption-smoothing  and tax-smoothing mod
 
 * One is in the **complete markets** tradition of Lucas and Stokey {cite}`LucasStokey1983`.
 * The other is in the **incomplete markets** tradition  of Hall {cite}`Hall1978` and Barro {cite}`Barro1979`.
-* Complete markets* allow a consumer or government to buy or sell claims contingent on all possible states of the world.
-* Incomplete markets* allow a consumer or government to buy or sell only a limited set of securities, often only a single risk-free security.
+
+*Complete markets* allow a consumer or government to buy or sell claims contingent on all possible states of the world.
+
+*Incomplete markets* allow a consumer or government to buy or sell only a limited set of securities, often only a single risk-free security.
 
 Hall {cite}`Hall1978` and Barro {cite}`Barro1979` both assumed that the only asset that can be traded is a risk-free one period bond.
 
 Hall assumed an exogenous stochastic process of nonfinancial income and
-an exogenous gross interest rate on one period risk-free debt that equals
-$\beta^{-1}$, where $\beta \in (0,1)$ is also a consumer's
-intertemporal discount factor.
+an exogenous gross interest rate on one period risk-free debt that is
+constant over time.
 
 Barro {cite}`Barro1979` made an analogous assumption about the risk-free interest
 rate in a tax-smoothing model that we regard as isomorphic to Hall's
 consumption-smoothing model.
 
-We maintain Hall and Barro's assumption about the interest rate when we describe an
-incomplete markets version of our model.
+When we describe an incomplete markets version of our model, we assume that this gross interest rate equals
+$\beta^{-1}$, where $\beta \in (0,1)$ is also the consumer's intertemporal discount factor.
 
-In addition, we extend their assumption about the interest rate to an appropriate counterpart that we use in a "complete markets" model in the style of
+In addition, we extend this assumption about the interest rate to an appropriate counterpart that we use in a "complete markets" model in the style of
 Lucas and Stokey {cite}`LucasStokey1983`.
 
 While we are equally interested in consumption-smoothing and tax-smoothing
@@ -78,12 +79,6 @@ We'll spend most of this lecture studying the finite-state Markov specification,
 ### Relationship to Other Lectures
 
 This lecture can be viewed as a followup to {doc}`Optimal Savings II: LQ Techniques <perm_income_cons>`.
-
-The key differences between those lectures and this one are
-
-* Here the decision maker takes all prices as exogenous, meaning that his decisions do not affect them.
-
-So these later lectures are partly about how the government should  manipulate prices of government debt.
 
 ## Background
 
@@ -198,7 +193,9 @@ $$
 where $b_t$ is the consumer's one-period debt that falls due at time $t$ and  $b_{t+1}(\bar s_j\,|\, s_t)$ are the consumer's time
 $t$ sales of the  time $t+1$ consumption good in Markov state $\bar s_j$, a source of time $t$ revenues.
 
-An analogue of Hall's assumption that the one-period risk-free gross
+As in the {doc}`permanent income model <../dynamic_programming/perm_income>`, we rule out Ponzi schemes, and we take $\gamma$ to be large enough that the budget constraint binds.
+
+An analogue of the assumption that the one-period risk-free gross
 interest rate is $\beta^{-1}$ is
 
 ```{math}
@@ -216,7 +213,7 @@ $$
 \sum_j q(\bar s_j \,|\, \bar s_i) =  \sum_j \beta P_{ij} =  \beta
 $$
 
-This confirms that {eq}`cs_2` is a natural analogue of Hall's assumption about the
+This confirms that {eq}`cs_2` is a natural analogue of the assumption about the
 risk-free one-period interest rate.
 
 First-order necessary conditions for maximizing the consumer's expected utility are
@@ -245,7 +242,7 @@ b_{t+1}(\bar s_j \,|\, s_t = \bar s_i) = b(\bar s_j) ,
         \quad i=1,2; \;\; j= 1,2
 ```
 
-so that the amount borrowed today turns out to depend only on *tomorrow's* Markov state. (Why is this is a plausible guess?).
+so that the amount borrowed today turns out to depend only on *tomorrow's* Markov state. (Why is this a plausible guess?).
 
 To determine $\bar c$, we shall pursue the implications of the consumer's budget constraints in each Markov state today and  our guess {eq}`eq_guess` about the consumer's debt level choices.
 
@@ -355,9 +352,8 @@ using Test
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using Random, QuantEcon
+using Pkg; pkgs = ["Distributions", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Random
 using Distributions
 using Plots
 ```
@@ -378,44 +374,43 @@ function consumption_complete(cp)
     b1 = b0                                 # b1 is known to be equal to b0
     Q = beta * P                               # assumed price system
 
-    # Using equation (7) calculate b2
+    # b2 from the budget constraint in state 2
     b2 = (y2 - y1 - (Q[1, 1] - Q[2, 1] - 1) * b1) / (Q[1, 2] + 1 - Q[2, 2])
 
-    # Using equation (5) calculate c_bar
+    # c_bar from the budget constraint at t = 0
     c_bar = y1 - b0 + ([b1 b2] * Q[1, :])[1]
 
     return c_bar, b1, b2
 end
 
-function consumption_incomplete(cp; N_simul = 150)
+function consumption_incomplete(cp; N_simul = 80)
     (; beta, P, y, b0) = cp
 
-  # simulate Markov state indices
-  function simulate_markov_chain(P, X_0, T)
-    N = size(P, 1)
-    num_chains = length(X_0)
-    P_dist = [Categorical(P[i, :]) for i in 1:N]
-    X = zeros(Int, num_chains, T + 1)
-    X[:, 1] .= X_0
-    for t in 1:T
-      for n in 1:num_chains
-        X[n, t + 1] = rand(P_dist[X[n, t]])
-      end
+    # simulate Markov state indices
+    function simulate_markov_chain(P, X_0, T)
+        N = size(P, 1)
+        num_chains = length(X_0)
+        P_dist = [Categorical(P[i, :]) for i in 1:N]
+        X = zeros(Int, num_chains, T + 1)
+        X[:, 1] .= X_0
+        for t in 1:T
+            for n in 1:num_chains
+                X[n, t + 1] = rand(P_dist[X[n, t]])
+            end
+        end
+        return X
     end
-    return X
-  end
 
     # useful variables
-    y = y
     v = inv(I - beta * P) * y
 
-  s_path = vec(simulate_markov_chain(P, [1], N_simul))[2:end]
+    s_path = vec(simulate_markov_chain(P, [1], N_simul - 1))
 
     # store consumption and debt path
     b_path, c_path = ones(N_simul + 1), ones(N_simul)
     b_path[1] = b0
 
-    # optimal decisions from (12) and (13)
+    # increment in debt
     db = ((1 - beta) * v - y) / beta
 
     for (i, s) in enumerate(s_path)
@@ -468,7 +463,7 @@ c_t + b_t = y_t + \beta b_{t+1}, \quad t \geq 0
 $$
 
 where $\beta$ is the price at time $t$ of a risk-free claim
-on one unit of time consumption at time $t+1$.
+on one unit of consumption at time $t+1$.
 
 First-order conditions for the consumer's  problem are
 
@@ -484,7 +479,7 @@ For our assumed quadratic utility function this implies
 \sum_j c_{t+1,j} P_{ij} = c_{t,i}    ,
 ```
 
-which is Hall's (1978) conclusion that consumption follows a random walk.
+which is Hall's (1978) conclusion that consumption is a martingale when the gross interest rate equals $\beta^{-1}$.
 
 As we saw in our first lecture on the {doc}`permanent income model <../dynamic_programming/perm_income>`, this leads to
 
@@ -573,7 +568,7 @@ b_{t+1} - b_t = \beta^{-1} [ (1- \beta) v(i) - y(i) ]
 In contrast to outcomes in the complete markets model, in the incomplete
 markets model
 
-- consumption drifts over time as a random walk; the level of
+- consumption drifts over time as a martingale; the level of
   consumption at time $t$ depends on the level of debt that the
   consumer brings into the period as well as the expected discounted
   present value of nonfinancial income at $t$
@@ -586,16 +581,15 @@ markets model
 
 ### The Incomplete Markets Model
 
-The code above also contains a function called consumption_incomplete() that uses {eq}`cs_12` and {eq}`cs_13` to
+The code above also contains a function called consumption_incomplete() that uses {eq}`cs_12` and {eq}`cs_13` to simulate paths of $y_t, c_t, b_t$.
 
-* simulate paths of $y_t, c_t, b_{t+1}$
-* plot these against values of of $\bar c, b(s_1), b(s_2)$ found in a corresponding  complete markets economy
+Below we plot these against values of $\bar c, b(\bar s_1), b(\bar s_2)$ found in a corresponding complete markets economy.
 
 Let's try this, using the same parameters in both complete and incomplete markets economies
 
 ```{code-cell} julia
 Random.seed!(42)
-N_simul = 150
+N_simul = 80
 cp = ConsumptionProblem()
 
 c_bar, b1, b2 = consumption_complete(cp)
@@ -606,18 +600,18 @@ c_path, debt_path, y_path, s_path = consumption_incomplete(cp,
 
 plt_cons = plot(title = "Consumption paths", xlabel = "Periods",
                 ylim = [1.4, 2.1])
-plot!(plt_cons, 1:N_simul, c_path, label = "incomplete market", lw = 2)
-plot!(plt_cons, 1:N_simul, fill(c_bar, N_simul), label = "complete market",
+plot!(plt_cons, 0:(N_simul - 1), c_path, label = "incomplete market", lw = 2)
+plot!(plt_cons, 0:(N_simul - 1), fill(c_bar, N_simul), label = "complete market",
       lw = 2)
-plot!(plt_cons, 1:N_simul, y_path, label = "income", lw = 2, alpha = 0.6,
+plot!(plt_cons, 0:(N_simul - 1), y_path, label = "income", lw = 2, alpha = 0.6,
       linestyle = :dash)
 plot!(plt_cons, legend = :bottom)
 
 plt_debt = plot(title = "Debt paths", xlabel = "Periods")
-plot!(plt_debt, 1:N_simul, debt_path, label = "incomplete market")
-plot!(plt_debt, 1:N_simul, debt_complete[s_path], label = "complete market",
+plot!(plt_debt, 0:(N_simul - 1), debt_path, label = "incomplete market")
+plot!(plt_debt, 0:(N_simul - 1), debt_complete[s_path], label = "complete market",
       lw = 2)
-plot!(plt_debt, 1:N_simul, y_path, label = "income", lw = 2, alpha = 0.6,
+plot!(plt_debt, 0:(N_simul - 1), y_path, label = "income", lw = 2, alpha = 0.6,
       linestyle = :dash)
 plot!(plt_debt, legend = :bottomleft)
 
@@ -629,18 +623,21 @@ plot(plt_cons, plt_debt, layout = (1, 2), size = (800, 400))
 tags: [remove-cell]
 ---
 @testset "First Plot Tests" begin
+    # the path starts in the initial state
+    @test consumption_incomplete(ConsumptionProblem(0.96, [2.0, 1.5], 3.0, [0.0 1.0; 1.0 0.0]),
+                                 N_simul = 3)[4] == [1, 2, 1]
     @test c_path[4] ≈ 1.7436363636363648
     @test debt_path[2] ≈ 2.837662337662339
     @test debt_complete ≈ [3.0, 2.188311688311688]
-    @test c_path[end] ≈ 1.9514285714285657  # canary: endpoint consumption
-    @test debt_path[end] ≈ -2.6818181818180022  # canary: endpoint debt
+    @test c_path[end] ≈ 2.029350649350645  # canary: endpoint consumption
+    @test debt_path[end] ≈ -5.4415584415582705  # canary: endpoint debt
 end
 ```
 
-In the graph on the left, for the same sample path of nonfinancial
+In the graphs above, for the same sample path of nonfinancial
 income $y_t$, notice that
 
-* consumption is constant when there are complete markets, but it takes a random walk in the incomplete markets version of the model
+* consumption is constant when there are complete markets, but it is a martingale in the incomplete markets version of the model
 * the consumer's debt oscillates between two values that are functions
   of the Markov state in the complete markets model, while the
   consumer's debt drifts in a "unit root" fashion in the incomplete
@@ -651,20 +648,20 @@ income $y_t$, notice that
 We can simply relabel variables to acquire tax-smoothing interpretations of our two models
 
 ```{code-cell} julia
-plt_tax = plot(title = "Tax collection paths", x_label = "Periods",
+plt_tax = plot(title = "Tax collection paths", xlabel = "Periods",
                ylim = [1.4, 2.1])
-plot!(plt_tax, 1:N_simul, c_path, label = "incomplete market", lw = 2)
-plot!(plt_tax, 1:N_simul, fill(c_bar, N_simul), label = "complete market",
+plot!(plt_tax, 0:(N_simul - 1), c_path, label = "incomplete market", lw = 2)
+plot!(plt_tax, 0:(N_simul - 1), fill(c_bar, N_simul), label = "complete market",
       lw = 2)
-plot!(plt_tax, 1:N_simul, y_path, label = "govt expenditures", alpha = 0.6,
+plot!(plt_tax, 0:(N_simul - 1), y_path, label = "govt expenditures", alpha = 0.6,
       linestyle = :dash,
       lw = 2)
 
-plt_gov = plot(title = "Government assets paths", x_label = "Periods")
-plot!(plt_gov, 1:N_simul, debt_path, label = "incomplete market", lw = 2)
-plot!(plt_gov, 1:N_simul, debt_complete[s_path], label = "complete market",
+plt_gov = plot(title = "Government assets paths", xlabel = "Periods")
+plot!(plt_gov, 0:(N_simul - 1), debt_path, label = "incomplete market", lw = 2)
+plot!(plt_gov, 0:(N_simul - 1), debt_complete[s_path], label = "complete market",
       lw = 2)
-plot!(plt_gov, 1:N_simul, y_path, label = "govt expenditures", alpha = 0.6,
+plot!(plt_gov, 0:(N_simul - 1), y_path, label = "govt expenditures", alpha = 0.6,
       linestyle = :dash,
       lw = 2)
 hline!(plt_gov, [0], linestyle = :dash, color = :black, lw = 2, label = "")
@@ -727,7 +724,7 @@ P = [0.8 0.2;
 
 cp = ConsumptionProblem(beta, y, b0, P)
 Q = beta * P
-N_simul = 150
+N_simul = 80
 
 c_bar, b1, b2 = consumption_complete(cp)
 debt_complete = [b1, b2]
@@ -790,7 +787,7 @@ end
 
 ### Explanation
 
-In this example, the government always purchase $0$ units of the
+In this example, the government always purchases $0$ units of the
 Arrow security that pays off in peace time (Markov state $1$).
 
 But it purchases a positive amount of the security that pays off in war
@@ -841,28 +838,28 @@ $$
 
 where $x_t$ is an $n \times 1$ vector and $w_{t+1} \sim {\cal N}(0,I)$ is IID over time.
 
-Again, as a counterpart of the Hall-Barro assumption that the risk-free
-gross interest rate is $\beta^{-1}$, we assume the scaled prices
+Again, as a counterpart of the assumption that the risk-free
+gross interest rate is $\beta^{-1}$, we assume the prices
 of one-period ahead Arrow securities are
 
 ```{math}
 :label: cs_14
 
-p_{t+1}(x_{t+1} \,|\, x_t) = \beta \phi(x_{t+1} \,|\, A x_t, CC')
+p_{t+1}(d x_{t+1} \,|\, x_t) = \beta \phi(d x_{t+1} \,|\, A x_t, CC')
 ```
 
 where $\phi(\cdot \,|\, \mu, \Sigma)$ is a multivariate Gaussian
 distribution with mean vector $\mu$ and covariance matrix
 $\Sigma$.
 
-Let $b(x_{t+1})$ be a vector of state-contingent debt due at $t+1$
+Let $b(x_{t+1})$ be state-contingent debt due at $t+1$
 as a function of the $t+1$ state $x_{t+1}$.
 
 Using the pricing function assumed in {eq}`cs_14`, the value at
 $t$ of $b(x_{t+1})$ is
 
 $$
-\beta \int b(x_{t+1}) \phi(x_{t+1} \,|\, A x_t, CC') d x_{t+1} = \beta  \mathbb E_t b_{t+1}
+\beta \int b(x_{t+1}) \phi(d x_{t+1} \,|\, A x_t, CC') = \beta  \mathbb E_t b_{t+1}
 $$
 
 In the complete markets setting, the consumer faces a sequence of budget
@@ -939,28 +936,16 @@ Here's an example that shows how in this setting the availability of insurance a
 allows the consumer completely to smooth consumption across time and across states of the world.
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
 function complete_ss(beta, b0, x0, A, C, S_y, T = 12)
 
-    # Create a linear state space for simulation purposes
-    # This adds "b" as a state to the linear state space system
-    # so that setting the seed places shocks in same place for
-    # both the complete and incomplete markets economy
-    # Atilde = vcat(hcat(A, zeros(size(A,1), 1)),
-    #               zeros(1, size(A,2) + 1))
-    # Ctilde = vcat(C, zeros(1, 1))
-    # S_ytilde = hcat(S_y, zeros(1, 1))
-
-    lss = LSS(A, C, S_y, mu_0 = x0)
-
-    # Add extra state to initial condition
-    # x0 = hcat(x0, 0)
+    # Simulate the linear state space system
+    w = randn(T - 1)
+    x_hist = zeros(length(x0), T)
+    x_hist[:, 1] = x0
+    for t in 1:(T - 1)
+        x_hist[:, t + 1] = A * x_hist[:, t] + C * w[t]
+    end
+    y_hist = S_y * x_hist
 
     # Compute the (I - beta*A)^{-1}
     rm = inv(I - beta * A)
@@ -970,19 +955,16 @@ function complete_ss(beta, b0, x0, A, C, S_y, T = 12)
     c_hist = ones(T) * cbar[1]
 
     # Debt
-    x_hist, y_hist = simulate(lss, T)
     b_hist = (S_y * rm * x_hist .- cbar[1] / (1.0 - beta))
 
     return c_hist, vec(b_hist), vec(y_hist), x_hist
 end
 
-N_simul = 150
+N_simul = 80
 
 # Define parameters
 alpha, rho1, rho2 = 10.0, 0.9, 0.0
 sigma = 1.0
-# N_simul = 1
-# T = N_simul
 A = [1.0 0.0 0.0;
      alpha rho1 rho2;
      0.0 1.0 0.0]
@@ -992,24 +974,25 @@ beta, b0 = 0.95, -10.0
 x0 = [1.0, alpha / (1 - rho1), alpha / (1 - rho1)]
 
 # Do simulation for complete markets
-out = complete_ss(beta, b0, x0, A, C, S_y, 150)
+Random.seed!(42)
+out = complete_ss(beta, b0, x0, A, C, S_y, N_simul)
 c_hist_com, b_hist_com, y_hist_com, x_hist_com = out
 
 # Consumption plots
 plt_cons = plot(title = "Cons and income", xlabel = "Periods",
                 ylim = [-5.0, 110])
-plot!(plt_cons, 1:N_simul, c_hist_com, label = "consumption", lw = 2)
-plot!(plt_cons, 1:N_simul, y_hist_com, label = "income",
+plot!(plt_cons, 0:(N_simul - 1), c_hist_com, label = "consumption", lw = 2)
+plot!(plt_cons, 0:(N_simul - 1), y_hist_com, label = "income",
       lw = 2, alpha = 0.6, linestyle = :dash)
 
 # Debt plots
 plt_debt = plot(title = "Debt and income", xlabel = "Periods")
-plot!(plt_debt, 1:N_simul, b_hist_com, label = "debt", lw = 2)
-plot!(plt_debt, 1:N_simul, y_hist_com, label = "Income",
+plot!(plt_debt, 0:(N_simul - 1), b_hist_com, label = "debt", lw = 2)
+plot!(plt_debt, 0:(N_simul - 1), y_hist_com, label = "Income",
       lw = 2, alpha = 0.6, linestyle = :dash)
 hline!(plt_debt, [0], color = :black, linestyle = :dash, lw = 2, label = "")
 plot(plt_cons, plt_debt, layout = (1, 2), size = (800, 400))
-plot!(legend = :bottomleft)
+plot!(legend = :right)
 ```
 
 ```{code-cell} julia
@@ -1017,11 +1000,11 @@ plot!(legend = :bottomleft)
 tags: [remove-cell]
 ---
 @testset "Final Plot Tests" begin
-    @test y_hist_com[3] ≈ 101.53617960374036
+    @test y_hist_com[3] ≈ 100.92471548226766
     @test c_hist_com[3] ≈ 101.50000000000003
-    @test b_hist_com[3] ≈ -6.3022096293768755
+    @test b_hist_com[3] ≈ -10.519203570568152
     @test x_hist_com[3] ≈ 100.00000000000003
-    @test b_hist_com[end] ≈ -2.214816359101178  # canary: endpoint debt
+    @test b_hist_com[end] ≈ -13.858526936223143  # canary: endpoint debt
 end
 ```
 
@@ -1029,9 +1012,9 @@ end
 
 In the above graph, please note that:
 
-- nonfinancial income fluctuates in a stationary manner
+- nonfinancial income fluctuates around a constant mean
 - consumption is completely constant
-- the consumer's debt fluctuates in a stationary manner; in fact, in
+- the consumer's debt also fluctuates around a constant mean; in fact, in
   this case because nonfinancial income is a first-order
   autoregressive process, the consumer's debt is an exact affine function
   (meaning linear plus a constant) of the consumer's nonfinancial

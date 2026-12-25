@@ -35,7 +35,7 @@ This lecture continues our analysis of the linear-quadratic (LQ) permanent incom
 
 As we saw in our {doc}`previous lecture <../dynamic_programming/perm_income>` on this topic, Robert Hall {cite}`Hall1978` used the LQ permanent income model to restrict and interpret intertemporal comovements of nondurable consumption, nonfinancial income, and financial wealth.
 
-For example, we saw how the model asserts that for any covariance stationary process for nonfinancial income
+For example, we saw how the model asserts that for any covariance stationary process for nonfinancial income whose present value has nonzero innovations
 
 - consumption is a random walk
 - financial wealth has a unit root and is cointegrated with consumption
@@ -52,7 +52,7 @@ In this lecture, we'll
 
 * show how the solution to the LQ permanent income model can be obtained using LQ control methods
 * represent the model as a linear state space system as in {doc}`this lecture <../introduction_dynamics/linear_models>`
-* apply [QuantEcon](http://quantecon.org/quantecon-jl)'s [LSS](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lss.jl) type to characterize statistical features of the consumer's optimal consumption and borrowing plans
+* use this state space system to characterize statistical features of the consumer's optimal consumption and borrowing plans
 
 We'll then use these characterizations to construct a simple model of cross-section wealth and
 consumption dynamics in the spirit of Truman Bewley {cite}`Bewley86`.
@@ -70,9 +70,9 @@ The model will prove useful for illustrating concepts such as
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["LaTeXStrings", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using LaTeXStrings, Plots, QuantEcon, Random
+using Pkg; pkgs = ["LaTeXStrings", "MatrixEquations", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Random, Statistics
+using LaTeXStrings, MatrixEquations, Plots
 ```
 
 ## Introduction
@@ -197,8 +197,8 @@ $$
 
 Here we solve the same model using {doc}`LQ methods <../dynamic_programming/lqcontrol>` based on dynamic programming.
 
-After confirming that answers produced by the two methods agree, we apply [QuantEcon](http://quantecon.org/quantecon-jl)'s [LSS](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lss.jl)
-type to illustrate features of the model.
+After confirming that answers produced by the two methods agree, we use the {doc}`linear state space <../introduction_dynamics/linear_models>`
+form of the solution to illustrate features of the model.
 
 Why solve a model in two distinct ways?
 
@@ -234,9 +234,9 @@ where $w_{t+1}$ is iid with mean vector zero and $\mathbb E w_t w'_t= I$.
 
 The tildes in $\tilde A, \tilde B, \tilde C$ are to avoid clashing with notation in {eq}`sprob15ab2`.
 
-The value function for this problem is $v(x) = - x'Px - d$, where
+The value function for this problem is $v(x) = x'Px + d$, where
 
-* $P$ is the unique positive semidefinite solution of the {ref}`corresponding matrix Riccati equation <riccati_equation>`.
+* $P$ is the stabilizing positive semidefinite solution of the {ref}`corresponding matrix Riccati equation <riccati_equation>`.
 * The scalar $d$ is given by $d=\beta (1-\beta)^{-1} {\rm trace} ( P \tilde C \tilde C')$.
 
 The optimal policy is $u_t = -Fx_t$, where $F := \beta (Q+\beta \tilde B'P \tilde B)^{-1} \tilde B'P \tilde A$.
@@ -284,7 +284,6 @@ $$
    \begin{bmatrix}
    C \\ 0
    \end{bmatrix}
-   w_{t+1}
 $$
 
 Please confirm for yourself that, with these definitions, the LQ dynamics {eq}`pilqsd`  match the dynamics of $z_t$ and $b_t$ described above.
@@ -317,11 +316,15 @@ We saw this in the previous lecture  {doc}`permanent income <../dynamic_programm
 
 The reason is that it drops out of the Euler equation for consumption.
 
-In what follows we set it equal to unity.
+In what follows we set it equal to zero.
 
-### The exogenous noinfinancial income process
+### The exogenous nonfinancial income process
 
 First we create the objects for the optimal linear regulator
+
+We also need the stationary mean and covariance of $z_t$, which are the fixed points of {eq}`lss_mut_linear_models` and {eq}`eqsigmalaw_linear_models`.
+
+Since the first element of $z_t$ is constant, we solve for the moments of the other two, using `lyapd` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) for the covariance
 
 ```{code-cell} julia
 ---
@@ -331,9 +334,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using QuantEcon, LinearAlgebra, Random
-using LaTeXStrings, Plots
-
 # Set parameters
 alpha, beta, rho1, rho2, sigma = 10.0, 0.95, 0.9, 0.0, 1.0
 
@@ -344,16 +344,15 @@ A = [1.0 0.0 0.0;
 C = [0.0; sigma; 0.0]
 G = [0.0 1.0 0.0]
 
-# Form LinearStateSpace system and pull off steady state moments
-mu_z0 = [1.0, 0.0, 0.0]
-Sigma_z0 = zeros(3, 3)
-Lz = LSS(A, C, G, mu_0 = mu_z0, Sigma_0 = Sigma_z0)
-mu_z, mu_y, Sigma_z, Sigma_y = stationary_distributions(Lz)
+# Stationary moments of z, where the constant has zero variance
+mu_z = [1.0; (I - A[2:3, 2:3]) \ A[2:3, 1]]
+Sigma_z = zeros(3, 3)
+Sigma_z[2:3, 2:3] = lyapd(A[2:3, 2:3], C[2:3] * C[2:3]')
 
 # Mean vector of state for the savings problem
 mxo = [mu_z; 0.0]
 
-# Create stationary covariance matrix of x -- start everyone off at b=0
+# Create covariance matrix of x with stationary income -- start everyone off at b=0
 a1 = zeros(3, 1)
 aa = hcat(Sigma_z, a1)
 bb = zeros(1, 4)
@@ -372,7 +371,7 @@ tags: [remove-cell]
 ---
 @testset "Stationary Covariance Matrix" begin
     @test sxbewley[6] ≈ 5.263157894733971
-    @test mu_z[2] ≈ 99.99992612520906
+    @test mu_z[2] ≈ 100.0
 end
 ```
 
@@ -404,17 +403,17 @@ println("R = $RLQ")
 println("Q = $QLQ")
 ```
 
-Now create the appropriate instance of an LQ model
+Now solve the LQ problem, using `ared` from MatrixEquations.jl for the {ref}`matrix Riccati equation <riccati_equation>`.
 
-```{code-cell} julia
-LQPI = QuantEcon.LQ(QLQ, RLQ, ALQ, BLQ, CLQ, bet = beta_LQ);
-```
+As in our {doc}`lecture on LQ theory <../dynamic_programming/lqcontrol>`, scaling $\tilde A$ and $\tilde B$ by $\sqrt{\beta}$ gives the discounted problem, the third output is the policy $F$, and `ared` takes the control weight $Q$ before the state weight $R$.
 
-We'll save the implied optimal policy function soon and compare with what we get by
+We'll soon compare the implied optimal policy function with what we get by
 employing an alternative solution method.
 
 ```{code-cell} julia
-P, F, d = stationary_values(LQPI)    #  compute value function and decision rule
+# compute value function and decision rule
+P, _, F = ared(sqrt(beta_LQ) * ALQ, sqrt(beta_LQ) * BLQ, QLQ, RLQ)
+d = beta_LQ * tr(P * CLQ * CLQ') / (1 - beta_LQ)
 ABF = ALQ - BLQ * F    #  form closed loop system
 ```
 
@@ -458,15 +457,15 @@ Now we'll apply the formulas in this system
 b_pol = G * (inv(I - beta * A)) * (A - I)
 c_pol = (1 - beta) * (G * inv(I - beta * A))
 
-# Create the A matrix for a LinearStateSpace instance
+# Create the A matrix of the state space system
 A_LSS1 = vcat(A, b_pol)
 A_LSS2 = [0, 0, 0, 1]
 A_LSS = hcat(A_LSS1, A_LSS2)
 
-# Create the C matrix for LSS methods
+# Create the C matrix
 C_LSS = vcat(C, 0)
 
-# Create the G matrix for LSS methods
+# Create the G matrix
 G_LSS1 = vcat(G, c_pol)
 G_LSS2 = vcat(0, -(1 - beta))
 G_LSS = hcat(G_LSS1, G_LSS2)
@@ -476,7 +475,7 @@ mu_0 = [1.0, 0.0, 0.0, 0.0]
 Sigma_0 = zeros(4, 4)
 ```
 
-A_LSS calculated as we have here should equal ABF calculated above using the LQ model
+A_LSS calculated as we have here should be close to ABF calculated above using the LQ model
 
 ```{code-cell} julia
 ABF - A_LSS
@@ -488,9 +487,9 @@ Now compare pertinent elements of c_pol and F
 println(c_pol, -F)
 ```
 
-We have verified that the two methods give the same solution.
+The two methods give the same solution up to the small approximation error induced by the penalty on $b_t^2$.
 
-Now let's create instances of the [LSS](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lss.jl) type and use it to do some interesting experiments.
+Now let's use the implied linear state space system to do some interesting experiments.
 
 To do this, we'll use the outcomes from our second method.
 
@@ -504,7 +503,7 @@ All other parameter values are kept the same in the two examples
 
 - In the first example, all consumers begin with zero nonfinancial income and zero debt.
     * The consumers are thus *ex ante* identical.
-- In the second example, while all begin with zero debt, we draw their initial income levels from the invariant distribution of financial income.
+- In the second example, while all begin with zero debt, we draw their initial income levels from the invariant distribution of nonfinancial income.
     * Consumers are *ex ante* heterogeneous.
 
 In the first example, consumers' nonfinancial income paths  display
@@ -514,7 +513,7 @@ pronounced transients early in the sample
 
 Those transient effects will not be present in the second example.
 
-We use methods affiliated with the [LSS](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lss.jl) type to simulate the model.
+We simulate the model and compute its moments as in our {doc}`lecture on linear state space models <../introduction_dynamics/linear_models>`.
 
 ### First set of initial conditions
 
@@ -522,40 +521,39 @@ We generate  25 paths of the exogenous non-financial income process and the asso
 
 In a first set of graphs,  darker lines depict a particular sample path, while the lighter lines describe 24 other  paths.
 
-A second graph  plots a collection of simulations against the population distribution that we extract from the LSS instance LSS.
+A second graph  plots a collection of simulations against the population distribution that we compute from the moments of the model.
 
 Comparing sample paths with population distributions at each date $t$ is a useful exercise---see {ref}`our discussion <lln_mr>` of the laws of large numbers.
 
-```{code-cell} julia
-lss = LSS(A_LSS, C_LSS, G_LSS, mu_0 = mu_0, Sigma_0 = Sigma_0);
-```
-
 ### Population and sample panels
 
-In the code below, we use the [LSS](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lss.jl) type to
+In the code below, we
 
 - compute and plot population quantiles of the distributions of
-  consumption and debt for a population of consumers
-- simulate a group of 25 consumers and plot sample paths on the same
-  graph as the population distribution
+  consumption and debt for a population of consumers, iterating on {eq}`lss_mut_linear_models` and {eq}`eqsigmalaw_linear_models`
+- simulate a group of 25 consumers by iterating on {eq}`st_space_rep` and plot sample paths
+  on the same graph as the population distribution
 
 ```{code-cell} julia
 function income_consumption_debt_series(A, C, G, mu_0, Sigma_0, T = 150,
                                         npaths = 25)
-    lss = LSS(A, C, G; mu_0, Sigma_0)
-    # simulation/Moment Parameters
-    moment_generator = moment_sequence(lss)
-
     # simulate various paths
     bsim = zeros(npaths, T)
     csim = zeros(npaths, T)
     ysim = zeros(npaths, T)
 
+    x = zeros(4, T)
     for i in 1:npaths
-        sims = simulate(lss, T)
-        bsim[i, :] = sims[1][end, :]
-        csim[i, :] = sims[2][2, :]
-        ysim[i, :] = sims[2][1, :]
+        # draw the initial state from N(mu_0, Sigma_0) and iterate forward
+        x[:, 1] = mu_0 + sqrt(Symmetric(Sigma_0)) * randn(4)
+        w = randn(T - 1)
+        for t in 1:(T - 1)
+            x[:, t + 1] = A * x[:, t] + C * w[t]
+        end
+        y = G * x
+        bsim[i, :] = x[4, :]
+        csim[i, :] = y[2, :]
+        ysim[i, :] = y[1, :]
     end
 
     # get the moments
@@ -563,34 +561,30 @@ function income_consumption_debt_series(A, C, G, mu_0, Sigma_0, T = 150,
     cons_var = similar(cons_mean)
     debt_mean = similar(cons_mean)
     debt_var = similar(cons_mean)
-    for (idx, t) in enumerate(moment_generator)
-        (mu_x, mu_y, Sigma_x, Sigma_y) = t
-        cons_mean[idx], cons_var[idx] = mu_y[2], Sigma_y[2, 2]
-        debt_mean[idx], debt_var[idx] = mu_x[4], Sigma_x[4, 4]
-        idx == T && break
+    mu_x, Sigma_x = mu_0, Sigma_0
+    for t in 1:T
+        mu_y, Sigma_y = G * mu_x, G * Sigma_x * G'
+        cons_mean[t], cons_var[t] = mu_y[2], Sigma_y[2, 2]
+        debt_mean[t], debt_var[t] = mu_x[4], Sigma_x[4, 4]
+        mu_x, Sigma_x = A * mu_x, A * Sigma_x * A' + C * C'
     end
     return bsim, csim, ysim, cons_mean, cons_var, debt_mean, debt_var
 end
 
 function consumption_income_debt_figure(bsim, csim, ysim)
-
-    # get T
-    T = size(bsim, 2)
-
-    # create first figure
-    xvals = 1:T
+    xvals = 0:(size(bsim, 2) - 1)
 
     # plot consumption and income
-    plt_1 = plot(csim[1, :], label = L"c", color = :blue, lw = 2)
-    plot!(plt_1, ysim[1, :], label = L"y", color = :green, lw = 2)
-    plot!(plt_1, csim', alpha = 0.1, color = :blue, label = "")
-    plot!(plt_1, ysim', alpha = 0.1, color = :green, label = "")
+    plt_1 = plot(xvals, csim[1, :], label = L"c", color = :blue, lw = 2)
+    plot!(plt_1, xvals, ysim[1, :], label = L"y", color = :green, lw = 2)
+    plot!(plt_1, xvals, csim', alpha = 0.1, color = :blue, label = "")
+    plot!(plt_1, xvals, ysim', alpha = 0.1, color = :green, label = "")
     plot!(plt_1, title = "Nonfinancial Income, Consumption, and Debt",
           xlabel = L"t", ylabel = L"$y$ and $c$", legend = :bottomright)
 
     # plot debt
-    plt_2 = plot(bsim[1, :], label = L"b", color = :red, lw = 2)
-    plot!(plt_2, bsim', alpha = 0.1, color = :red, label = "")
+    plt_2 = plot(xvals, bsim[1, :], label = L"b", color = :red, lw = 2)
+    plot!(plt_2, xvals, bsim', alpha = 0.1, color = :red, label = "")
     plot!(plt_2, xlabel = L"t", ylabel = "debt", legend = :bottomright)
 
     plot(plt_1, plt_2, layout = (2, 1), size = (800, 600))
@@ -607,11 +601,10 @@ function consumption_debt_fanchart(csim, cons_mean, cons_var,
     c95 = 1.96 * sqrt.(cons_var)
 
     # create percentiles of cross-section distributions
-    dmean = mean(debt_mean)
     d90 = 1.65 * sqrt.(debt_var)
     d95 = 1.96 * sqrt.(debt_var)
 
-    xvals = 1:T
+    xvals = 0:(T - 1)
 
     # first fanchart
     plt_1 = plot(xvals, cons_mean, color = :black, lw = 2, label = "")
@@ -654,9 +647,9 @@ consumption_debt_fanchart(csim0, cons_mean0, cons_var0,
 
 Here is what is going on in the above graphs.
 
-For our simulation, we have set initial conditions $b_0 = y_{-1} = y_{-2} = 0$.
+For our simulation, we have set initial conditions $b_0 = y_0 = y_{-1} = 0$.
 
-Because $y_{-1} = y_{-2} = 0$, nonfinancial income $y_t$ starts far below its stationary mean $\mu_{y, \infty}$ and rises early in each simulation.
+Because $y_0 = y_{-1} = 0$, nonfinancial income $y_t$ starts far below its stationary mean $\mu_{y, \infty}$ and rises early in each simulation.
 
 Recall from  the {doc}`previous lecture <../dynamic_programming/perm_income>` that we can represent the optimal decision rule for consumption in terms of the **co-integrating relationship**.
 
@@ -669,14 +662,14 @@ Recall from  the {doc}`previous lecture <../dynamic_programming/perm_income>` th
 So at time $0$ we have
 
 $$
-c_0 = (1-\beta) E_0 \sum_{t=0}^\infty \beta^j y_{t}
+c_0 = (1-\beta) E_0 \sum_{t=0}^\infty \beta^t y_{t}
 $$
 
 This tells us that consumption starts at the income that would be paid by an annuity whose value equals the expected discounted value of nonfinancial income at time $t=0$.
 
 To support that level of consumption, the consumer borrows a lot early and consequently builds up substantial debt.
 
-In fact, he or she incurs so much debt that eventually, in the stochastic steady state, he consumes less each period than his nonfinancial income.
+In fact, he or she incurs so much debt that eventually, on average across consumers, consumption is below nonfinancial income.
 
 He uses the gap between consumption and nonfinancial income mostly to service the interest payments due on his debt.
 
@@ -684,7 +677,7 @@ Thus, when we look at the panel of debt in the accompanying graph, we see that t
 
 All of them accumulate debt in anticipation of rising nonfinancial income.
 
-They expect their nonfinancial income to rise toward the invariant distribution of income, a consequence of our having started them at $y_{-1} = y_{-2} = 0$.
+They expect their nonfinancial income to rise toward the invariant distribution of income, a consequence of our having started them at $y_0 = y_{-1} = 0$.
 
 #### Cointegration residual
 
@@ -713,10 +706,13 @@ By altering initial conditions, we shall remove this transient in our second exa
 
 ```{code-cell} julia
 function cointegration_figure(bsim, csim)
+    xvals = 0:(size(bsim, 2) - 1)
+
     # create figure
-    plot((1 - beta) * bsim[1, :] + csim[1, :], color = :black, lw = 2,
+    plot(xvals, (1 - beta) * bsim[1, :] + csim[1, :], color = :black, lw = 2,
          label = "")
-    plot!((1 - beta) * bsim' + csim', color = :black, alpha = 0.1, label = "")
+    plot!(xvals, (1 - beta) * bsim' + csim', color = :black, alpha = 0.1,
+          label = "")
     plot!(title = "Cointegration of Assets and Consumption", xlabel = L"t")
 end
 
@@ -725,7 +721,7 @@ cointegration_figure(bsim0, csim0)
 
 ### A "borrowers and lenders" closed economy
 
-When we set $y_{-1} = y_{-2} = 0$ and $b_0 =0$ in the
+When we set $y_0 = y_{-1} = 0$ and $b_0 =0$ in the
 preceding exercise, we make debt "head north" early in the sample.
 
 Average debt in the cross-section rises and approaches asymptote.
@@ -735,16 +731,16 @@ borrows from abroad at the fixed gross interest rate $R = r+1$ in
 anticipation of rising incomes.
 
 So with the economic primitives set as above, the economy converges to a
-steady state in which there is an excess aggregate supply of risk-free
+steady state in which there is an excess aggregate demand for risk-free
 loans at a gross interest rate of $R$.
 
-This excess supply is filled by "foreigner lenders" willing to make those loans.
+This excess demand is met by "foreign lenders" willing to make those loans.
 
 We can use virtually the same code to rig a "poor man's Bewley {cite}`Bewley86` model" in the following way
 
 - as before, we start everyone at $b_0 = 0$
-- But instead of starting everyone at $y_{-1} = y_{-2} = 0$, we
-  draw $\begin{bmatrix} y_{-1} \\ y_{-2}   \end{bmatrix}$ from
+- But instead of starting everyone at $y_0 = y_{-1} = 0$, we
+  draw $\begin{bmatrix} y_0 \\ y_{-1}   \end{bmatrix}$ from
   the invariant distribution of the $\{y_t\}$ process
 
 This rigs a closed economy in which people are borrowing and lending
@@ -755,7 +751,7 @@ Across the group of people being analyzed, risk-free loans are in zero excess su
 
 We have arranged primitives so that $R = \beta^{-1}$ clears the market for risk-free loans at zero aggregate excess supply.
 
-So the risk-free loans are being made from one person to another within our closed set of agent.
+So the risk-free loans are being made from one person to another within our closed set of agents.
 
 There is no need for foreigners to lend to our group.
 
@@ -779,7 +775,7 @@ The graphs confirm the following outcomes:
 
 - As before, the consumption distribution spreads out over time.
 
-But now there is some initial dispersion because there is *ex ante* heterogeneity in the initial draws of $\begin{bmatrix} y_{-1} \\ y_{-2}   \end{bmatrix}$.
+But now there is some initial dispersion because there is *ex ante* heterogeneity in the initial draws of $\begin{bmatrix} y_0 \\ y_{-1}   \end{bmatrix}$.
 
 - As before, the cross-section distribution of debt spreads out over time.
 - Unlike before, the average level of debt stays at zero, confirming that this is a closed borrower-and-lender economy.
@@ -789,5 +785,20 @@ Let's have a look at the cointegration figure
 
 ```{code-cell} julia
 cointegration_figure(bsimb, csimb)
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Population Moments and Simulations" begin
+    @test cons_mean0[end] ≈ 65.51724137931035
+    @test debt_mean0[end] ≈ 689.6550675161081
+    @test cons_varb[end] ≈ 18.34282495775709
+    @test debt_varb[end] ≈ 6636.210094194372
+    @test debt_meanb[end] ≈ 0.0 atol = 1e-8 # closed economy
+    @test bsim0[end, end] ≈ 674.1382406037565
+    @test csimb[end, end] ≈ 100.47264449510578
+end
 ```
 
