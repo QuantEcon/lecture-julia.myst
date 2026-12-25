@@ -43,7 +43,7 @@ The first part of the model is inspired by
 * [Estimating and Simulating a SIRD Model of COVID-19 for Many Countries, States, and Cities](https://www.nber.org/papers/w27128) by Jesús Fernández-Villaverde and Charles I. Jones
 * Further variations on the classic SIR model in Julia  [here](https://github.com/epirecipes/sir-julia).
 
-We then extend this deterministic model in {doc}`this lecture <covid_sde>` which build on this model, adding in aggregate shocks and policy tradeoffs.
+We then extend this deterministic model in {doc}`this lecture <covid_sde>` which builds on this model, adding in aggregate shocks and policy tradeoffs.
 
 The interest is primarily in
 
@@ -58,9 +58,9 @@ tags: [remove-cell]
 using Test # Put this before any code in the lecture.
 ```
 
-In addition, we will be exploring the [Ordinary Differential Equations](https://diffeq.sciml.ai/dev/tutorials/ode_example/) package within the [SciML ecosystem](https://github.com/SciML/).
+In addition, we will be exploring the [Ordinary Differential Equations](https://docs.sciml.ai/DiffEqDocs/stable/getting_started/#ode_example) package within the [SciML ecosystem](https://github.com/SciML/).
 
-For a compact overview of the modeling patterns, solver options, and callbacks used in SciML, see the [Scientific Modeling Cheat Sheet](https://sciml.github.io/Scientific_Modeling_Cheatsheet/scientific_modeling_cheatsheet).
+For a compact overview of the modeling patterns and solver options used in SciML, see the [Scientific Modeling Cheat Sheet](https://sciml.github.io/Scientific_Modeling_Cheatsheet/scientific_modeling_cheatsheet).
 
 ```{code-cell} julia
 ---
@@ -73,11 +73,11 @@ using OrdinaryDiffEq, Plots
 
 ## The SEIR Model
 
-In the version of the SEIR model, all individuals in the population are assumed to be in a finite number of states.
+In this version of the SEIR model, all individuals in the population are assumed to be in a finite number of states.
 
 The states are: susceptible (S), exposed (E), infected (I) and removed (R).
 
-This type of [compartmentalized model](https://en.wikipedia.org/wiki/Compartmental_models_in_epidemiology#Elaborations_on_the_basic_SIR_model)  has many extensions (e.g. SEIRS relaxes lifetime immunity and allow transitions from $R \to S$).
+This type of [compartmentalized model](https://en.wikipedia.org/wiki/Compartmental_models_in_epidemiology#Elaborations_on_the_basic_SIR_model)  has many extensions (e.g. SEIRS relaxes lifetime immunity and allows transitions from $R \to S$).
 
 Comments:
 
@@ -140,7 +140,7 @@ Analyzing the system in {eq}`seir_system_big` provides some intuition on the $R_
 * Prolonged interactions occur at rate $\beta$, so a new individual entering the infected state will potentially transmit the virus to an average of $R_0 = \beta \times 1 / \gamma$ others
 * In more complicated models, see {cite}`heffernan2005perspectives` for a formal definition for arbitrary models, and an analysis on the role of $R_0 < 1$.
 
-Note that the notation $R_0$ is standard in the epidemiology literature - though confusing, since $R_0$ is unrelated to $R$, the symbol that represents the removed state.  For the remainder of the lecture, we will avoid using $R$ for removed state.
+Note that the notation $R_0$ is standard in the epidemiology literature - though confusing, since $R_0$ is unrelated to $R$, the symbol that represents the removed state.  For the remainder of the lecture, we will avoid using $R$ for the removed state.
 
 Prior to solving the model directly, we make a few changes to {eq}`seir_system_big`
 
@@ -185,7 +185,7 @@ Given this system, we choose an initial condition and a timespan, and create a `
 
 ```{code-cell} julia
 # 33 = 1E-7*330 million population = initially infected
-# 132 = 1E-7*330 million = initially exposed
+# 132 = 4E-7*330 million = initially exposed
 i_0 = 1E-7
 e_0 = 4.0 * i_0
 s_0 = 1.0 - i_0 - e_0
@@ -216,7 +216,7 @@ tags: [remove-cell]
 end
 ```
 
-We did not provide either a set of time steps or a `dt` time step size to the `solve`.  Most accurate and high-performance ODE solvers appropriate for this problem use adaptive time-stepping, changing the step size based the degree of curvature in the derivatives.
+We did not provide either a set of time steps or a `dt` time step size to the `solve`.  Most accurate and high-performance ODE solvers appropriate for this problem use adaptive time-stepping, changing the step size based on the degree of curvature in the derivatives.
 
 Or, as an alternative visualization, the proportions in each state over time
 
@@ -231,7 +231,7 @@ While maintaining the core system of ODEs in $(s, e, i, r)$, we will extend the 
 
 First, we can consider some additional calculations such as the cumulative caseload (i.e., all those who have or have had the infection) as $c = i + r$.  Differentiating that expression and substituting from the time-derivatives of $i(t)$ and $r(t)$ yields $\frac{d c}{d t} = \sigma e$.
 
-We will assume that the transmission rate follows a process with a reversion to a value $\bar{R}_0(t)$ which could conceivably be influenced by policy.  The intuition is that even if the targeted $\bar{R}_0(t)$ was changed through social distancing/etc., lags in behavior and implementation would smooth out the transition, where $\eta$ governs the speed of $R_0(t)$ moves towards $\bar{R}_0(t)$.
+We will assume that the transmission rate follows a process with a reversion to a value $\bar{R}_0(t)$ which could conceivably be influenced by policy.  The intuition is that even if the targeted $\bar{R}_0(t)$ was changed through social distancing/etc., lags in behavior and implementation would smooth out the transition, where $\eta$ governs the speed at which $R_0(t)$ moves towards $\bar{R}_0(t)$.
 
 ```{math}
 :label: Rode
@@ -248,7 +248,7 @@ Define the cumulative number of deaths as $D(t)$ with the proportion $d(t) := D(
 ```{math}
 :label: Mode
 
-\begin{aligned}\\
+\begin{aligned}
 \frac{d}{d t}d(t) &= \delta \gamma  i
 \end{aligned}
 ```
@@ -323,7 +323,7 @@ The only confusing part of the notation is the `R_bar_0(t, p)` which evaluates t
 
 ### Parameters
 
-The baseline parameters are put into a named tuple generator (see previous lectures using [Parameters.jl](https://github.com/mauro3/Parameters.jl)) with default values discussed above.
+The baseline parameters are put into a named tuple generator with default values discussed above.
 
 ```{code-cell} julia
 function p_gen(; T = 550.0, gamma = 1.0 / 18, sigma = 1 / 5.2, eta = 1.0 / 20,
@@ -335,7 +335,7 @@ end
 
 Note that the default $\bar{R}_0(t)$ function always equals $R_{0n}$ -- a parameterizable natural level of $R_0$ used only by the `R_bar_0` function
 
-Setting initial conditions, we choose a fixed $s, i, e, r$, as well as $R_0(0) = R_{0n}$ and $m(0) = 0.01$
+Setting initial conditions, we choose a fixed $s, i, e, r$, as well as $R_0(0) = R_{0n}$, $c(0) = i(0)$ and $d(0) = 0$
 
 ```{code-cell} julia
 p = p_gen()  # use all default parameters
@@ -344,7 +344,7 @@ i_0 = 1E-7
 e_0 = 4.0 * i_0
 s_0 = 1.0 - i_0 - e_0
 
-x_0 = [s_0, e_0, i_0, 0.0, p.R_0_n, 0.0, 0.0]
+x_0 = [s_0, e_0, i_0, 0.0, p.R_0_n, i_0, 0.0]
 tspan = (0.0, p.T)
 prob = ODEProblem(F, x_0, tspan, p)
 ```
@@ -369,11 +369,11 @@ tags: [remove-cell]
 ---
 @testset "Extended SEIR model at t=550" begin
     final = sol.u[end]
-    @test final[1] ≈ 0.7103789575823904     # s(550)
-    @test final[4] ≈ 0.21372260795540207     # r(550)
+    @test final[1] ≈ 0.7103789576669679     # s(550)
+    @test final[4] ≈ 0.2137226078810465      # r(550)
     @test final[5] ≈ 1.6                     # R_0(550)
-    @test final[6] ≈ 0.27108550658253744     # c(550) cumulative cases
-    @test final[7] ≈ 0.002137226079554021    # d(550) cumulative deaths
+    @test final[6] ≈ 0.2710856069451697      # c(550) cumulative cases
+    @test final[7] ≈ 0.0021372260788104654   # d(550) cumulative deaths
 end
 ```
 
@@ -381,7 +381,7 @@ We see that the adaptive time-stepping used approximately 45 time-steps to solve
 
 While it may seem that 45 time intervals is extremely small for that range, for much of the $t$, the functions are very flat - and hence adaptive time-stepping algorithms can move quickly and interpolate accurately.
 
-The solution object has [built in](https://docs.sciml.ai/stable/basics/plot/) plotting support.
+The solution object has [built in](https://docs.sciml.ai/DiffEqDocs/stable/basics/plot/) plotting support.
 
 ```{code-cell} julia
 plot(sol; idxs = [6, 7], label = [L"c(t)" L"d(t)"], lw = 2,
@@ -391,9 +391,9 @@ plot(sol; idxs = [6, 7], label = [L"c(t)" L"d(t)"], lw = 2,
 
 A few more comments:
 
-* If you want to ensure that there are specific points that the adaptive-time stepping must include (e.g. at known discontinuities) use [tstops](https://diffeq.sciml.ai/stable/basics/common_solver_opts/#Output-Control-1).
+* If you want to ensure that there are specific points that the adaptive-time stepping must include (e.g. at known discontinuities) use [tstops](https://docs.sciml.ai/DiffEqDocs/stable/basics/common_solver_opts/).
 * The built-in plots for the solutions provide all of the [attributes](https://docs.juliaplots.org/latest/tutorial/) in [Plots.jl](https://github.com/JuliaPlots/Plots.jl).
-* See [here](https://docs.sciml.ai/stable/basics/solution/) for details on analyzing the solution and extracting the output.
+* See [here](https://docs.sciml.ai/DiffEqDocs/stable/basics/solution/) for details on analyzing the solution and extracting the output.
 
 ### Experiment 1: Constant Reproduction Case
 
@@ -403,7 +403,8 @@ We calculate the time path of infected people under different assumptions of $R_
 
 ```{code-cell} julia
 R_0_n_vals = range(1.6, 3.0, length = 6)
-sols = [solve(ODEProblem(F, x_0, tspan, p_gen(R_0_n = R_0_n)),
+sols = [solve(ODEProblem(F, [s_0, e_0, i_0, 0.0, R_0_n, i_0, 0.0], tspan,
+                         p_gen(R_0_n = R_0_n)),
               Tsit5(); saveat = 0.5) for R_0_n in R_0_n_vals];
 ```
 
@@ -414,11 +415,11 @@ tags: [remove-cell]
 @testset "Experiment 1: constant R_0_n peak infections" begin
     # R_0_n = 3.0 (last element)
     peak_i_R3 = maximum(sols[end][3, :])
-    @test peak_i_R3 ≈ 0.23016384930712233
+    @test peak_i_R3 ≈ 0.23020245862616026
     # R_0_n = 1.6 (first element) — final cumulative deaths
-    @test sols[1][7, end] ≈ 0.002137226079554021
+    @test sols[1][7, end] ≈ 0.0021372260788104654
     # R_0_n = 3.0 — final cumulative cases
-    @test sols[end][6, end] ≈ 0.9404785545669744
+    @test sols[end][6, end] ≈ 0.9404809996516875
 end
 ```
 
@@ -439,7 +440,7 @@ As expected, lower effective transmission rates defer the peak of infections.
 
 They also lead to a lower peak in current cases.
 
-Here is cumulative cases, as a fraction of population:
+Here are cumulative cases, as a fraction of population:
 
 ```{code-cell} julia
 cumulative_infected = [sol[6, :] for sol in sols]
@@ -471,7 +472,7 @@ labels = permutedims([L"\eta = %$eta" for eta in eta_vals]);
 Let's calculate the time path of infected people, current cases, and mortality
 
 ```{code-cell} julia
-x_0 = [s_0, e_0, i_0, 0.0, 3.0, 0.0, 0.0]
+x_0 = [s_0, e_0, i_0, 0.0, 3.0, i_0, 0.0]
 sols = [solve(ODEProblem(F, x_0, tspan, p_gen(eta = eta)), Tsit5();
               saveat = 0.5) for eta in eta_vals];
 ```
@@ -482,9 +483,9 @@ tags: [remove-cell]
 ---
 @testset "Experiment 2: changing mitigation" begin
     # eta = 1/100 (slowest, last) — highest cumulative deaths
-    @test sols[end][7, end] ≈ 0.006410891784404453
+    @test sols[end][7, end] ≈ 0.006410891784280189
     # eta = 1/5 (fastest, first) — lowest cumulative cases
-    @test sols[1][6, end] ≈ 0.298142921853557
+    @test sols[1][6, end] ≈ 0.29814302380309327
 end
 ```
 
@@ -496,7 +497,7 @@ plot(sols[1].t, Rs; label = labels, legend = :topright, lw = 2, xlabel = L"t",
      ylabel = L"R_0(t)", title = "Basic Reproduction Number")
 ```
 
-Now let's plot the number of infected persons and the cumulative number
+Now let's plot the proportion of infected persons and the cumulative proportion
 of infected persons:
 
 ```{code-cell} julia
@@ -537,7 +538,7 @@ i_0 = 25000 / p_early.N
 e_0 = 75000 / p_early.N
 s_0 = 1.0 - i_0 - e_0
 
-x_0 = [s_0, e_0, i_0, 0.0, R_0_L, 0.0, 0.0] # start in lockdown
+x_0 = [s_0, e_0, i_0, 0.0, R_0_L, i_0, 0.0] # start in lockdown
 
 # create two problems, with rapid movement of R_0(t) towards R_bar_0(t)
 prob_early = ODEProblem(F, x_0, tspan, p_early)
@@ -562,13 +563,13 @@ tags: [remove-cell]
 ---
 @testset "Lockdown scenarios: final mortality and cases" begin
     # Early lockdown — final cumulative deaths d(550)
-    @test sol_early[7, end] ≈ 0.007966114600318952
+    @test sol_early[7, end] ≈ 0.007966114609764142
     # Late lockdown — final cumulative deaths d(550)
-    @test sol_late[7, end] ≈ 0.007853885442145327
+    @test sol_late[7, end] ≈ 0.007853788654114425
     # Early lockdown — final susceptible fraction
-    @test sol_early[1, end] ≈ 0.20329486766013935
+    @test sol_early[1, end] ≈ 0.2032948670578408
     # Late lockdown — final susceptible fraction
-    @test sol_late[1, end] ≈ 0.20799782866737643
+    @test sol_late[1, end] ≈ 0.20800186186311823
 end
 ```
 
@@ -583,13 +584,13 @@ plot!(sol_late.t, flow_deaths(sol_late, p_late); label = "Lift Late",
       xlabel = L"t")
 ```
 
-Pushing the peak of curve further into the future may reduce cumulative deaths
+Pushing the peak of the curve further into the future may reduce cumulative deaths
 if a vaccine is found, or allow health authorities to better smooth the caseload.
 
 ### Randomness
 
 Despite its richness, the model above is fully deterministic.  The policy $\bar{R}_0(t)$ could change over time, but only in predictable ways.
 
-One way that randomness can lead to aggregate fluctuations is the granularity that comes through the discreteness of individuals.  This topic, the connection between SDEs and the Langevin equations typically used in the approximation of chemical reactions in well-mixed media is explored in further lectures on continuous time Markov chains.
+One way that randomness can lead to aggregate fluctuations is the granularity that comes through the discreteness of individuals.
 
 Instead, in the {doc}`next lecture <covid_sde>`, we will concentrate on randomness that comes from aggregate changes in behavior or policy.

@@ -28,7 +28,7 @@ kernelspec:
 
 Coauthored with Chris Rackauckas
 
-This lecture continues the analyzing of the COVID-19 pandemic established in {doc}`this lecture <seir_model>`.
+This lecture continues the analysis of the COVID-19 pandemic established in {doc}`this lecture <seir_model>`.
 
 As before, the model is inspired by
 *  Notes from [Andrew Atkeson](https://sites.google.com/site/andyatkeson/) and [NBER Working Paper No. 26867](https://www.nber.org/papers/w26867)
@@ -46,10 +46,10 @@ Among the appealing features of Levy Processes is that they fit well into the so
 
 Unlike in discrete-time, where a modeller has license to be creative, the rules of continuous-time stochastic processes are much stricter.  One can show that a Levy process's noise can be decomposed into two portions:
 
-1. [Wiener Processes](https://en.wikipedia.org/wiki/Wiener_process) (as known as Brownian Motion) which leads to a diffusion equations, and is the only continuous-time Levy process with continuous paths
+1. [Wiener Processes](https://en.wikipedia.org/wiki/Wiener_process) (also known as Brownian Motion) which leads to diffusion equations, and is the only continuous-time Levy process with continuous paths
 1. [Poisson Processes](https://en.wikipedia.org/wiki/Poisson_point_process) with an arrival rate of jumps in the variable.
 
-Every other Levy Process can be represented by these building blocks (e.g. a [Diffusion Process](https://en.wikipedia.org/wiki/Diffusion_process) such as Geometric Brownian Motion is a transformation of a Wiener process, a [jump diffusion](https://en.wikipedia.org/wiki/Jump_diffusion#In_economics_and_finance) is a diffusion process with a Poisson arrival of jumps, and a continuous-time markov chain (CMTC) is a Poisson process jumping between a finite number of states).
+Many other processes can be built from these building blocks (e.g. a [Diffusion Process](https://en.wikipedia.org/wiki/Diffusion_process) such as Geometric Brownian Motion is a transformation of a Wiener process, a [jump diffusion](https://en.wikipedia.org/wiki/Jump_diffusion#In_economics_and_finance) is a diffusion process with a Poisson arrival of jumps, and a continuous-time Markov chain (CTMC) is a Poisson process jumping between a finite number of states).
 
 In this lecture, we will examine shocks driven by transformations of Brownian motion, as the prototypical Stochastic Differential Equation (SDE).
 
@@ -82,7 +82,7 @@ The states are now: susceptible (S), infected (I), resistant (R), or dead (D).
 Comments:
 
 * Unlike the previous SEIR model, the R state is only for those recovered, alive, and currently resistant.
-* As before, we start by assuming those have recovered have acquired immunity.
+* As before, we start by assuming those who have recovered have acquired immunity.
 * Later, we could consider transitions from R to S if resistance is not permanent due to virus mutation, etc.
 
 ### Transition Rates
@@ -121,7 +121,7 @@ The result is a system of Stochastic Differential Equations (SDEs).
 
 ### Shocks to Transmission Rates
 
-As before, we assume that the basic reproduction number, $R_0(t)$, follows a process with a reversion to a value $\bar{R}_0(t)$ which could conceivably be influenced by policy.  The intuition is that even if the targeted $\bar{R}_0(t)$ was changed through social distancing/etc., lags in behavior and implementation would smooth out the transition, where $\eta$ governs the speed of $R_0(t)$ moves towards $\bar{R}_0(t)$.
+As before, we assume that the basic reproduction number, $R_0(t)$, follows a process with a reversion to a value $\bar{R}_0(t)$ which could conceivably be influenced by policy.  The intuition is that even if the targeted $\bar{R}_0(t)$ was changed through social distancing/etc., lags in behavior and implementation would smooth out the transition, where $\eta$ governs the speed at which $R_0(t)$ moves towards $\bar{R}_0(t)$.
 
 Beyond changes in policy, randomness in $R_0(t)$ may come from shocks to the $\beta(t)$ process.  For example,
 
@@ -133,7 +133,7 @@ Beyond changes in policy, randomness in $R_0(t)$ may come from shocks to the $\b
 To implement these sorts of randomness, we will add on a diffusion term with an instantaneous volatility of $\sigma \sqrt{R_0}$.
 
 * This equation is used in the [Cox-Ingersoll-Ross](https://en.wikipedia.org/wiki/Cox%E2%80%93Ingersoll%E2%80%93Ross_model) and [Heston](https://en.wikipedia.org/wiki/Heston_model) models of interest rates and stochastic volatility.
-* The scaling by the $\sqrt{R_0}$ ensure that the process stays weakly positive.  The heuristic explanation is that the variance of the shocks converges to zero as R₀ goes to zero, enabling the upwards drift to dominate.
+* The scaling by the $\sqrt{R_0}$ ensures that the process stays weakly positive.  The heuristic explanation is that the variance of the shocks converges to zero as R₀ goes to zero, enabling the upwards drift to dominate.
 * See [here](https://en.wikipedia.org/wiki/Cox%E2%80%93Ingersoll%E2%80%93Ross_model#Distribution) for a heuristic description of when the process is weakly and strictly positive.
 
 The notation for this [SDE](https://en.wikipedia.org/wiki/Stochastic_differential_equation#Use_in_probability_and_mathematical_finance) is then
@@ -173,7 +173,7 @@ Given this, the stochastic process for the mortality rate is,
 :label: dmt
 
 \begin{aligned}
-d \delta_t & = \theta (\bar{\delta} - \delta_t) dt + \xi \sqrt{(\delta_t (1-\delta_t)} d W_t\\
+d \delta_t & = \theta (\bar{\delta} - \delta_t) dt + \xi \sqrt{\delta_t (1-\delta_t)} d W_t\\
 \end{aligned}
 ```
 
@@ -214,7 +214,7 @@ F(x,t;p) := \begin{bmatrix}
 
 Here, it is convenient but not necessary for $d W$ to have the same dimension as $x$.  If so, then we can use a square matrix $G(x,t;p)$ to associate the shocks with the appropriate $x$ (e.g. diagonal noise, or using a covariance matrix).
 
-As the two independent sources of Brownian motion only affect the $d R_0$ and $d \delta$ terms (i.e. the 5th and 6th equations), define the covariance matrix as
+As the two independent sources of Brownian motion only affect the $d R_0$ and $d \delta$ terms (i.e. the 5th and 6th equations), define the diffusion matrix as
 
 ```{math}
 :label: dG
@@ -249,7 +249,7 @@ function G(x, p, t)
 end
 ```
 
-Next create a settings generator, and then define a [SDEProblem](https://docs.sciml.ai/stable/tutorials/sde_example/#Example-2:-Systems-of-SDEs-with-Diagonal-Noise-1)  with Diagonal Noise.
+Next create a settings generator, and then define a [SDEProblem](https://docs.sciml.ai/DiffEqDocs/stable/tutorials/sde_example/#Example-2:-Systems-of-SDEs-with-Diagonal-Noise-1)  with Diagonal Noise.
 
 ```{code-cell} julia
 function p_gen(; T = 550.0, gamma = 1.0 / 18, eta = 1.0 / 20,
@@ -286,7 +286,7 @@ tags: [remove-cell]
 end
 ```
 
-We solve the problem with the [SOSRI](https://docs.sciml.ai/stable/solvers/sde_solve/#Full-List-of-Methods-1) algorithm (Adaptive strong order 1.5 methods for diagonal noise Ito and Stratonovich SDEs).
+We solve the problem with the [SOSRI](https://docs.sciml.ai/DiffEqDocs/stable/solvers/sde_solve/#Full-List-of-Methods-1) algorithm (an adaptive strong order 1.5 method for diagonal noise Ito SDEs).
 
 ```{code-cell} julia
 Random.seed!(42)
@@ -310,12 +310,12 @@ As in the deterministic case of the previous lecture, we are using an adaptive t
 
 With stochastic differential equations, a "solution" is akin to a simulation for a particular realization of the noise process.
 
-If we take two solutions and plot the number of infections, we will see differences over time:
+If we take two solutions and plot the proportion infected, we will see differences over time:
 
 ```{code-cell} julia
 Random.seed!(123)
 sol_2 = solve(prob, SOSRI())
-plot(sol_1; idxs = [2], title = "Number of Infections", label = "Trajectory 1",
+plot(sol_1; idxs = [2], title = "Proportion Infected", label = "Trajectory 1",
      lw = 2, xlabel = L"t", ylabel = L"i(t)")
 plot!(sol_2; idxs = [2], label = "Trajectory 2", lw = 2, xlabel = L"t",
       ylabel = L"i(t)")
@@ -353,7 +353,7 @@ plot!(plot_4, sol_2; idxs = [6], label = "Trajectory 2", lw = 2, xlabel = L"t")
 plot(plot_1, plot_2, plot_3, plot_4, size = (800, 600), titlefontsize = 11)
 ```
 
-See [here](https://diffeq.sciml.ai/stable/solvers/sde_solve/#Recommended-Methods-1) for comments on finding the appropriate SDE algorithm given the structure of $F(x, t)$ and $G(x, t)$
+See [here](https://docs.sciml.ai/DiffEqDocs/stable/solvers/sde_solve/#Recommended-Methods-1) for comments on finding the appropriate SDE algorithm given the structure of $F(x, t)$ and $G(x, t)$
 
 * If $G$ has diagonal noise (i.e. $G(x, t)$ is a diagonal, and possibly a function of the state), then `SOSRI` is the typical choice.
 * If $G$ is additive (i.e. $G(t)$ is independent from the state), then `SOSRA` is usually the best algorithm for even mildly stiff $F$.
@@ -364,7 +364,7 @@ See [here](https://diffeq.sciml.ai/stable/solvers/sde_solve/#Recommended-Methods
 
 While individual simulations are useful, you often want to look at an ensemble of trajectories of the SDE in order to get an accurate picture of how the system evolves.
 
-To do this, use the `EnsembleProblem` in order to have the solution compute multiple trajectories at once. The returned `EnsembleSolution` acts like an array of solutions but is imbued to plot recipes to showcase aggregate quantities.
+To do this, use the `EnsembleProblem` in order to have the solution compute multiple trajectories at once. The returned `EnsembleSolution` acts like an array of solutions but is imbued with plot recipes to showcase aggregate quantities.
 
 For example:
 
@@ -376,7 +376,7 @@ plot(sol; idxs = [2], title = "Infection Simulations", ylabel = L"i(t)",
      xlabel = L"t", lw = 2)
 ```
 
-Or, more frequently, you may want to run many trajectories and plot quantiles, which can be automatically run in [parallel](https://docs.sciml.ai/stable/features/ensemble/) using multiple threads, processes, or GPUs. Here we showcase `EnsembleSummary` which calculates summary information from an ensemble and plots the mean of the solution along with calculated quantiles of the simulation:
+Or, more frequently, you may want to run many trajectories and plot quantiles, which can be automatically run in [parallel](https://docs.sciml.ai/DiffEqDocs/stable/features/ensemble/) using multiple threads, processes, or GPUs. Here we showcase `EnsembleSummary` which calculates summary information from an ensemble and plots the median of the solution along with calculated quantiles of the simulation:
 
 ```{code-cell} julia
 Random.seed!(42)
@@ -384,7 +384,7 @@ trajectories = 100  # choose larger for smoother quantiles
 sol = solve(ensembleprob, SOSRI(), EnsembleThreads(); trajectories)
 summ = EnsembleSummary(sol) # defaults to saving 0.05, 0.95 quantiles
 plot(summ; idxs = (2,), title = "Quantiles of Infections Ensemble",
-     ylabel = L"i(t)", xlabel = L"t", labels = "Middle 95% Quantile",
+     ylabel = L"i(t)", xlabel = L"t", labels = "Middle 90% Quantile",
      legend = :topright)
 ```
 
@@ -400,7 +400,7 @@ plot(summ; idxs = (2, 4, 5, 6),
      title = ["Proportion Infected" "Proportion Dead" L"R_0" L"\delta"],
      ylabel = [L"i(t)" L"d(t)" L"R_0(t)" L"\delta(t)"], xlabel = L"t",
      legend = [:topleft :topleft :bottomright :bottomright],
-     labels = "Middle 95% Quantile", layout = (2, 2), size = (700, 600))
+     labels = "Middle 90% Quantile", layout = (2, 2), size = (700, 600))
 plot!(summ2, idxs = (2, 4, 5, 6),
       labels = "Middle 50% Quantile",
       legend = [:topleft :topleft :bottomright :bottomright])
@@ -408,10 +408,10 @@ plot!(summ2, idxs = (2, 4, 5, 6),
 
 Some additional features of the ensemble and SDE infrastructure are
 
-* [Plotting](https://diffeq.sciml.ai/stable/basics/plot/)
-* [Noise Processes](https://diffeq.sciml.ai/stable/features/noise_process/), [Non-diagonal noise](https://diffeq.sciml.ai/stable/tutorials/sde_example/#Example-4:-Systems-of-SDEs-with-Non-Diagonal-Noise-1), and [Correlated Noise](https://diffeq.sciml.ai/stable/tutorials/sde_example/#Example:-Spatially-Colored-Noise-in-the-Heston-Model-1)
-* [Parallel Ensemble features](https://diffeq.sciml.ai/stable/features/ensemble/)
-* Transforming the ensemble calculations with an [output_func or reduction](https://diffeq.sciml.ai/stable/features/ensemble/#Building-a-Problem-1)
+* [Plotting](https://docs.sciml.ai/DiffEqDocs/stable/basics/plot/)
+* [Noise Processes](https://docs.sciml.ai/DiffEqDocs/stable/features/noise_process/), [Non-diagonal noise](https://docs.sciml.ai/DiffEqDocs/stable/tutorials/sde_example/#Example-4:-Systems-of-SDEs-with-Non-Diagonal-Noise-1), and [Correlated Noise](https://docs.sciml.ai/DiffEqDocs/stable/tutorials/sde_example/#Example:-Spatially-Colored-Noise-in-the-Heston-Model-1)
+* [Parallel Ensemble features](https://docs.sciml.ai/DiffEqDocs/stable/features/ensemble/)
+* Transforming the ensemble calculations with an [output_func or reduction](https://docs.sciml.ai/DiffEqDocs/stable/features/ensemble/#Building-a-Problem-1)
 * Auto-GPU accelerated by using `EnsembleGPUArray()` from [DiffEqGPU](https://github.com/SciML/DiffEqGPU.jl/)
 
 ### Changing Mitigation
@@ -442,15 +442,15 @@ summ_2 = generate_eta_experiment(eta_2)
 plot(summ_1; idxs = (4, 5), legend = :topleft,
      title = ["Proportion Dead" L"R_0"],
      ylabel = [L"d(t)" L"R_0(t)"], xlabel = L"t",
-     labels = L"Middle 95% Quantile, $\eta = %$eta_1$",
+     labels = L"Middle 90% Quantile, $\eta = %$eta_1$",
      layout = (2, 1), size = (600, 600), fillalpha = 0.5)
 
 plot!(summ_2; idxs = (4, 5), legend = :topleft,
-      labels = L"Middle 95% Quantile, $\eta = %$eta_2$", size = (600, 600),
+      labels = L"Middle 90% Quantile, $\eta = %$eta_2$", size = (600, 600),
       fillalpha = 0.5)
 ```
 
-While the mean of the $d(t)$ increases, unsurprisingly, we see that the 95% quantile for later time periods is also much larger - even after the $R_0$ has converged.
+While the median of the $d(t)$ increases, unsurprisingly, we see that the 95% quantile for later time periods is also much larger - even after the $R_0$ has converged.
 
 That is, volatile contact rates (and hence $R_0$) can interact to make catastrophic worst-case scenarios due to the nonlinear dynamics of the system.
 
@@ -461,7 +461,7 @@ As in the deterministic lecture, we can consider two mitigation scenarios
 1. choose $\bar{R}_0(t)$ to target $R_0 = 0.5$ for 30 days and then $R_0 = 2$ for the remaining 17 months. This corresponds to lifting lockdown in 30 days.
 1. target $R_0 = 0.5$ for 120 days and then $R_0 = 2$ for the remaining 14 months. This corresponds to lifting lockdown in 4 months.
 
-Since empirical estimates of $R_0(t)$ discussed in {cite}`NBERw27128` and other papers show it to have wide variation, we will maintain a fairly larger $\sigma$.
+Since empirical estimates of $R_0(t)$ discussed in {cite}`NBERw27128` and other papers show it to have wide variation, we will maintain a fairly large $\sigma$.
 
 We start the model with 100,000 active infections.
 
@@ -502,7 +502,7 @@ tags: [remove-cell]
 end
 ```
 
-Simulating for a single realization of the shocks, we see the results are qualitatively similar to what we had before
+Simulating a single trajectory for each scenario, we see the results are qualitatively similar to what we had before
 
 ```{code-cell} julia
 Random.seed!(42)
@@ -532,7 +532,7 @@ tags: [remove-cell]
 end
 ```
 
-However, note that this masks highly volatile values induced by the in $R_0$ variation, as seen in the ensemble
+However, note that this masks highly volatile values induced by the variation in $R_0$, as seen in the ensemble
 
 ```{code-cell} julia
 Random.seed!(42)
@@ -587,10 +587,10 @@ This shows that there are significant differences after a year, but by 550 days 
 
 In the above code given the return from `solve` on an `EnsembleProblem` , e.g. `ensemble_sol = solve(...)`
 
-* You can access the i'th simulation as `ensemble_sol.u[i]`, which then has all of the standard [solution handling](https://diffeq.sciml.ai/stable/basics/solution/) features
+* You can access the i'th simulation as `ensemble_sol.u[i]`, which then has all of the standard [solution handling](https://docs.sciml.ai/DiffEqDocs/stable/basics/solution/) features
 * You can evaluate at a real time period, `t`, with `ensemble_sol.u[i](t)`.  Or access the 4th element with `ensemble_sol.u[i](t)[4]`
 * If the `t` was not exactly one of the `saveat` values (if specified) or the adaptive timesteps (if it was not), then it will use interpolation
-* Alternatively, to access the results of the ODE as a grid exactly at the timesteps, where `j` is timestep index, use `ensemble_sol.u[i][:, j]` or the 4th element with `ensemble_sol.u[i][4, j]`
+* Alternatively, to access the results of the SDE as a grid exactly at the timesteps, where `j` is timestep index, use `ensemble_sol.u[i][:, j]` or the 4th element with `ensemble_sol.u[i][4, j]`
 * Warning: unless you have chosen a `saveat` grid, the timesteps will not be aligned between simulations.   That is, `ensemble_sol.u[i_1].t` wouldn't match `ensemble_sol.u[i_2].t`.  In that case, use interpolation with `ensemble_sol.u[i_1](t)` etc.
 
 ## Reinfection
@@ -673,7 +673,7 @@ plot!(summ_re_late, idxs = (1, 2, 3, 4), legend = :topleft,
 Finally, we can examine the same early vs. late lockdown histogram
 
 ```{code-cell} julia
-bins_re_1 = range(0.003, 0.010; length = 50)
+bins_re_1 = range(0.002, 0.010; length = 57)
 bins_re_2 = range(0.0085, 0.0102; length = 50)
 hist_re_1 = histogram([ensemble_sol_re_early.u[i](t_1)[4]
                        for i in 1:trajectories],
@@ -700,6 +700,6 @@ plot(hist_re_1, hist_re_2, size = (600, 600), layout = (2, 1))
 
 In this case, there are significant differences between the early and late deaths and high variance.
 
-This bleak simulation has assumed that no individuals has long-term immunity and that there will be no medical advancements on that time horizon - both of which are unlikely to be true.
+This bleak simulation has assumed that no individual has long-term immunity and that there will be no medical advancements on that time horizon - both of which are unlikely to be true.
 
-Nevertheless, it suggests that the timing of lifting lockdown has a more profound impact after 18 months if we allow stochastic shocks imperfect immunity.
+Nevertheless, it suggests that the timing of lifting lockdown has a more profound impact after 18 months if we allow stochastic shocks and imperfect immunity.
