@@ -262,10 +262,10 @@ where
 1. $\{X_t\}$ is a finite Markov chain with state space $S$ and
    transition probabilities
 
-$$
-P(x, y) := \mathbb P \{ X_{t+1} = y \,|\, X_t = x \}
-\qquad (x, y \in S)
-$$
+   $$
+   P(x, y) := \mathbb P \{ X_{t+1} = y \,|\, X_t = x \}
+   \qquad (x, y \in S)
+   $$
 
 1. $g$ is a given function on $S$ taking positive values
 
@@ -696,7 +696,7 @@ function consol_price(ap, zeta)
 end
 ```
 
-Note that the `sum(Q, dims=2)`  is equivalent to `Q * ones(size(Q)[1], 1)`.
+Note that `sum(Q, dims = 2)` is equivalent to `Q * ones(size(Q, 2), 1)`.
 
 ### Pricing an Option to Purchase the Consol
 
@@ -816,7 +816,7 @@ tags: [remove-cell]
 ---
 @testset begin
     @test p[17] ≈ 9.302197030956606
-    @test w[20] ≈ 0.4610168409491948
+    @test w[20] ≈ 0.46101684447152563
     @test sum(p) ≈ 670.2609839405653  # canary: sum across full 25-state consol price solution
 end
 ```

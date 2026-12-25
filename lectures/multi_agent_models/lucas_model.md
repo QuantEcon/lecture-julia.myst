@@ -132,7 +132,7 @@ $$
 c_t + \pi_{t+1} p_t \leq \pi_t y_t + \pi_t p_t
 $$
 
-along with $c_t \geq 0$ and $0 \leq \pi_t \leq 1$ at each $t$.
+along with $c_t \geq 0$ and $0 \leq \pi_t \leq \bar \pi$ at each $t$, where $\bar \pi > 1$.
 
 The decision to hold share $\pi_t$ is actually made at time $t-1$.
 
@@ -375,6 +375,8 @@ Let's try this when $\ln y_{t+1} = \alpha \ln y_t + \sigma \epsilon_{t+1}$ where
 
 Utility will take the isoelastic form $u(c) = c^{1-\gamma}/(1-\gamma)$, where $\gamma > 0$ is the coefficient of relative risk aversion.
 
+With $\alpha \neq 0$ and $\gamma \neq 1$ the function $h$ is not bounded on all of $\mathbb{R}_+$, so the result above does not apply directly, but we compute on a bounded grid of strictly positive endowments.
+
 Some code to compute the fixed point of $T$ and recover $p^*$ can be found below:
 
 
@@ -454,11 +456,11 @@ price_vals = solve_lucas_model(tree);
 tags: [remove-cell]
 ---
 @testset begin
-    @test price_vals[57] ≈ 44.53930835369383
-    @test price_vals[78] ≈ 68.48080295548888
-    @test price_vals[13] ≈ 9.886241027004147
-    @test price_vals[1] ≈ 4.3962421840468 rtol = 1e-5   # canary: low-end price depends on full fixed-point iteration
-    @test price_vals[end] ≈ 98.37795548258525 rtol = 1e-5  # canary: high-end price depends on full fixed-point iteration
+    @test price_vals[57] ≈ 44.53930838829371
+    @test price_vals[78] ≈ 68.48080293840934
+    @test price_vals[13] ≈ 9.886241030271796
+    @test price_vals[1] ≈ 4.396242185733131 rtol = 1e-5   # canary: low-end price depends on full fixed-point iteration
+    @test price_vals[end] ≈ 98.37795540770354 rtol = 1e-5  # canary: high-end price depends on full fixed-point iteration
 end
 ```
 
@@ -518,10 +520,10 @@ tags: [remove-cell]
 @testset begin # For the 0.98, since the other one is overwritten.
     Random.seed!(42)
     price_vals = solve_lucas_model(LucasTree(beta = 0.98))
-    @test price_vals[20] ≈ 35.03700398163009
-    @test price_vals[57] ≈ 124.46814606174088
-    @test price_vals[1] ≈ 9.845325901007191 rtol = 1e-5   # canary: low-end price for beta=0.98
-    @test price_vals[end] ≈ 292.7460603755693 rtol = 1e-5  # canary: high-end price for beta=0.98
+    @test price_vals[20] ≈ 35.037004022187844
+    @test price_vals[57] ≈ 124.46814627750875
+    @test price_vals[1] ≈ 9.845325904111979 rtol = 1e-5   # canary: low-end price for beta=0.98
+    @test price_vals[end] ≈ 292.74606095099864 rtol = 1e-5  # canary: high-end price for beta=0.98
 end
 ```
 

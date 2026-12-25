@@ -535,6 +535,7 @@ The values can be seen in the function ArellanoEconomy shown above.
 
 * For example, r=0.017 matches the average quarterly rate on a 5 year US treasury
   over the period 1983--2001.
+* Output in default is capped at 0.969 times the mean of the $y$ grid values, which approximates Arellano's cap of 0.969 times mean output.
 
 Details on how to compute the figures are reported as solutions to the exercises.
 

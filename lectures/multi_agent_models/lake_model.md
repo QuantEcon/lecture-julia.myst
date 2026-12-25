@@ -450,7 +450,7 @@ $$
 
 (As usual, $\mathbb 1\{Q\} = 1$ if statement $Q$ is true and 0 otherwise)
 
-These are the fraction of time a worker spends unemployed and employed, respectively, up until period $T$.
+These are the fractions of time a worker spends unemployed and employed, respectively, up until period $T$.
 
 If $\alpha \in (0, 1)$ and $\lambda \in (0, 1)$, then $P$ is {ref}`ergodic <ergodicity>`, and hence we have
 
@@ -534,7 +534,7 @@ end
 
 The stationary probabilities are given by the dashed red line.
 
-In this case it takes much of the sample for these two objects to converge.
+In this case the two objects are still visibly apart at the end of the sample.
 
 This is largely due to the high persistence in the Markov chain.
 
