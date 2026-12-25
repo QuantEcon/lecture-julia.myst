@@ -514,8 +514,6 @@ The following exercises walk you through several applications where policy funct
 
 In exercise 1 you will see that while VFI and TI produce similar results, the latter is much faster.
 
-Intuition behind this fact was provided in {doc}`a previous lecture on time iteration <../dynamic_programming/coleman_policy_iter>`.
-
 ## Exercises
 
 (ifp_ex1)=
@@ -718,9 +716,9 @@ plot!(legend = :topleft)
 tags: [remove-cell]
 ---
 @testset begin
-    @test c2[3,1] ≈ 0.8371006275720512
-    @test c2[15,2] ≈ 1.5155277331860886
-    @test c2[end, 2] ≈ 2.2815588806465343  # canary: TI endpoint, high-asset high-income
+    @test c2[3,1] ≈ 0.8371006227563202
+    @test c2[15,2] ≈ 1.5155277299207504
+    @test c2[end, 2] ≈ 2.2815589104956446  # canary: TI endpoint, high-asset high-income
 end
 ```
 

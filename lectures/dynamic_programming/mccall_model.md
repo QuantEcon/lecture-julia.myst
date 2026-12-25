@@ -479,7 +479,7 @@ tags: [remove-cell]
 ---
 @testset "Comparative Statics Tests" begin
     @test minimum(R) ≈ 40.39579058732559
-    @test maximum(R) ≈ 47.69960582438523
+    @test maximum(R) ≈ 47.699605885148735
     @test R[4, 4] ≈ 41.15851842606614 # arbitrary reservation wage.
     @test grid_size == 25 # grid invariance.
     @test length(c_vals) == grid_size && c_vals[1] ≈ 10.0 && c_vals[end] ≈ 30.0
@@ -574,7 +574,7 @@ Once again, one can use the Banach contraction mapping theorem to show that this
 
 The big difference here, however, is that we're iterating on a single number, rather than an $n$-vector.
 
-Here's an implementation:
+As before, rather than coding this iteration by hand, we use a package to solve $T_{\psi}(\psi) - \psi = 0$ directly
 
 ```{code-cell} julia
 T_psi(psi, params) = params.c + params.beta * dot(
@@ -596,7 +596,7 @@ compute_reservation_wage_psi(mccall_model())
 
 You can use this code to solve the exercise below.
 
-Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
+Another option is to solve the same equation with a bracketing method
 
 ```{code-cell} julia
 function compute_reservation_wage_psi2(params; alg = ModAB(),

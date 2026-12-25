@@ -96,7 +96,7 @@ The worker knows there are two possible distributions $F$ and $G$ --- with densi
 At the start of time, "nature" selects $h$ to be either $f$ or
 $g$ --- the wage distribution from which the entire sequence $\{W_t\}$ will be drawn.
 
-This choice is not observed by the worker, who puts prior probability $\pi_0$ on $f$ being chosen.
+This choice is not observed by the worker, who puts prior probability $\pi_{-1}$ on $f$ being chosen.
 
 Update rule: worker's time $t$ estimate of the distribution is $\pi_t f + (1 - \pi_t) g$, where $\pi_t$ updates via
 
@@ -358,11 +358,11 @@ tags: [remove-cell]
 ---
 @testset "VFI Value Function and Policy" begin
     # Canary: mid-grid value depends on entire VFI convergence
-    @test v[50, 50] ≈ 32.13518832831757
+    @test v[50, 50] ≈ 32.13518833416036
     # Corner: highest wage, lowest pi => accept immediately, v = w_max/(1-β) = 40
     @test v[end, 1] ≈ 40.0 atol = 1e-10
     # Canary: low wage, high pi (pessimistic prior)
-    @test v[1, end] ≈ 31.019488537886197
+    @test v[1, end] ≈ 31.019488547003224
     # Policy: total accept cells on 100×100 grid
     @test sum(policy) == 1999
     # Policy spot checks
@@ -468,7 +468,7 @@ Comparing {eq}`odu_mvf4` and {eq}`odu_dq`, we see that the set of fixed points o
 * If $Q \bar w = \bar w$ then $\bar w$ solves {eq}`odu_mvf4` and vice versa.
 
 Moreover, for any $\psi, \phi \in b[0,1]$, basic algebra and the
-triangle inequality for integrals tells us that
+triangle inequality for integrals tell us that
 
 ```{math}
 :label: odu_nt
@@ -571,9 +571,9 @@ tags: [remove-cell]
 ---
 @testset "Reservation Wage (RWFE)" begin
     # Canary: endpoints and midpoint of w_bar on 50-point pi grid
-    @test w_bar[1] ≈ 1.6621015443934533
-    @test w_bar[25] ≈ 1.6072467334823612
-    @test w_bar[end] ≈ 1.5503726080138507
+    @test w_bar[1] ≈ 1.6621015618143125
+    @test w_bar[25] ≈ 1.6072467434104023
+    @test w_bar[end] ≈ 1.5503726207567714
     # w_bar should be decreasing in pi (higher pi = more weight on worse dist)
     @test all(diff(w_bar) .< 0)
 

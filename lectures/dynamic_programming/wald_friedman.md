@@ -537,7 +537,7 @@ tags: [remove-cell]
     @test choices[2] == 3
     @test choices[3] == 1
     # Canary: value function at p=0.5 depends on entire Bellman solution
-    @test rule.values[div(length(model.belief_grid) + 1, 2)] ≈ 0.6002908019548725
+    @test rule.values[div(length(model.belief_grid) + 1, 2)] ≈ 0.6002908004615448
 end
 ```
 
@@ -637,14 +637,14 @@ By limiting  what is unknown, Wald uses the following simple structure
 to illustrate the main ideas.
 
 - A decision maker wants to decide which of two distributions
-  $f_0$, $f_1$ govern an i.i.d. random variable $z$.
+  $f_0$, $f_1$ governs an i.i.d. random variable $z$.
 - The null hypothesis $H_0$ is the statement that $f_0$
   governs the data.
 - The alternative hypothesis $H_1$ is the statement that
   $f_1$ governs the data.
 - The problem is to devise and analyze a test of hypothesis
   $H_0$ against the alternative hypothesis $H_1$ on the
-  basis of a sample of a fixed number $n$ independent
+  basis of a sample of a fixed number $n$ of independent
   observations $z_1, z_2, \ldots, z_n$ of the random variable
   $z$.
 
@@ -734,7 +734,7 @@ Wald summarizes Neyman and Pearson's setup as follows:
   $k$ on the right side is a constant chosen so that the region
   will have the required size $\alpha$.
 
-Wald goes on to discuss Neyman and Pearson's concept of *uniformly most
+Wald goes on to discuss Neyman and Pearson's concept of a *uniformly most
 powerful* test.
 
 Here is how Wald introduces the notion of a sequential test

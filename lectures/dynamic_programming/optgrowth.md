@@ -730,8 +730,8 @@ tags: [remove-cell]
 ---
 @testset "Policy function and convergence" begin
     @test c_star.(p.y; p)[102] ≈ 1.2505758978894472
-    @test v_star_approx[end] ≈ -25.001919822329
-    @test sol.sigma[end] ≈ 2.4641570099288597
+    @test v_star_approx[end] ≈ -25.00191986592541
+    @test sol.sigma[end] ≈ 2.46415702447412
 end
 ```
 

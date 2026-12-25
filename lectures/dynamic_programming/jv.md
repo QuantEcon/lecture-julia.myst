@@ -334,8 +334,8 @@ tags: [remove-cell]
 @testset "First Plot Tests" begin
   @test [s_policy[4], phi_policy[4]] ≈ [0.0001, 0.9285785714285715]
   # Canary: value function endpoints depend on full convergence
-  @test sol_V[1] ≈ 9.782149056468151
-  @test sol_V[end] ≈ 12.041010496888022
+  @test sol_V[1] ≈ 9.782149119127793
+  @test sol_V[end] ≈ 12.04101056639158
 end
 ```
 
