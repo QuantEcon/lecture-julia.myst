@@ -761,7 +761,7 @@ We have also dialed down the shocks a bit.
 ---
 tags: [hide-output]
 ---
-p = optimal_growth_model(s = 0.05)
+p = optimal_growth_model(; s = 0.05)
 p.Xi
 ```
 

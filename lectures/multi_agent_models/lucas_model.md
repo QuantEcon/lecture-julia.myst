@@ -516,7 +516,7 @@ tags: [remove-cell]
 ---
 @testset begin # For the 0.98, since the other one is overwritten.
     Random.seed!(42)
-    price_vals = solve_lucas_model(lucas_tree(beta = 0.98))
+    price_vals = solve_lucas_model(lucas_tree(; beta = 0.98))
     @test price_vals[20] ≈ 35.037004022187844
     @test price_vals[57] ≈ 124.46814627750875
     @test price_vals[1] ≈ 9.845325904111979 rtol = 1e-5   # canary: low-end price for beta=0.98

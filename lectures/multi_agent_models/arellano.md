@@ -611,7 +611,7 @@ To the extent that you can, replicate the figures shown above
 Compute the value function, policy and equilibrium prices
 
 ```{code-cell} julia
-ae = arellano_economy(beta = 0.953,      # time discount rate
+ae = arellano_economy(; beta = 0.953,    # time discount rate
                       gamma = 2.0,       # risk aversion
                       r = 0.017,        # international interest rate
                       rho = 0.945,       # persistence in output

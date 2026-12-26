@@ -697,7 +697,7 @@ Here's the same information in a bar graph
 What happens if the agent is more patient?
 
 ```{code-cell} julia
-g_2 = simple_og(beta = 0.99);
+g_2 = simple_og(; beta = 0.99);
 Q_2, R_2 = transition_matrices(g_2);
 
 ddp_2 = (; ddp..., R = vec(R_2), Q = reshape(Q_2, n * m, n), beta = g_2.beta)

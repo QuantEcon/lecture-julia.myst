@@ -504,7 +504,7 @@ v_star(x, beta, gamma) = (1 - beta^(1 / gamma))^(-gamma) * (x^(1 - gamma) / (1 -
 Let's see if we match up:
 
 ```{code-cell} julia
-ifp_cake_eating = ifp_model(r = 0.0, z_grid = [-Inf, -Inf])
+ifp_cake_eating = ifp_model(; r = 0.0, z_grid = [-Inf, -Inf])
 c_cake, a_cake = solve_model(ifp_cake_eating, c_init, a_init)
 
 plot(a_cake[:, 1], c_cake[:, 1], label = "numerical", xlabel = "assets",

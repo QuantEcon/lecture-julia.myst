@@ -547,7 +547,7 @@ a guess of the reservation wage function. You should find that the run
 time is much shorter than that of the value function approach above.
 
 ```{code-cell} julia
-sp = search_problem(pi_grid_size = 50)
+sp = search_problem(; pi_grid_size = 50)
 
 phi_init = ones(sp.n_pi)
 prob = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x, phi_init, sp)
@@ -623,7 +623,7 @@ The code below simulates the effect of this regime change.
 Random.seed!(42)
 
 # Set up model and compute the function w_bar
-sp = search_problem(pi_grid_size = 50, F_a = 1, F_b = 1)
+sp = search_problem(; pi_grid_size = 50, F_a = 1, F_b = 1)
 phi_init = ones(sp.n_pi)
 prob = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x, phi_init, sp)
 sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-10)

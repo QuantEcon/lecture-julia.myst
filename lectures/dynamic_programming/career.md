@@ -431,12 +431,12 @@ tags: [remove-cell]
 end
 ```
 
-To compute the median with $\beta=0.99$ instead of the default value $\beta=0.95$, replace `wp=career_worker_problem()` with `wp=career_worker_problem(beta=0.99)`.
+To compute the median with $\beta=0.99$ instead of the default value $\beta=0.95$, replace `wp = career_worker_problem()` with `wp = career_worker_problem(; beta = 0.99)`.
 
 The medians are subject to randomness, but should be about 7 and 14 respectively. Not surprisingly, more patient workers will wait longer to settle down to their final job.
 
 ```{code-cell} julia
-wp2 = career_worker_problem(beta = 0.99)
+wp2 = career_worker_problem(; beta = 0.99)
 
 v2, optimal_policy2 = solve_wp(wp2)
 
@@ -481,7 +481,7 @@ annotate!([(4.4, 4.55, text("stay put", 14, :center))])
 Now, we need only swap out for the new parameters
 
 ```{code-cell} julia
-wp = career_worker_problem(G_a = 100.0, G_b = 100.0); # use new params
+wp = career_worker_problem(; G_a = 100.0, G_b = 100.0); # use new params
 v, optimal_policy = solve_wp(wp)
 
 lvls = [0.5, 1.5, 2.5, 3.5]

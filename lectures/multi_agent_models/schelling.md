@@ -217,8 +217,8 @@ preference = 0.5 # Want their kind to make at least this share of the neighborho
 
 # Create a list of agents
 Random.seed!(42)
-agents = vcat([schelling_agent(kind = 0) for i in 1:num_of_type_0],
-              [schelling_agent(kind = 1) for i in 1:num_of_type_1])
+agents = vcat([schelling_agent(; kind = 0) for i in 1:num_of_type_0],
+              [schelling_agent(; kind = 1) for i in 1:num_of_type_1])
 
 plot_array = Any[]
 

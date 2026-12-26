@@ -392,7 +392,7 @@ We'll do so using the CRRA model adopted in the exercises of the {doc}`Euler equ
 Here's the model and some convenient functions
 
 ```{code-cell} julia
-mcrra = growth_model(alpha = 0.65, beta = 0.95, gamma = 1.5)
+mcrra = growth_model(; alpha = 0.65, beta = 0.95, gamma = 1.5)
 u_prime_inv(c) = c^(-1 / mcrra.gamma)
 ```
 

@@ -530,7 +530,7 @@ verify_true_policy(m, shocks, c_star)
 tags: [remove-cell]
 ---
 @testset "Verify True Policy Tests" begin
-    m_test = growth_model(grid_size = 50, grid_max = 2.0)
+    m_test = growth_model(; grid_size = 50, grid_max = 2.0)
     @test length(m_test.grid) == 50
     @test last(m_test.grid) == 2.0
     c_star_new = K(c_star, m.grid, m.beta, m.u_prime, m.f, m.f_prime, shocks)
@@ -753,7 +753,7 @@ Here's the code, which will execute if you've run all the code above
 ```{code-cell} julia
 # Model instance with risk aversion = 1.5
 # others are the same as the previous instance
-m_ex = growth_model(gamma = 1.5);
+m_ex = growth_model(; gamma = 1.5);
 ```
 
 ```{code-cell} julia

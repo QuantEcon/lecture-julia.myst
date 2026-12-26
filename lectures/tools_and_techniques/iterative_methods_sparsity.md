@@ -1298,7 +1298,7 @@ prob = LinearProblem(Q_T, -(Q_T * psi_0))
 @btime solve($prob, KrylovJL_GMRES(); abstol = 0.0, reltol = 1e-10);
 ```
 
-The differences become even more stark as the matrix grows.  With `default_params(N=5, M=5)`, the GMRES solution is about 3 orders of magnitude faster, and uses over 2 orders of magnitude less memory than the dense solver.  The iterative sparse eigenvalue solver has a similar speed to GMRES, but here it uses the sparse matrix rather than the matrix-free operator.
+The differences become even more stark as the matrix grows.  With `default_params(; N = 5, M = 5)`, the GMRES solution is about 3 orders of magnitude faster, and uses over 2 orders of magnitude less memory than the dense solver.  The iterative sparse eigenvalue solver has a similar speed to GMRES, but here it uses the sparse matrix rather than the matrix-free operator.
 
 The algorithm can solve for the steady state of $10^5$ states in under a second
 
