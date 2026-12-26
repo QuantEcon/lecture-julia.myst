@@ -70,7 +70,7 @@ He wants to maximize
 {\mathbb E} \sum_{t=0}^\infty \beta^t u(Y_t)
 ```
 
-Relative to the {doc}`baseline model <../dynamic_programming/mccall_model>`,
+The only difference from the {doc}`baseline model <../dynamic_programming/mccall_model>` is that
 we've added some flexibility over preferences by introducing a utility function $u$.
 
 It satisfies $u'> 0$ and $u'' < 0$.
@@ -127,7 +127,7 @@ U = u(c) + \beta \sum_i \max \left\{ U, V(w_i) \right\} p_i
 Let's interpret these two equations in light of the fact that today's tomorrow is tomorrow's today.
 
 * The left hand sides of equations {eq}`bell1_mccall` and {eq}`bell2_mccall` are the values of a worker in a particular situation *today*.
-* The right hand sides of the equations are current utility plus the discounted (by $\beta$) expected values of the possible situations that worker can be in *tomorrow*.
+* The right hand sides of the equations are the discounted (by $\beta$) expected values of the possible situations that worker can be in *tomorrow*.
 * But *tomorrow* the worker can be in only one of the situations whose values *today* are on the left sides of our two equations.
 
 Equation {eq}`bell2_mccall` incorporates the fact that a currently unemployed worker will maximize his own welfare.
@@ -287,7 +287,7 @@ We'll use the default parameterizations found in the code below.
 u_crra(c, sigma) = (c^(1 - sigma) - 1) / (1 - sigma)
 
 function mccall_model(; alpha = 0.2,
-                      beta = 0.98, # discount factor
+                      beta = 0.98, # discount rate
                       gamma = 0.7,
                       c = 6.0, # unemployment compensation
                       sigma = 2.0,

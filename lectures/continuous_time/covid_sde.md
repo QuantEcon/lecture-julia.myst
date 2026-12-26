@@ -49,7 +49,7 @@ Unlike in discrete-time, where a modeller has license to be creative, the rules 
 1. [Wiener Processes](https://en.wikipedia.org/wiki/Wiener_process) (also known as Brownian Motion) which leads to diffusion equations, and is the only continuous-time Levy process with continuous paths
 1. [Poisson Processes](https://en.wikipedia.org/wiki/Poisson_point_process) with an arrival rate of jumps in the variable.
 
-Many other processes can be built from these building blocks (e.g. a [Diffusion Process](https://en.wikipedia.org/wiki/Diffusion_process) such as Geometric Brownian Motion is a transformation of a Wiener process, a [jump diffusion](https://en.wikipedia.org/wiki/Jump_diffusion#In_economics_and_finance) is a diffusion process with a Poisson arrival of jumps, and a continuous-time Markov chain (CTMC) is a Poisson process jumping between a finite number of states).
+Every other Levy Process can be represented by these building blocks (e.g. a [Diffusion Process](https://en.wikipedia.org/wiki/Diffusion_process) such as Geometric Brownian Motion is a transformation of a Wiener process, a [jump diffusion](https://en.wikipedia.org/wiki/Jump_diffusion#In_economics_and_finance) is a diffusion process with a Poisson arrival of jumps, and a continuous-time Markov chain (CTMC) is a Poisson process jumping between a finite number of states).
 
 In this lecture, we will examine shocks driven by transformations of Brownian motion, as the prototypical Stochastic Differential Equation (SDE).
 
@@ -134,7 +134,7 @@ To implement these sorts of randomness, we will add on a diffusion term with an 
 
 * This equation is used in the [Cox-Ingersoll-Ross](https://en.wikipedia.org/wiki/Cox%E2%80%93Ingersoll%E2%80%93Ross_model) and [Heston](https://en.wikipedia.org/wiki/Heston_model) models of interest rates and stochastic volatility.
 * The scaling by the $\sqrt{R_0}$ ensures that the process stays weakly positive.  The heuristic explanation is that the variance of the shocks converges to zero as R₀ goes to zero, enabling the upwards drift to dominate.
-* See [here](https://en.wikipedia.org/wiki/Cox%E2%80%93Ingersoll%E2%80%93Ross_model#The_model) for a heuristic description of when the process is weakly and strictly positive.
+* See [here](https://en.wikipedia.org/wiki/Cox%E2%80%93Ingersoll%E2%80%93Ross_model#Distribution) for a heuristic description of when the process is weakly and strictly positive.
 
 The notation for this [SDE](https://en.wikipedia.org/wiki/Stochastic_differential_equation#Use_in_probability_and_mathematical_finance) is then
 
@@ -212,9 +212,9 @@ F(x,t;p) := \begin{bmatrix}
 \end{bmatrix}
 ```
 
-Here, it is convenient but not necessary for $d W$ to have the same dimension as $x$.  If so, then we can use a square matrix $G(x,t;p)$ to associate the shocks with the appropriate $x$ (e.g. diagonal noise, or a non-diagonal matrix for correlated noise).
+Here, it is convenient but not necessary for $d W$ to have the same dimension as $x$.  If so, then we can use a square matrix $G(x,t;p)$ to associate the shocks with the appropriate $x$ (e.g. diagonal noise, or using a covariance matrix).
 
-As the two independent sources of Brownian motion only affect the $d R_0$ and $d \delta$ terms (i.e. the 5th and 6th equations), define the diffusion matrix as
+As the two independent sources of Brownian motion only affect the $d R_0$ and $d \delta$ terms (i.e. the 5th and 6th equations), define the covariance matrix as
 
 ```{math}
 :label: dG
@@ -286,7 +286,7 @@ tags: [remove-cell]
 end
 ```
 
-We solve the problem with the [SOSRI](https://docs.sciml.ai/DiffEqDocs/stable/solvers/sde_solve/#Full-List-of-Methods-1) algorithm (an adaptive strong order 1.5 method for diagonal noise Ito SDEs).
+We solve the problem with the [SOSRI](https://docs.sciml.ai/DiffEqDocs/stable/solvers/sde_solve/#Full-List-of-Methods-1) algorithm (Adaptive strong order 1.5 methods for diagonal noise Ito and Stratonovich SDEs).
 
 ```{code-cell} julia
 Random.seed!(42)
@@ -310,12 +310,12 @@ As in the deterministic case of the previous lecture, we are using an adaptive t
 
 With stochastic differential equations, a "solution" is akin to a simulation for a particular realization of the noise process.
 
-If we take two solutions and plot the proportion infected, we will see differences over time:
+If we take two solutions and plot the number of infections, we will see differences over time:
 
 ```{code-cell} julia
 Random.seed!(123)
 sol_2 = solve(prob, SOSRI())
-plot(sol_1; idxs = [2], title = "Proportion Infected", label = "Trajectory 1",
+plot(sol_1; idxs = [2], title = "Number of Infections", label = "Trajectory 1",
      lw = 2, xlabel = L"t", ylabel = L"i(t)")
 plot!(sol_2; idxs = [2], label = "Trajectory 2", lw = 2, xlabel = L"t",
       ylabel = L"i(t)")
@@ -357,7 +357,7 @@ See [here](https://docs.sciml.ai/DiffEqDocs/stable/solvers/sde_solve/#Recommende
 
 * If $G$ has diagonal noise (i.e. $G(x, t)$ is a diagonal, and possibly a function of the state), then `SOSRI` is the typical choice.
 * If $G$ is additive (i.e. $G(t)$ is independent from the state), then `SOSRA` is usually the best algorithm for even mildly stiff $F$.
-* If the noise process is more general, `LambaEM` and `RKMilGeneral` handle non-diagonal $G$.
+* If the noise process is more general, `LambaEM` and `RKMilGeneral` are flexible to all noise processes.
 * If high accuracy and adaptivity are not required, then `EM` (i.e. Euler-Maruyama method typically used by economists) is flexible in its ability to handle different noise processes.
 
 ### Ensembles
@@ -502,7 +502,7 @@ tags: [remove-cell]
 end
 ```
 
-Simulating a single trajectory for each scenario, we see the results are qualitatively similar to what we had before
+Simulating for a single realization of the shocks, we see the results are qualitatively similar to what we had before
 
 ```{code-cell} julia
 Random.seed!(42)
@@ -583,14 +583,14 @@ histogram!(hist_2, [ensemble_sol_late.u[i][4, end] for i in 1:trajectories],
 plot(hist_1, hist_2, size = (600, 600), layout = (2, 1))
 ```
 
-This shows that there are significant differences at 350 days, but by 550 days the graphs largely coincide.
+This shows that there are significant differences after a year, but by 550 days the graphs largely coincide.
 
 In the above code given the return from `solve` on an `EnsembleProblem` , e.g. `ensemble_sol = solve(...)`
 
 * You can access the i'th simulation as `ensemble_sol.u[i]`, which then has all of the standard [solution handling](https://docs.sciml.ai/DiffEqDocs/stable/basics/solution/) features
 * You can evaluate at a real time period, `t`, with `ensemble_sol.u[i](t)`.  Or access the 4th element with `ensemble_sol.u[i](t)[4]`
 * If the `t` was not exactly one of the `saveat` values (if specified) or the adaptive timesteps (if it was not), then it will use interpolation
-* Alternatively, to access the results of the SDE as a grid exactly at the timesteps, where `j` is timestep index, use `ensemble_sol.u[i][:, j]` or the 4th element with `ensemble_sol.u[i][4, j]`
+* Alternatively, to access the results of the ODE as a grid exactly at the timesteps, where `j` is timestep index, use `ensemble_sol.u[i][:, j]` or the 4th element with `ensemble_sol.u[i][4, j]`
 * Warning: unless you have chosen a `saveat` grid, the timesteps will not be aligned between simulations.   That is, `ensemble_sol.u[i_1].t` wouldn't match `ensemble_sol.u[i_2].t`.  In that case, use interpolation with `ensemble_sol.u[i_1](t)` etc.
 
 ## Reinfection
@@ -673,7 +673,7 @@ plot!(summ_re_late, idxs = (1, 2, 3, 4), legend = :topleft,
 Finally, we can examine the same early vs. late lockdown histogram
 
 ```{code-cell} julia
-bins_re_1 = range(0.002, 0.010; length = 57)
+bins_re_1 = range(0.003, 0.010; length = 50)
 bins_re_2 = range(0.0085, 0.0102; length = 50)
 hist_re_1 = histogram([ensemble_sol_re_early.u[i](t_1)[4]
                        for i in 1:trajectories],

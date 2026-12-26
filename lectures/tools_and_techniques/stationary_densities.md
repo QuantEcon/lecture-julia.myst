@@ -31,7 +31,7 @@ kernelspec:
 
 In this lecture, we will study the case of continuous (i.e., uncountable) state Markov chains.
 
-A {doc}`later lecture <../introduction_dynamics/finite_markov>` will cover finite Markov chains, a relatively elementary class of stochastic dynamic models.
+A {doc}`previous lecture <../introduction_dynamics/finite_markov>` will cover finite Markov chains, a relatively elementary class of stochastic dynamic models.
 
 Most stochastic dynamic models studied by economists either fit directly into this class or can be represented as continuous state Markov chains after minor modifications.
 
@@ -67,8 +67,8 @@ Markov process.
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "KernelDensity", "LaTeXStrings", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using Statistics, Distributions, LaTeXStrings, StatsPlots
-using KernelDensity, Random
+using Statistics, Distributions, LaTeXStrings, StatsPlots, 
+      KernelDensity, Random
 ```
 
 (statd_density_case)=
@@ -447,7 +447,7 @@ Random.seed!(42) # For deterministic results.
 
 s = 0.2
 delta = 0.1
-a_sigma = 0.4                    # A = exp(B) where B ~ N(0, a_sigma^2)
+a_sigma = 0.4                    # A = exp(B) where B ~ N(0, a_sigma)
 alpha = 0.4                      # We set f(k) = k**alpha
 psi_0 = Beta(5.0, 5.0)         # Initial distribution
 phi = LogNormal(0.0, a_sigma)
@@ -470,9 +470,9 @@ function lae_est(p, X, ygrid)
 end
 
 n = 10000  # Number of observations at each date t
-T = 30     # Compute density of k_t at 1,...,T
+T = 30     # Compute density of k_t at 1,...,T+1
 
-# Generate matrix s.t. t-th column is n observations of k_{t-1}
+# Generate matrix s.t. t-th column is n observations of k_t
 k = zeros(n, T)
 A = rand!(phi, zeros(n, T))
 
@@ -539,7 +539,7 @@ We can, however, construct a fairly general theory using distribution functions.
 
 ### Example and Definitions
 
-To illustrate the issues, suppose that the productivity of a firm follows the exogenous process
+To illustrate the issues, recall that Hopenhayn and Rogerson {cite}`HopenhaynRogerson1993` study a model of firm dynamics where individual firm productivity follows the exogenous process
 
 $$
 X_{t+1} = a + \rho X_t + \xi_{t+1},
@@ -549,7 +549,7 @@ $$
 
 As is, this fits into the density case we treated above.
 
-However, suppose that we want this process to take values in $[0, 1]$, so we add boundaries at the end points 0 and 1.
+However, the authors wanted this process to take values in $[0, 1]$, so they added boundaries at the end points 0 and 1.
 
 One way to write this is
 
@@ -629,7 +629,7 @@ When the state space is infinite, the situation is more complicated.
 
 Even existence can fail very easily.
 
-For example, the random walk model has no stationary density (see, e.g., [EDTC](http://johnstachurski.net/edtc.html), p. 195).
+For example, the random walk model has no stationary density (see, e.g., [EDTC](http://johnstachurski.net/edtc.html), p. 210).
 
 However, there are well-known conditions under which a stationary density $\psi^*$ exists.
 
@@ -667,13 +667,13 @@ In essence, it must be the case that
 1. Probability mass does not drift off to the "edges" of the state space
 1. Sufficient "mixing" obtains
 
-For one such set of conditions see theorems 8.2.10 and 8.2.11 of [EDTC](http://johnstachurski.net/edtc.html).
+For one such set of conditions see theorem 8.2.14 of [EDTC](http://johnstachurski.net/edtc.html).
 
 In addition
 
 * {cite}`StokeyLucas1989`  contains a classic (but slightly outdated) treatment of these topics.
 * From the mathematical literature, {cite}`LasotaMackey1994`  and {cite}`MeynTweedie2009` give outstanding in depth treatments.
-* Section 8.2.1 of [EDTC](http://johnstachurski.net/edtc.html) provides detailed intuition, and section 8.3 gives additional references.
+* Section 8.1.2 of [EDTC](http://johnstachurski.net/edtc.html) provides detailed intuition, and section 8.3 gives additional references.
 * [EDTC](http://johnstachurski.net/edtc.html), section 11.3.4
   provides a specific treatment for the growth model we considered in this
   lecture.
@@ -713,12 +713,12 @@ ergodic.
 Let $p$ be the corresponding stochastic kernel, as given in {eq}`statd_srssk`.
 
 To approximate the stationary density $\psi^*$, we can simply generate a
-long time series $X_0, X_1, \ldots, X_{n-1}$ and estimate $\psi^*$ via
+long time series $X_0, X_1, \ldots, X_n$ and estimate $\psi^*$ via
 
 ```{math}
 :label: statd_lae2
 
-\psi_n^*(y) = \frac{1}{n} \sum_{t=0}^{n-1} p(X_t, y)
+\psi_n^*(y) = \frac{1}{n} \sum_{t=1}^n p(X_t, y)
 ```
 
 This is essentially the same as the look ahead estimator {eq}`statd_lae1`,
@@ -728,7 +728,7 @@ than a cross section.
 The justification for {eq}`statd_lae2` is that, with probability one as $n \to \infty$,
 
 $$
-\frac{1}{n} \sum_{t=0}^{n-1} p(X_t, y)
+\frac{1}{n} \sum_{t=1}^n p(X_t, y)
 \to
 \int p(x, y) \psi^*(x) \, dx
 = \psi^*(y)
@@ -813,12 +813,11 @@ For the four initial distributions, use the beta distribution and shift the rand
 ```{code-block} julia
 psi_0 = Beta(5.0, 5.0)  # Initial distribution
 n = 1000
-T = 40
 # .... more setup
 
 for i in 1:4
     # .... some code
-    rand_draws = rand(psi_0, n) ./ 2 .+ 2 * (i - 1)
+    rand_draws = (rand(psi_0, n) .+ 2.5i) ./ 2
 ```
 
 (statd_ex3)=
@@ -829,7 +828,6 @@ A common way to compare distributions visually is with [boxplots](https://en.wik
 To illustrate, let's generate three artificial data sets and compare them with a boxplot
 
 ```{code-cell} julia
-Random.seed!(42) # For determinism
 n = 500
 x = randn(n)        # N(0, 1)
 x = exp.(x)         # Map x to lognormal
@@ -851,7 +849,9 @@ $$
 \{ Z_1, \ldots, Z_n \} \sim N(4, 1), \;
 $$
 
-Each data set is represented by a box, where the top and bottom of the box are the third and first quartiles of the data, and the line in the center is the median.
+The figure looks as follows.
+
+Each data set is represented by a box, where the top and bottom of the box are the third and first quartiles of the data, and the red line in the center is the median.
 
 The boxes give some indication as to
 
@@ -876,7 +876,7 @@ initial_conditions = range(8, 0, length = J)
 For each $X_0$ in this set,
 
 1. Generate $k$ time series of length $n$, each starting at $X_0$ and obeying {eq}`statd_tar`.
-2. Create a boxplot representing $n$ distributions, where the $t$-th distribution shows the $k$ observations of $X_t$ for $t = 0, \ldots, n-1$.
+2. Create a boxplot representing $n$ distributions, where the $t$-th distribution shows the $k$ observations of $X_t$.
 
 Use $\theta = 0.9, n = 20, k = 5000, J = 8$.
 
@@ -895,7 +895,6 @@ and $\xi_t \sim N(0,1)$. Try running at n = 10, 100, 1000, 10000
 to get an idea of the speed of convergence.
 
 ```{code-cell} julia
-Random.seed!(42) # reproducible results
 phi = Normal()
 n = 500
 theta = 0.8
@@ -931,9 +930,9 @@ tags: [remove-cell]
 ---
 @testset "Solution 1 Tests" begin
     @test length(ys) == 200 && ys[1] ≈ -3.0 && ys[end] ≈ 3.0
-    @test X[7] ≈ 0.760849576105531
-    @test Z[3] ≈ -0.31498797116895605
-    @test mean(X) ≈ 0.5983214298825352
+    @test X[7] ≈ 1.513287913449302
+    @test Z[3] ≈ 1.8208860354546756
+    @test mean(X) ≈ 0.5965074096337941
 end
 ```
 
@@ -942,10 +941,9 @@ end
 Here's one program that does the job.
 
 ```{code-cell} julia
-Random.seed!(42) # reproducible results
 s = 0.2
 delta = 0.1
-a_sigma = 0.4  # A = exp(B) where B ~ N(0, a_sigma^2)
+a_sigma = 0.4  # A = exp(B) where B ~ N(0, a_sigma)
 alpha = 0.4    # We set f(k) = k**alpha
 psi_0 = Beta(5.0, 5.0)  # Initial distribution
 phi = LogNormal(0.0, a_sigma)
@@ -961,7 +959,7 @@ function p_growth(x, y)
 end
 
 n = 1000  # Number of observations at each date t
-T = 40    # Compute density of k_t at 1,...,T
+T = 40    # Compute density of k_t at 1,...,T+1
 
 xmax = 6.5
 ygrid = range(0.01, xmax, length = 150)
@@ -972,8 +970,8 @@ for i in 1:4
     A = rand!(phi, zeros(n, T))
 
     # Draw first column from initial distribution
-    # beta draws scaled by 0.5 and shifted by 2(i - 1)
-    k[:, 1] = rand(psi_0, n) ./ 2 .+ 2 * (i - 1)
+    # match scale = 0.5 and loc = 2i in julia version
+    k[:, 1] = (rand(psi_0, n) .+ 2.5i) ./ 2
     for t in 1:(T - 1)
         k[:, t + 1] = s * A[:, t] .* k[:, t] .^ alpha + (1 - delta) .* k[:, t]
     end
@@ -998,9 +996,9 @@ plot(ygrid, laes_plot, layout = (2, 2), color = colors,
 tags: [remove-cell]
 ---
 @testset "Solution 2 Tests" begin
-    @test laes[3][4] ≈ 3.5372683520727493
+    @test laes[3][4] ≈ 4.169746537170415
     @test length(ygrid) == 150 && ygrid[end] ≈ 6.5 && ygrid[1] ≈ 0.01
-    @test laes_plot[75, 80] ≈ 0.04569426773157667
+    @test laes_plot[75, 80] ≈ 0.13447135471412228
 end
 ```
 
@@ -1012,7 +1010,6 @@ Note the way we use vectorized code to simulate the $k$ time
 series for one boxplot all at once.
 
 ```{code-cell} julia
-Random.seed!(42) # reproducible results
 n = 20
 k = 5000
 J = 8
@@ -1028,16 +1025,16 @@ titles = []
 data = []
 x_labels = []
 for j in 1:J
-    title = L"time series from $X_0 = %$(round(initial_conditions[j], digits = 1))$"
+    title = L"time series from $t = %$(initial_conditions[j])$"
     push!(titles, title)
 
     X = zeros(k, n)
     X[:, 1] .= initial_conditions[j]
     labels = []
-    labels = vcat(labels, zeros(k, 1))
+    labels = vcat(labels, ones(k, 1))
     for t in 2:n
         X[:, t] = theta .* abs.(X[:, t - 1]) .+ d .* Z[:, t, j]
-        labels = vcat(labels, (t - 1) * ones(k, 1))
+        labels = vcat(labels, t * ones(k, 1))
     end
     X = reshape(X, n * k, 1)
     push!(data, X)

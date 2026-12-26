@@ -49,15 +49,9 @@ Below we'll use the following packages:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["ForwardDiff", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["DifferentiationInterface", "ForwardDiff", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using ForwardDiff, LaTeXStrings, Plots
-```
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-using Test
+using DifferentiationInterface: AutoForwardDiff, Constant, gradient
 ```
 
 ## Key Formulas
@@ -111,7 +105,7 @@ $$
 $$
 
 **Remark:** The above formula works for any value of the scalar
-$c \neq 1$. We don't have to restrict $c$ to be in the
+$c$. We don't have to restrict $c$ to be in the
 set $(-1,1)$.
 
 We now move on to describe some famous economic applications of
@@ -412,7 +406,7 @@ y_t \rightarrow \frac{1}{1-b} i
 $$
 
 **Remark 1:** The above formula is often applied to assert that an
-exogenous permanent increase in investment of $\Delta i$ starting at time $0$
+exogenous increase in investment of $\Delta i$ at time $0$
 ignites a dynamic process of increases in national income by successive amounts
 
 $$
@@ -553,7 +547,7 @@ $$
 
 where $G = (1+g)$ and $g \in (0,1)$.
 
-Thus, lease payments increase at rate $g$ per period.
+Thus, lease payments increase at $g$ percent per period.
 
 For a reason soon to be revealed, we assume that $G < R$.
 
@@ -588,7 +582,7 @@ Use this approximation to write $p_0$ as
 $$
 \begin{aligned}
  p_0 &= x_0 \frac{1}{1 - G R^{-1}} \\
- &\approx x_0 \frac{1}{1 - (1+g) (1-r) } \\
+ &= x_0 \frac{1}{1 - (1+g) (1-r) } \\
  &= x_0 \frac{1}{1 - (1+g - r - rg)} \\
  & \approx x_0 \frac{1}{r -g }
 \end{aligned}
@@ -599,7 +593,7 @@ where the last step uses the approximation $r g \approx 0$.
 The approximation
 
 $$
-p_0 \approx \frac{x_0 }{r -g }
+p_0 = \frac{x_0 }{r -g }
 $$
 
 is known as the **Gordon formula** for the present value or current
@@ -608,7 +602,7 @@ one-period interest rate is $r$ and when $r > g$.
 
 We can also extend the asset pricing formula so that it applies to finite leases.
 
-Let the payment stream on the lease now be $x_t$ for $t= 0,1, \dots,T$, where again
+Let the payment stream on the lease now be $x_t$ for $t= 1,2, \dots,T$, where again
 
 $$
 x_t = G^t x_0
@@ -643,13 +637,22 @@ p_0 \approx x_0 \sum_{t=0}^T \left(1 - (r-g) t\right) = x_0(T+1) - x_0 (r-g) \fr
 $$
 
 We could have also approximated by removing the second term
-when $T(r-g)$ is small compared to $1$ to get $x_0(T+1)$.
+when $T$ is relatively small compared to
+$1/(r-g)$ to get $x_0(T+1)$ as in the finite stream
+approximation.
 
 We will plot the true finite stream present-value and the two
 approximations, under different values of $T$, and $g$ and $r$ in Julia.
 
 First we plot the true finite stream present-value after computing it
 below
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+using Test
+```
 
 ```{code-cell} julia
 # True present value of a finite lease
@@ -692,7 +695,7 @@ plt = plot(title = L"Finite Lease Present Value $T$ Periods Ahead",
            legend = :topleft)
 plot!(plt, T, y_1, label = L"True $T$-period Lease PV")
 plot!(plt, T, y_2, label = L"$T$-period Lease First-order Approx.")
-plot!(plt, T, y_3, label = L"$T$-period Lease Zeroth-order Approx.")
+plot!(plt, T, y_3, label = L"$T$-period Lease First-order Approx. adj.")
 ```
 
 Evidently our approximations perform well for small values of $T$.
@@ -719,7 +722,7 @@ The graph above shows how as duration $T \rightarrow +\infty$,
 the value of a lease of duration $T$ approaches the value of a
 perpetual lease.
 
-Now we consider what happens as $r$ and
+Now we consider two different views of what happens as $r$ and
 $g$ covary
 
 ```{code-cell} julia
@@ -727,12 +730,12 @@ T = 0:10
 
 plt = plot(title = L"Value of lease of length $T$", legend = :topleft,
            xlabel = L"$T$ periods ahead", ylabel = L"Present Value, $p_0$")
-plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.9, x_0),
+plot!(plt, finite_lease_pv_true.(T, 0.4, 0.9, x_0),
       label = L"r=0.9 \gg 0.4 = g")
-plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.5, x_0), label = L"r=0.5 > 0.4 = g")
-plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.4001, x_0),
+plot!(plt, finite_lease_pv_true.(T, 0.4, 0.5, x_0), label = L"r=0.5 > 0.4 = g")
+plot!(plt, finite_lease_pv_true.(T, 0.4, 0.4001, x_0),
       label = L"r=0.4001 \approx 0.4 = g")
-plot!(plt, T, finite_lease_pv_true.(T, 0.5, 0.4, x_0), label = L"r=0.4 < 0.5 = g")
+plot!(plt, finite_lease_pv_true.(T, 0.5, 0.4, x_0), label = L"r=0.4 < 0.5 = g")
 ```
 
 This graph gives a big hint for why the condition $r > g$ is
@@ -760,8 +763,8 @@ We can check these formulas with {doc}`auto-differentiation <../more_julia/auto_
 
 ```{code-cell} julia
 # partial derivatives of the infinite lease with AD
-dp_dg = ForwardDiff.derivative(g -> infinite_lease(g, r, x_0), g)
-dp_dr = ForwardDiff.derivative(r -> infinite_lease(g, r, x_0), r)
+dp_dg, dp_dr = gradient((x, x_0) -> infinite_lease(x[1], x[2], x_0),
+                        AutoForwardDiff(), [g, r], Constant(x_0))
 
 # compare to the formulas
 @show dp_dg, x_0 * (1 + r) / (r - g)^2
@@ -790,7 +793,7 @@ will always be positive.
 
 We will now go back to the case of the Keynesian multiplier and plot the
 time path of $y_t$, given that consumption is a constant fraction
-of last period's national income, and investment is fixed.
+of national income, and investment is fixed.
 
 ```{code-cell} julia
 # Function that calculates a path of y
@@ -823,16 +826,15 @@ the infinite geometric series sum of income.
 
 We now examine what will
 happen if we vary the so-called **marginal propensity to consume**,
-i.e., the fraction of last period's income that is consumed
+i.e., the fraction of income that is consumed
 
 ```{code-cell} julia
 # Changing fraction of consumption
-bs = [1 / 3, 2 / 3, 5 / 6, 0.9]
+bs = round.([1 / 3, 2 / 3, 5 / 6, 0.9], digits = 2)
 
 plt = plot(title = "Changing Consumption as a Fraction of Income",
            xlabel = L"t", ylabel = L"y_t", legend = :topleft)
-[plot!(plt, 0:T, calculate_y(i_0, b, g_0, T, y_init),
-       label = L"b = %$(round(b, digits = 2))")
+[plot!(plt, 0:T, calculate_y(i_0, b, g_0, T, y_init), label = L"b = %$b")
  for b in bs]
 plt
 ```

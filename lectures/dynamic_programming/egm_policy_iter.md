@@ -223,19 +223,19 @@ The first step is to bring in the model that we used in the {doc}`time iteration
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
-function Model(; alpha = 0.65,            # Production function parameter
-               beta = 0.95,             # Discount factor
-               gamma = 1.0,             # Risk aversion
-               mu = 0.0,                # First parameter in lognorm(mu, s)
-               s = 0.1,                 # Second parameter in lognorm(mu, s)
-               grid_min = 1e-6,         # Smallest grid point
-               grid_max = 4.0,          # Largest grid point
-               grid_size = 200,         # Number of grid points
-               grid = range(grid_min, grid_max, length = grid_size),
-               u = c -> isoelastic(c, gamma),  # utility function
-               u_prime = c -> c^(-gamma),  # marginal utility
-               f = k -> k^alpha,        # production function
-               f_prime = k -> alpha * k^(alpha - 1))
+function growth_model(; alpha = 0.65,            # Productivity parameter
+                      beta = 0.95,             # Discount factor
+                      gamma = 1.0,             # Risk aversion
+                      mu = 0.0,                # First parameter in lognorm(mu, s)
+                      s = 0.1,                 # Second parameter in lognorm(mu, s)
+                      grid_min = 1e-6,         # Smallest grid point
+                      grid_max = 4.0,          # Largest grid point
+                      grid_size = 200,         # Number of grid points
+                      grid = range(grid_min, grid_max, length = grid_size),
+                      u = c -> isoelastic(c, gamma),  # utility function
+                      u_prime = c -> c^(-gamma),  # marginal utility
+                      f = k -> k^alpha,        # production function
+                      f_prime = k -> alpha * k^(alpha - 1))
     return (; alpha, beta, gamma, mu, s, grid_min, grid_max, grid_size, grid,
             u, u_prime, f, f_prime)
 end
@@ -244,7 +244,7 @@ end
 Next we generate an instance
 
 ```{code-cell} julia
-mlog = Model(); # Log Linear model
+mlog = growth_model(); # Log Linear model
 ```
 
 We also need some shock draws for Monte Carlo integration
@@ -307,6 +307,13 @@ end
 
 ```{code-cell} julia
 verify_true_policy(mlog, shocks, c_star)
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+# This should look like a 45-degree line.
 ```
 
 Notice that we're passing `u_prime` to `coleman_egm` twice.
@@ -377,7 +384,7 @@ We see that the policy has converged nicely, in only a few steps.
 
 ## Speed
 
-Now let's compare the clock times of 20 iterations for the standard Coleman
+Now let's compare the clock times per iteration for the standard Coleman
 operator (with exogenous grid) and the EGM version.
 
 We'll do so using the CRRA model adopted in the exercises of the {doc}`Euler equation time iteration lecture <../dynamic_programming/coleman_policy_iter>`.
@@ -385,7 +392,7 @@ We'll do so using the CRRA model adopted in the exercises of the {doc}`Euler equ
 Here's the model and some convenient functions
 
 ```{code-cell} julia
-mcrra = Model(alpha = 0.65, beta = 0.95, gamma = 1.5)
+mcrra = growth_model(alpha = 0.65, beta = 0.95, gamma = 1.5)
 u_prime_inv(c) = c^(-1 / mcrra.gamma)
 ```
 

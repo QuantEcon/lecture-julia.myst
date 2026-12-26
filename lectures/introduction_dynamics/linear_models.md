@@ -531,7 +531,9 @@ is not quite as good as knowing the full distribution.
 However, there are some situations where these moments alone tell us all we
 need to know.
 
-These are situations in which the mean vector and covariance matrix are all of the **parameters** that pin down the population distribution.
+These are situations in which the mean vector and covariance matrix are **sufficient statistics** for the population distribution.
+
+(Sufficient statistics form a list of objects that characterize a population distribution)
 
 One such situation is when the vector in question is Gaussian (i.e., normally
 distributed).
@@ -604,7 +606,7 @@ The values of $y_T$ are represented by black dots in the left-hand figure
 In the right-hand figure, these values are converted into a rotated histogram
 that shows relative frequencies from our sample of 20 $y_T$'s.
 
-Here is another figure, this time with $T = 100$
+Here is another figure, this time with 100 observations
 
 ```{figure} /_static/figures/tsh.png
 
@@ -622,7 +624,7 @@ The histogram and population distribution are close, as expected.
 
 By looking at the figures and experimenting with parameters, you will gain a
 feel for how the population distribution depends on the model primitives {ref}`listed above <lss_pgs>`, as intermediated by
-the distribution's parameters.
+the distribution's sufficient statistics.
 
 #### Ensemble means
 
@@ -641,7 +643,7 @@ $$
 
 approximates the expectation $\mathbb{E} [y_T] = G \mu_T$ (as implied by the law of large numbers).
 
-Here's a simulation comparing the ensemble averages and population means at time points $t=0,\ldots,49$.
+Here's a simulation comparing the ensemble averages and population means at time points $t=0,\ldots,50$.
 
 The parameters are the same as for the preceding figures,
 and the sample size is relatively small ($I=20$).
@@ -700,7 +702,7 @@ $$
 
 The marginal $p(x_0)$ is just the primitive $N(\mu_0, \Sigma_0)$.
 
-In view of {eq}`st_space_rep`, the conditional distributions are
+In view of {eq}`st_space_rep`, the conditional densities are
 
 $$
 p(x_{t+1} \,|\, x_t) = N(Ax_t, C C')
@@ -969,10 +971,10 @@ expectation under the stationary distribution.
 In particular,
 
 * $\frac{1}{T} \sum_{t=1}^T x_t \to \mu_{\infty}$
-* $\frac{1}{T} \sum_{t=1}^T (x_t -\bar x) (x_t - \bar x)' \to \Sigma_\infty$
-* $\frac{1}{T} \sum_{t=1}^T (x_{t+j} -\bar x) (x_t - \bar x)' \to A^j \Sigma_\infty$
+* $\frac{1}{T} \sum_{t=1}^T (x_t -\bar x_T) (x_t - \bar x_T)' \to \Sigma_\infty$
+* $\frac{1}{T} \sum_{t=1}^T (x_{t+j} -\bar x_T) (x_t - \bar x_T)' \to A^j \Sigma_\infty$
 
-In our linear Gaussian setting, a covariance stationary process is also ergodic when the eigenvalues of $A$ (or of $A_1$, if there is a constant state component) are all strictly less than one in modulus.
+In our linear Gaussian setting, any covariance stationary process is also ergodic.
 
 ## Noisy Observations
 
@@ -1131,6 +1133,8 @@ Equation {eq}`eqob10` is an example of a *discrete Lyapunov* equation in the cov
 
 A sufficient condition for $V_j$ to converge is that the eigenvalues of $A$ be strictly less than one in modulus.
 
+Weaker sufficient conditions for convergence  associate eigenvalues equaling or exceeding one in modulus with elements of $C$ that equal $0$.
+
 (lm_fgs)=
 ### Forecasts of Geometric Sums
 
@@ -1152,7 +1156,7 @@ For example,
 
 Fortunately, it is easy to use a little matrix algebra to compute these objects.
 
-Suppose that $0 < \beta < 1$ and that every eigenvalue of $A$ has modulus strictly less than $\frac{1}{\beta}$.
+Suppose that every eigenvalue of $A$ has modulus strictly less than $\frac{1}{\beta}$.
 
 It {ref}`then follows <la_neumann_remarks>` that $I + \beta A + \beta^2 A^2 + \cdots = \left[I - \beta A \right]^{-1}$.
 
@@ -1213,7 +1217,7 @@ Replicate {ref}`this figure <lss_uap_fig>` modulo randomness using the same func
 
 Replicate {ref}`this figure <lss_em_fig>` modulo randomness using the same function.
 
-The state space model and parameters are the same as for the preceding exercise, except that $\sigma = 0.1$.
+The state space model and parameters are the same as for the preceding exercise.
 
 (lss_ex4)=
 ### Exercise 4
@@ -1253,7 +1257,7 @@ model = (; A, C, G)
 x_0 = ones(3)
 w = zeros(1, 49) # the shocks play no role since C = 0
 (; x, y) = simulate_lss(model, x_0, w)
-plot(0:49, dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
+plot(dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
 plot!(xlabel = "time", ylabel = L"y_t", legend = :none)
 ```
 
@@ -1288,7 +1292,7 @@ x_0 = ones(4)
 w = randn(1, 199)
 (; x, y) = simulate_lss(model, x_0, w)
 
-plot(0:199, dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
+plot(dropdims(y, dims = 1), color = :blue, linewidth = 2, alpha = 0.7)
 plot!(xlabel = "time", ylabel = L"y_t", legend = :none)
 ```
 
@@ -1323,7 +1327,6 @@ model = (; A, C, G)
 x_0 = ones(4)
 ymin, ymax = -0.5, 1.15
 
-Random.seed!(42)
 ensemble_mean = zeros(T)
 ys = []
 for i in 1:I
@@ -1335,8 +1338,8 @@ for i in 1:I
 end
 
 ensemble_mean = ensemble_mean ./ I
-plot(0:(T - 1), ys, color = :blue, alpha = 0.2, linewidth = 0.8, label = "")
-plot!(0:(T - 1), ensemble_mean, color = :blue, linewidth = 2, label = L"\overline{y_t}")
+plot(ys, color = :blue, alpha = 0.2, linewidth = 0.8, label = "")
+plot!(ensemble_mean, color = :blue, linewidth = 2, label = L"\overline{y_t}")
 
 pop_means = zeros(T)
 mu = x_0
@@ -1344,7 +1347,7 @@ for t in 1:T
     pop_means[t] = (G * mu)[1]
     mu = A * mu
 end
-plot!(0:(T - 1), pop_means, color = :green, linewidth = 2, label = L"G \mu_t")
+plot!(pop_means, color = :green, linewidth = 2, label = L"G \mu_t")
 plot!(ylims = (ymin, ymax), xlabel = "time", ylabel = L"y_t", legendfont = font(12))
 ```
 
@@ -1357,7 +1360,7 @@ tags: [remove-cell]
     @test model.A[1, 2] ≈ -0.2
     @test pop_means[end] ≈ 0.016653574180478824
     @test pop_means[1] ≈ 1.0  # canary: initial population mean
-    @test ensemble_mean[end] ≈ 0.05711452036232136  # canary: depends on all sample paths
+    @test ensemble_mean[end] ≈ 0.009559601722726926  # canary: depends on all sample paths
 end
 ```
 
@@ -1386,22 +1389,23 @@ ymin, ymax = -0.6, 0.6
 
 Sigma_x = lyapd(A, C * C')
 L = cholesky(Sigma_x).L
+colors = ["c", "g", "b"]
 
-Random.seed!(42)
 ys = []
 x_scatter = []
 y_scatter = []
 for i in 1:80
+    rcolor = colors[rand(1:3)]
     x_0 = L * randn(4) # draw from N(0, Sigma_x)
     w = randn(1, T4 - 1)
     (; y) = simulate_lss(model, x_0, w)
     y = dropdims(y, dims = 1)
     push!(ys, y)
     x_scatter = [x_scatter; T0; T1; T2]
-    y_scatter = [y_scatter; y[T0 + 1]; y[T1 + 1]; y[T2 + 1]]
+    y_scatter = [y_scatter; y[T0]; y[T1]; y[T2]]
 end
 
-plot(0:(T4 - 1), ys, linewidth = 0.8, alpha = 0.5)
+plot(ys, linewidth = 0.8, alpha = 0.5)
 plot!([T0 T1 T2; T0 T1 T2], [-1 -1 -1; 1 1 1], color = :black, legend = :none)
 scatter!(x_scatter, y_scatter, color = :black, alpha = 0.5)
 plot!(ylims = (ymin, ymax), ylabel = L"y_t", xticks = [], yticks = ymin:0.2:ymax)
@@ -1417,8 +1421,8 @@ tags: [remove-cell]
     @test model.A[1, 4] ≈ 0.5
     @test (G * Sigma_x * G')[1] ≈ 0.020833333333333332
     @test Sigma_x ≈ A * Sigma_x * A' + C * C'
-    @test ys[4][7] ≈ 0.05151953935454699  # stochastic, seed-dependent
-    @test ys[end][end] ≈ 0.053020063706185686  # canary: last draw of the last sample path
+    @test ys[4][7] ≈ -0.18874443430168825  # stochastic, seed-dependent
+    @test ys[end][end] ≈ 0.150444240144424  # canary: last draw of the last sample path
 end
 ```
 

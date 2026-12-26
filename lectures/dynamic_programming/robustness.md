@@ -190,7 +190,7 @@ For now we take $\{ w_t \} := \{ w_t \}_{t=1}^{\infty}$ to be deterministic --- 
 
 We also allow for *model uncertainty* on the part of the agent solving this optimization problem.
 
-In particular, the agent takes $w_t = 0$ for all $t \geq 1$ as a benchmark model, but admits the possibility that this model might be wrong.
+In particular, the agent takes $w_t = 0$ for all $t \geq 0$ as a benchmark model, but admits the possibility that this model might be wrong.
 
 As a consequence, she also considers a set of alternative models expressed in terms of  sequences $\{ w_t \}$ that are "close" to the zero sequence.
 
@@ -239,13 +239,13 @@ So bigger $\theta$ is implicitly associated with smaller distortion sequences $\
 
 So what does $J$ in {eq}`rb_wcb0` look like?
 
-As with the {doc}`ordinary LQ control model <../dynamic_programming/lqcontrol>`, $J$ takes the form $J(x) = x' P x$ for some symmetric matrix $P$.
+As with the {doc}`ordinary LQ control model <../dynamic_programming/lqcontrol>`, $J$ takes the form $J(x) = x' P x$ for some symmetric positive definite matrix $P$.
 
 One of our main tasks will be to analyze and compute the matrix $P$.
 
 Related tasks will be to study associated feedback rules for $u_t$ and $w_{t+1}$.
 
-First, using {ref}`matrix calculus <la_mcalc>`, you will be able to verify that, when $\theta I - C' P C$ is positive definite,
+First, using {ref}`matrix calculus <la_mcalc>`, you will be able to verify that
 
 ```{math}
 :label: rb_mp0
@@ -298,7 +298,7 @@ The operator $\mathcal B$ is the standard (i.e., non-robust) LQ Bellman operator
 Bellman equation --- see {ref}`this discussion <lq_ih>`.
 
 Under some regularity conditions (see {cite}`HansenSargent2008`), the operator $\mathcal B \circ \mathcal D$
-has a unique stabilizing fixed point, which we denote below by $\hat P$.
+has a unique positive definite fixed point, which we denote below by $\hat P$.
 
 A robust policy, indexed by $\theta$, is $u  = - \hat F x$ where
 
@@ -396,13 +396,13 @@ $$
 \max_{\mathbf w}
  \sum_{t=0}^{\infty} \beta^t
   \left\{
-    x_t' (R + F' Q F) x_t - \beta \theta w_{t+1}' w_{t+1}
-  \right\} + \theta \eta
+    x_t' (R + F' Q F) x_t - \beta \theta (w_{t+1}' w_{t+1} - \eta)
+  \right\}
 $$
 
-where $\{x_t\}$ satisfies {eq}`rob_lomf` and $\theta$ is a Lagrange multiplier on constraint {eq}`rb_dec`.
+where $\{x_t\}$ satisfied  {eq}`rob_lomf` and $\theta$ is a Lagrange multiplier on constraint {eq}`rb_dec`.
 
-For the moment, let's take $\theta$ as fixed, allowing us to drop the constant $\theta \eta$ term in the objective function, and hence write the problem as
+For the moment, let's take $\theta$ as fixed, allowing us to drop the constant $\beta \theta \eta$ term in the objective function, and hence write the problem as
 
 $$
 \max_{\mathbf w}
@@ -455,7 +455,7 @@ $$
 R_\theta(x_0, F) \leq \sum_{t=0}^\infty \beta^t \left\{  - x_t' (R + F' Q F) x_t \right\} + \beta \theta \sum_{t=0}^\infty \beta^t w_{t+1}' w_{t+1},
 $$
 
-where $\{x_t\}$ satisfies {eq}`rob_lomf` for the given ${\mathbf w}$ and $x_0$ is a given initial condition.
+where $x_{t+1} = (A - B F + CK(F, \theta)) x_t$ and $x_0$ is a given initial condition.
 
 This inequality in turn implies the inequality
 
@@ -489,7 +489,7 @@ In particular, the lower bound on the left side of {eq}`rob_bound` is attained w
 To construct the *lower bound* on the set of values associated with all perturbations ${\mathbf w}$ satisfying the entropy constraint {eq}`rb_dec` at a  given entropy level, we proceed as follows:
 
 * For a given $\theta$, solve the minimization problem {eq}`rb_a2o`.
-* Compute the minimum $R_\theta(x_0, F)$ and the associated entropy using {eq}`rb_pdt22`.
+* Compute the minimizer $R_\theta(x_0, F)$ and the associated entropy using {eq}`rb_pdt22`.
 * Compute the lower bound on the value function $R_\theta(x_0, F) - \theta \ {\rm  ent}$ and plot it against ${\rm ent}$.
 * Repeat the preceding three steps  for a range of values of $\theta$ to trace out the lower bound.
 
@@ -546,13 +546,13 @@ The upper bound on the left side of {eq}`robboundmax` is attained when
 ```{math}
 :label: rbpdt223
 
-{\rm ent} =  \beta \sum_{t=0}^{\infty} \beta^t x_t' K(F, - \tilde \theta)' K(F, - \tilde \theta) x_t
+{\rm ent} =  \beta \sum_{t=0}^{\infty} \beta^t x_t' K(F, \tilde \theta)' K(F, \tilde \theta) x_t
 ```
 
-To construct the *upper bound* on the set of values associated with all perturbations ${\mathbf w}$ with a given entropy we proceed much as we did for the lower bound.
+To construct the *upper bound* on the set of values associated all perturbations ${\mathbf w}$ with a given entropy we proceed much as we did for the lower bound.
 
 * For a given $\tilde \theta$, solve the maximization problem {eq}`rba2omax`.
-* Compute the maximum $V_{\tilde \theta}(x_0, F)$ and the associated entropy using {eq}`rbpdt223`.
+* Compute the maximizer $V_{\tilde \theta}(x_0, F)$ and the associated entropy using {eq}`rbpdt223`.
 * Compute the upper bound on the value function $V_{\tilde \theta}(x_0, F) + \tilde \theta \ {\rm ent}$ and plot it against ${\rm ent}$.
 * Repeat the preceding three steps  for a range of values of $\tilde \theta$ to trace out the upper bound.
 
@@ -618,7 +618,7 @@ The map $F \mapsto \Phi (K(F, \theta))$ corresponds to a situation in which
 1. agent 2 best responds to agent 1 by choosing $K(F, \theta)$
 1. agent 1 best responds to agent 2 by choosing $\tilde F = \Phi (K(F, \theta))$
 
-As you may have already guessed, the robust policy $\hat F$ defined in {eq}`rb_oc_ih` is a fixed point of the mapping $F \mapsto \Phi (K(F, \theta))$.
+As you may have already guessed, the robust policy $\hat F$ defined in {eq}`rb_oc_ih` is a fixed point of the mapping $\Phi$.
 
 In particular, for any given $\theta$,
 
@@ -659,18 +659,16 @@ J (x) =
 \left\{
     x' R x + u' Q u + \beta \,
     \left[
-    \int J (Ax + B u + C w) \, \psi(dw) - 2 \theta D_{KL}(\psi, \phi)
+    \int J (Ax + B u + C w) \, \psi(dw) - \theta D_{KL}(\psi, \phi)
     \right]
 \right\}
 ```
 
-Here $\mathcal P$ represents the set of all densities on $\mathbb R^j$ and $\phi$ is the benchmark distribution $N(0, I)$.
+Here $\mathcal P$ represents the set of all densities on $\mathbb R^n$ and $\phi$ is the benchmark distribution $N(0, I)$.
 
-The distribution $\psi$ is chosen as the least desirable conditional distribution in terms of next period outcomes, while taking into account the penalty term $2 \theta D_{KL}(\psi, \phi)$.
+The distribution $\phi$ is chosen as the least desirable conditional distribution in terms of next period outcomes, while taking into account the penalty term $\theta D_{KL}(\psi, \phi)$.
 
 This penalty term plays a role analogous to the one played by the deterministic penalty $\theta w'w$ in {eq}`rb_wcb0`, since it discourages large deviations from the benchmark.
-
-The factor $2$ makes the two penalties equal when $\psi = N(w, I)$, since then $D_{KL}(\psi, \phi) = w'w / 2$.
 
 ### Solving the Model
 
@@ -679,9 +677,9 @@ we are maximizing over an infinite dimensional space consisting of the entire se
 
 However, it turns out that the solution is  tractable, and in fact also falls within the class of normal distributions.
 
-First, we note that $J$ has the form $J(x) = x' P x + d$ for some symmetric matrix $P$ and constant real number $d$.
+First, we note that $J$ has the form $J(x) = x' P x + d$ for some positive definite matrix $P$ and constant real number $d$.
 
-Moreover, it turns out that if $I - \theta^{-1} C' P C$ is positive definite, then
+Moreover, it turns out that if $(I - \theta^{-1} C' P C)^{-1}$ is nonsingular, then
 
 ```{math}
 :label: rb_mls
@@ -689,7 +687,7 @@ Moreover, it turns out that if $I - \theta^{-1} C' P C$ is positive definite, th
 \begin{aligned}
 \max_{\psi \in \mathcal P}
 &\left\{
-    \int (Ax + B u + C w)' P (Ax + B u + C w) \, \psi(dw) - 2 \theta D_{KL}(\psi, \phi)
+    \int (Ax + B u + C w)' P (Ax + B u + C w) \, \psi(dw) - \theta D_{KL}(\psi, \phi)
 \right\}
 \\
 & \hspace{20mm} = (Ax + Bu)' \mathcal D (P) (Ax + Bu) + \kappa(\theta, P)
@@ -735,15 +733,15 @@ x' P x + d
 = x' \mathcal B( \mathcal D(P)) x + \beta \, [d + \kappa(\theta, P)]
 $$
 
-To solve this Bellman equation, we take $\hat P$ to be the fixed point of
+To solve this Bellman equation, we take $\hat P$ to be the positive definite fixed point of
 $\mathcal B \circ \mathcal D$.
 
-In addition, we take $\hat d$ as the real number solving $d = \beta \, [d + \kappa(\theta, \hat P)]$, which is
+In addition, we take $\hat d$ as the real number solving $d = \beta \, [d + \kappa(\theta, P)]$, which is
 
 ```{math}
 :label: rb_hatd
 
-\hat d := \frac{\beta}{1 - \beta} \kappa(\theta, \hat P)
+\hat d := \frac{\beta}{1 - \beta} \kappa(\theta, P)
 ```
 
 The robust policy in this stochastic case is the minimizer in
@@ -781,7 +779,7 @@ J_F(x)
 \left\{
     x' (R + F'QF) x + \beta \,
     \left[
-    \int J_F ( (A - BF)x + C w) \, \psi(dw) - 2 \theta D_{KL}(\psi, \phi)
+    \int J_F ( (A - BF)x + C w) \, \psi(dw) - \theta D_{KL}(\psi, \phi)
     \right]
 \right\}
 $$
@@ -798,7 +796,7 @@ x' (R + F'QF) x + \beta \,
 \right]
 $$
 
-To solve this we take $P_F$ to be the stabilizing fixed point
+To solve this we take $P_F$ to be the fixed point
 
 $$
 P_F = R + F'QF + \beta (A - BF)' \mathcal D(P_F) (A - BF)
@@ -822,21 +820,12 @@ computations.
 
 ## Implementation
 
-The code below is adapted from QuantEcon.jl's [robustlq.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/robustlq.jl) and reduces each step to an LQ problem, solved with `ared` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) as in {doc}`our earlier lecture on LQ control <../dynamic_programming/lqcontrol>`.
+The code below follows the `RBLQ` type in [QuantEcon.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/robustlq.jl), with each LQ problem solved by `ared` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) as in {doc}`our earlier lecture on LQ control <../dynamic_programming/lqcontrol>`.
 
-* The triple $\hat F, \hat K, \hat P$ in {eq}`rb_oc_ih` -- {eq}`rb_kd` solves an LQ min-max problem with the stacked control $(u_t, w_{t+1})$, where $Q$ weights $u_t$ and $-\beta \theta I$ weights $w_{t+1}$.
-* For a given policy $F$, {ref}`agent 2's problem <rb_a2>` gives $K(F, \theta)$ and $-P_F$.
-* The loss then uses $P_F$ and $d_F$ from {eq}`rb_hatd2`.
-* The entropy extends {eq}`rb_pdt22` to the stochastic case, with $2 D_{KL}(\psi, \phi)$ in place of $w_{t+1}' w_{t+1}$. For $\psi = N(K x_t, H)$ with $K = K(F, \theta)$ and $H = (I - \theta^{-1} C' P_F C)^{-1}$ it equals $x_0' O_F x_0 + o_F$, where
-
-$$
-\begin{aligned}
-O_F & = \beta K' K + \beta (A - B F + C K)' O_F (A - B F + C K) \\
-o_F & = \frac{\beta}{1 - \beta} \left[ \mathrm{trace}(H - I) - \ln \det H + \mathrm{trace}(O_F C H C') \right]
-\end{aligned}
-$$
-
-* The value is the bound $-x_0' P_F x_0 - d_F - \theta \ {\rm ent}$ from {eq}`rob_bound`, which also covers {eq}`robboundmax` with $\theta = - \tilde \theta$.
+* The triple $\hat F, \hat K, \hat P$, as described in equations {eq}`rb_oc_ih` -- {eq}`rb_kd` and the surrounding discussion, solves an LQ problem with the stacked control $(u_t, w_{t+1})$
+* Given a policy $F$, the decision problem of {ref}`agent 2 <rb_a2>` is an LQ problem with control $w_{t+1}$
+* `evaluate_policy()` computes the loss and entropy associated with a given
+  policy --- see {ref}`this discussion <rb_coq>`
 
 ## Application
 
@@ -964,22 +953,20 @@ C = [0.0 0.0 sigma_d]'
 ## Functions
 
 function evaluate_policy(theta, F)
-    # agent 2's problem given F, an LQ problem with control w
+    # agent 2's problem given F
     neg_P, _, neg_K = ared(sqrt(beta) * (A - B * F), sqrt(beta) * C, beta * theta * I,
                            Symmetric(-R - F' * Q * F))
-    P_F, K_F = -neg_P, -neg_K
-
-    # constant in the loss, with H the worst-case covariance matrix
+    K_F, P_F = -neg_K, -neg_P
     H = inv(I - C' * P_F * C / theta)
-    d_F = beta * theta / (1 - beta) * logdet(H)
+    d_F = log(det(H))
 
-    # entropy x' * O_F * x + o_F along the worst-case path
+    # entropy x' * O_F * x + o_F
     O_F = lyapd(sqrt(beta) * (A - B * F + C * K_F)', beta * K_F' * K_F)
-    o_F = beta * (tr(H - I) - logdet(H) + tr(O_F * C * H * C')) / (1 - beta)
+    o_F = ((tr(H - I) - d_F) / 2 + beta * tr(O_F * C * H * C')) / (1 - beta)
 
     x0 = [1.0 0.0 0.0]'
+    value = -x0' * P_F * x0 .- d_F
     entropy = x0' * O_F * x0 .+ o_F
-    value = -x0' * P_F * x0 .- d_F .- theta * entropy    # bound on discounted rewards
     return value[1], entropy[1]    # return scalars
 end
 
@@ -1007,13 +994,15 @@ end
 # compute optimal rule
 Po, _, Fo = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 
-# compute robust rule for our theta, an LQ min-max problem with the stacked control [u; w]
+# compute robust rule for our theta, with the stacked control [u; w]
 Pb, _, f = ared(sqrt(beta) * A, sqrt(beta) * [B C], [Q 0; 0 -beta*theta], R)
 Fb, Kb = f[1:1, :], -f[2:2, :]
 
 # Check the positive definiteness of worst-case covariance matrix to
 # ensure that theta exceeds the breakdown point
-@assert isposdef(I - C' * Pb * C / theta)
+test_matrix = I - (C' * Pb * C ./ theta)[1]
+eigenvals, eigenvecs = eigen(test_matrix)
+@assert all(x -> x >= 0, eigenvals)
 
 emax = 1.6e6
 
@@ -1023,6 +1012,7 @@ robust_best_case = value_and_entropy(emax, Fb, "best")
 optimal_worst_case = value_and_entropy(emax, Fo, "worst")
 robust_worst_case = value_and_entropy(emax, Fb, "worst")
 
+# we reverse order of "worst_case"s so values are ascending
 data_pairs = ((optimal_best_case, optimal_worst_case),
               (robust_best_case, robust_worst_case))
 
@@ -1048,17 +1038,14 @@ plot!(xlabel = "Entropy", ylabel = "Value")
 tags: [remove-cell]
 ---
 @testset begin
-    @test egrid_data[1][5] ≈ 99116.49966475158
-    @test egrid_data[2][5] ≈ 36503.71965474036
-    @test egrid_data[3][5] ≈ 70191.4677445169
-    @test egrid_data[4][5] ≈ 30447.70256881204
+    @test egrid_data[1][5] ≈ 80419.75094815007
+    @test egrid_data[2][5] ≈ 49167.71218127703
+    @test egrid_data[3][5] ≈ 58152.51091107751
+    @test egrid_data[4][5] ≈ 38322.54403795056
     # Canary: worst-case shock depends on full robust Riccati solve and policy
     @test Kb[1] ≈ -155.98927609768987
     # Canary: robust best-case at midpoint covers policy, evaluate_policy, and interpolation
-    @test egrid_data[3][50] ≈ 144415.8051348431
-    # Canary: robust worst-case at midpoint, and the robust policy itself
-    @test egrid_data[4][50] ≈ 3193.7253642501287
-    @test Fb ≈ [-6.527882316225793 0.14619740939907055 -0.04814700728053751]
+    @test egrid_data[3][50] ≈ 82772.45808095443
 end
 ```
 

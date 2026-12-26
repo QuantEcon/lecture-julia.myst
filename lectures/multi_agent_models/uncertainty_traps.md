@@ -33,7 +33,7 @@ The model features self-reinforcing uncertainty that has big impacts on economic
 In the model,
 
 * Fundamentals  vary stochastically and are not fully observable.
-* Entrepreneurs can be active or inactive, and only active entrepreneurs produce.
+* At any moment there are both active and inactive entrepreneurs; only active entrepreneurs produce.
 * Agents -- active and inactive entrepreneurs --  have beliefs about the fundamentals expressed as probability distributions.
 * Greater uncertainty means greater dispersions of these distributions.
 * Entrepreneurs are risk averse and hence less inclined to be active  when uncertainty is high.
@@ -240,17 +240,17 @@ using DataFrames, LaTeXStrings, Plots
 ```
 
 ```{code-cell} julia
-function UncertaintyTrapEcon(; a = 1.5,             # risk aversion
-                             gamma_x = 0.5,        # production shock precision
-                             rho = 0.99,           # correlation coefficient for theta
-                             sigma_theta = 0.5,    # standard dev. of theta shock
-                             num_firms = 100,      # number of firms
-                             sigma_F = 1.5,        # standard dev. of fixed costs
-                             c = -420.0,           # external opportunity cost
-                             mu_init = 0.0,        # initial value for mu
-                             gamma_init = 4.0,     # initial value for gamma
-                             theta_init = 0.0,     # initial value for theta
-                             sigma_x = sqrt(1 / gamma_x)) # standard dev. of production shock
+function uncertainty_trap_econ(; a = 1.5,             # risk aversion
+                               gamma_x = 0.5,       # production shock precision
+                               rho = 0.99,          # correlation coefficient for theta
+                               sigma_theta = 0.5,   # standard dev. of theta shock
+                               num_firms = 100,     # number of firms
+                               sigma_F = 1.5,       # standard dev. of fixed costs
+                               c = -420.0,          # external opportunity cost
+                               mu_init = 0.0,       # initial value for mu
+                               gamma_init = 4.0,    # initial value for gamma
+                               theta_init = 0.0,    # initial value for theta
+                               sigma_x = sqrt(1 / gamma_x)) # standard dev. of shock
     (; a, gamma_x, rho, sigma_theta, num_firms, sigma_F, c, mu_init, gamma_init,
      theta_init, sigma_x)
 end
@@ -319,7 +319,7 @@ $$
 
 Modulo randomness, replicate the simulation figures shown above
 
-* Use the parameter values listed as defaults in the function UncertaintyTrapEcon.
+* Use the parameter values listed as defaults in the function `uncertainty_trap_econ`.
 
 ## Solutions
 
@@ -366,7 +366,7 @@ $\gamma_{t+1}$ against $\gamma_t$ on a 45 degree diagram for
 different values of $M$
 
 ```{code-cell} julia
-econ = UncertaintyTrapEcon()
+econ = uncertainty_trap_econ()
 (; rho, sigma_theta, gamma_x) = econ # simplify names
 
 # grid for gamma and gamma_{t+1}
@@ -421,7 +421,7 @@ function simulate(uc, capT = 2_000)
     function gen_aggregates(gamma, mu, theta)
         F_vals = sigma_F * randn(num_firms)
         M = sum(psi.(Ref(gamma), Ref(mu), F_vals) .> 0) # counts number of active firms
-        if M > 0 # there is an active firm
+        if any(psi(gamma, mu, f) > 0 for f in F_vals) # there is an active firm
             x_vals = theta .+ sigma_x * randn(M)
             X = mean(x_vals)
         else
@@ -467,7 +467,8 @@ df = simulate(econ)
 
 plot(eachindex(df.mu), df.mu, lw = 2, label = L"\mu")
 plot!(eachindex(df.theta), df.theta, lw = 2, label = L"\theta")
-plot!(xlabel = L"t", legend_title = "Variable", legend = :bottomright)
+plot!(xlabel = L"x", ylabel = L"y", legend_title = "Variable",
+      legend = :bottomright)
 ```
 
 Now let's plot the whole thing together

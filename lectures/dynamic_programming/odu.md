@@ -67,7 +67,6 @@ At time $t$, our worker either
 The wage sequence $\{W_t\}$ is iid and generated from known density $h$.
 
 The worker aims to maximize the expected discounted sum of earnings $\mathbb{E} \sum_{t=0}^{\infty} \beta^t y_t$.
-
 The function $V$ satisfies the recursion
 
 ```{math}
@@ -96,7 +95,7 @@ The worker knows there are two possible distributions $F$ and $G$ --- with densi
 At the start of time, "nature" selects $h$ to be either $f$ or
 $g$ --- the wage distribution from which the entire sequence $\{W_t\}$ will be drawn.
 
-This choice is not observed by the worker, who puts prior probability $\pi_{-1}$ on $f$ being chosen.
+This choice is not observed by the worker, who puts prior probability $\pi_0$ on $f$ being chosen.
 
 Update rule: worker's time $t$ estimate of the distribution is $\pi_t f + (1 - \pi_t) g$, where $\pi_t$ updates via
 
@@ -219,10 +218,10 @@ The code is as follows.
 
 (odu_vfi_code)=
 ```{code-cell} julia
-function SearchProblem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
-                       G_a = 3, G_b = 1.2, w_max = 2.0,
-                       w_grid_size = 40, pi_grid_size = 40,
-                       pi_min = 1e-3, quad_size = 21)
+function search_problem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
+                        G_a = 3, G_b = 1.2, w_max = 2.0,
+                        w_grid_size = 40, pi_grid_size = 40,
+                        pi_min = 1e-3, quad_size = 21)
     F = Beta(F_a, F_b)
     G = Beta(G_a, G_b)
 
@@ -287,7 +286,7 @@ function res_wage_operator(phi, p)
 end
 ```
 
-The function `SearchProblem` constructs a named tuple of parameters and distributions needed to compute optimal actions.
+The function `search_problem` constructs a named tuple of parameters and distributions needed to compute optimal actions.
 
 The Bellman operator is implemented as the method `T(v, p)`, returning `(; v, policy)`.
 
@@ -301,7 +300,7 @@ Here's the value function:
 
 ```{code-cell} julia
 # Set up the problem and initial guess, solve by VFI
-sp = SearchProblem(; w_grid_size = 100, pi_grid_size = 100)
+sp = search_problem(; w_grid_size = 100, pi_grid_size = 100)
 v_init = fill(sp.c / (1 - sp.beta), sp.n_w, sp.n_pi)
 prob = NonlinearProblem((v, p) -> T(v, p).v .- v, v_init, sp)
 sol = solve(prob, FixedPointAccelerationJL(; m = 5); abstol = 1e-8)
@@ -387,7 +386,7 @@ We will use iteration with an operator that has the same contraction rate as the
 * one dimensional rather than two dimensional
 * no maximization step
 
-As a consequence, the algorithm is much faster than VFI.
+As a consequence, the algorithm is orders of magnitude faster than VFI.
 
 This section illustrates the point that when it comes to programming, a bit of
 mathematical analysis goes a long way.
@@ -548,7 +547,7 @@ a guess of the reservation wage function. You should find that the run
 time is much shorter than that of the value function approach above.
 
 ```{code-cell} julia
-sp = SearchProblem(pi_grid_size = 50)
+sp = search_problem(pi_grid_size = 50)
 
 phi_init = ones(sp.n_pi)
 prob = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x, phi_init, sp)
@@ -579,10 +578,10 @@ tags: [remove-cell]
 
     # Non-uniform F regression: quadrature weights and swap symmetry
     let
-        sp_fg = SearchProblem(; F_a = 2, F_b = 4, G_a = 3, G_b = 1.2,
-                              w_grid_size = 20, pi_grid_size = 25)
-        sp_gf = SearchProblem(; F_a = 3, F_b = 1.2, G_a = 2, G_b = 4,
-                              w_grid_size = 20, pi_grid_size = 25)
+        sp_fg = search_problem(; F_a = 2, F_b = 4, G_a = 3, G_b = 1.2,
+                               w_grid_size = 20, pi_grid_size = 25)
+        sp_gf = search_problem(; F_a = 3, F_b = 1.2, G_a = 2, G_b = 4,
+                               w_grid_size = 20, pi_grid_size = 25)
         mass_f = dot(sp_fg.quad_weights, sp_fg.f.(sp_fg.quad_nodes))
         @test sum(sp_fg.quad_weights) ≈ sp_fg.w_max
         @test mass_f ≈ 1.0 atol = 1e-3
@@ -624,7 +623,7 @@ The code below simulates the effect of this regime change.
 Random.seed!(42)
 
 # Set up model and compute the function w_bar
-sp = SearchProblem(pi_grid_size = 50, F_a = 1, F_b = 1)
+sp = search_problem(pi_grid_size = 50, F_a = 1, F_b = 1)
 phi_init = ones(sp.n_pi)
 prob = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x, phi_init, sp)
 sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-10)
@@ -660,7 +659,7 @@ agent_indices = collect(1:num_agents)
 agents = [Agent() for i in 1:num_agents]
 sim_length = 600
 H = sp.G                 # Start with distribution G
-change_date = 200        # first period with distribution F
+change_date = 200        # Change to F after this many periods
 unempl_rate = zeros(sim_length)
 
 for i in 1:sim_length

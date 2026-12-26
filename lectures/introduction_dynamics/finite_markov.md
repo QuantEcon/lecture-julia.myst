@@ -326,6 +326,7 @@ all  ways this can happen and sum their probabilities.
 
 Rewriting this statement in terms of  marginal and conditional probabilities gives.
 
+(mc_fdd)=
 $$
 \psi_{t+1}(y) = \sum_{x \in S} P(x,y) \psi_t(x)
 $$
@@ -434,6 +435,8 @@ Let $\psi$ be the current *cross-sectional* distribution over $\{ 1, 2 \}$.
 
 The cross-sectional distribution records the fractions of workers employed and unemployed at a given moment.
 
+The same distribution also describes the fractions of  a particular worker's career spent being employed and unemployed, respectively.
+
 
 ## {index}`Irreducibility and Aperiodicity <single: Irreducibility and Aperiodicity>`
 
@@ -449,7 +452,7 @@ Let's see what they're about.
 ### Helper functions
 
 Before turning to irreducibility and aperiodicity, let's collect a few helper functions that operate directly on the transition matrix.
-We rely on [Graphs.jl](https://github.com/JuliaGraphs/Graphs.jl) to expose connectivity.  See [here](https://github.com/QuantEcon/QuantEcon.jl/tree/master/src/markov) for `QuantEcon.jl`'s implementation.
+We rely on [Graphs.jl](https://github.com/JuliaGraphs/Graphs.jl) to expose connectivity, periodicity, and stationary distributions.  See [here](https://github.com/QuantEcon/QuantEcon.jl/tree/master/src/markov) for `QuantEcon.jl`'s implementation.
 
 ```{code-cell} julia
 function transition_graph(P)
@@ -486,13 +489,9 @@ function state_period(P, state; max_iter = 200)
 end
 
 function period(P; max_iter = 200)
-    n = size(P, 1)
     p = 1
-    for s in 1:n
-        d = state_period(P, s; max_iter = max_iter)
-        if d > 0  # skip states that never return
-            p = lcm(p, d)
-        end
+    for class in attracting_components(transition_graph(P)) # recurrent classes
+        p = lcm(p, state_period(P, first(class); max_iter = max_iter))
     end
     return p
 end
@@ -501,7 +500,7 @@ is_aperiodic(P) = period(P) == 1
 
 function stationary_distributions(P)
     ev = eigen(Matrix{Float64}(P'))
-    idxs = findall(x -> isapprox(x, 1), ev.values)
+    idxs = findall(λ -> isapprox(λ, 1), ev.values)
     dists = Vector{Vector{Float64}}()
     for idx in idxs
         v = real.(ev.vectors[:, idx])
@@ -512,14 +511,14 @@ end
 ```
 `transition_graph` converts a transition matrix into a `DiGraph` so that we can use graph connectivity tools; Graphs.jl does not ship a dedicated helper for stochastic matrices, but the conversion is just adding directed edges wherever $P_{ij} > 0$.
 The `state_period` routine returns the greatest common divisor of all return times to a given state (computed up to `max_iter`), mirroring the definition in, e.g., the [periodicity entry on Wikipedia](https://en.wikipedia.org/wiki/Markov_chain#Properties).
-By default the period calculation searches up to `max_iter = 200` steps; increase it if your chain has long cycles.
+By default the period calculation searches up to `max_iter = 200` steps; increase it if your chain mixes slowly.
 
 ### Irreducibility
 
 Let $P$ be a fixed stochastic matrix.
 
 Two states $x$ and $y$ are said to **communicate** with each other if
-there exist nonnegative integers $j$ and $k$ such that
+there exist positive integers $j$ and $k$ such that
 
 $$
 P^j(x, y) > 0
@@ -730,11 +729,18 @@ Mathematically, a stationary distribution is a fixed point of $P$ when $P$ is th
 
 (We are assuming here that the state space $S$ is finite; if not more assumptions are required)
 
-For a proof of this result you can apply [Brouwer's fixed point theorem](https://en.wikipedia.org/wiki/Brouwer_fixed-point_theorem), or see [EDTC](http://johnstachurski.net/edtc.html), theorem 4.3.2.
+For a proof of this result you can apply [Brouwer's fixed point theorem](https://en.wikipedia.org/wiki/Brouwer_fixed-point_theorem), or see [EDTC](http://johnstachurski.net/edtc.html), theorem 4.3.5.
 
 There may in fact be many stationary distributions corresponding to a given stochastic matrix $P$.
 
 * For example, if $P$ is the identity matrix, then all distributions are stationary.
+
+Since stationary distributions are long run equilibria, to get uniqueness we require that initial conditions are not infinitely persistent.
+
+Infinite persistence of initial conditions occurs if certain regions of the
+state space cannot be accessed from other regions, which is the opposite of irreducibility.
+
+This gives some intuition for the following fundamental theorem.
 
 (mc_conv_thm)=
 **Theorem.** If $P$ is both aperiodic and irreducible, then
@@ -742,7 +748,7 @@ There may in fact be many stationary distributions corresponding to a given stoc
 1. $P$ has exactly one stationary distribution $\psi^*$.
 1. For any initial distribution $\psi_0$, we have $\| \psi_0 P^t - \psi^* \| \to 0$ as $t \to \infty$.
 
-For a proof, see, for example, theorems 5.2 and 5.3 of {cite}`haggstrom2002finite`.
+For a proof, see, for example, theorem 5.2 of {cite}`haggstrom2002finite`.
 
 (Note that part 1 of the theorem requires only irreducibility, whereas part 2
 requires both irreducibility and aperiodicity)
@@ -870,11 +876,11 @@ end
 Here
 
 * $P$ is the stochastic matrix for recession and growth {ref}`considered above <mc_eg2>`
-* The leftmost red dot is an arbitrarily chosen initial probability distribution  $\psi$, represented as a vector in $\mathbb R^3$
+* The highest red dot is an arbitrarily chosen initial probability distribution  $\psi$, represented as a vector in $\mathbb R^3$
 * The other red dots are the distributions $\psi P^t$ for $t = 1, 2, \ldots$
 * The black dot is $\psi^*$
 
-You might like to try experimenting with different initial conditions.
+The code for the figure can be found [here](https://github.com/QuantEcon/QuantEcon.lectures.code/blob/master/finite_markov/mc_convergence_plot.jl) --- you might like to try experimenting with different initial conditions.
 
 (ergodicity)=
 ## {index}`Ergodicity <single: Ergodicity>`
@@ -1046,7 +1052,7 @@ In other words, if $\{X_t\}$ represents the Markov chain for
 employment, then $\bar X_m \to p$ as $m \to \infty$, where
 
 $$
-\bar X_m := \frac{1}{m} \sum_{t = 0}^{m-1} \mathbf{1}\{X_t = 1\}
+\bar X_m := \frac{1}{m} \sum_{t = 1}^m \mathbf{1}\{X_t = 1\}
 $$
 
 Your exercise is to illustrate this convergence.
@@ -1174,7 +1180,6 @@ Compute the fraction of time that the worker spends unemployed, and compare it
 to the stationary probability.
 
 ```{code-cell} julia
-Random.seed!(42) # For reproducibility
 alpha = 0.1 # probability of getting hired
 beta = 0.1 # probability of getting fired
 N = 10_000

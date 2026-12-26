@@ -78,7 +78,7 @@ The smaller is $\beta$, the more the worker discounts future utility relative to
 
 The variable  $Y_t$ is income, equal to
 
-* his wage when employed
+* his wage $W_t$ when employed
 * unemployment compensation $c$ when unemployed
 
 ### A Trade Off
@@ -125,7 +125,7 @@ V(w)
     \right\}
 ```
 
-for every possible $w$ in $w_1, \ldots, w_n$.
+for every possible $w_i$  in $w_1, \ldots, w_n$.
 
 This important equation is a version of the **Bellman equation**, which is
 ubiquitous in economic dynamics and other fields involving planning over time.
@@ -307,6 +307,10 @@ tags: [remove-cell]
 using Test
 ```
 
+```{code-cell} julia
+
+```
+
 Here's the distribution of wage offers we'll work with
 
 ```{code-cell} julia
@@ -336,6 +340,8 @@ E_w_2 = dot(p, w .^ 2) - E_w^2 # variance
 
 To implement our algorithm, let's have a look at the sequence of approximate value functions that
 this fixed point algorithm generates.
+
+Default parameter values are embedded in the function.
 
 Our initial guess $v$ is the value of accepting at every given wage
 
@@ -374,20 +380,20 @@ function compute_reservation_wage_direct(params;
     (; c, beta, w, p) = params
 
     # create a closure for the T operator
-    T(v) = max.(w / (1 - beta), c + beta * dot(v, p)) # fixing the parameter values
+    T(v) = max.(w / (1 - beta), c + beta * dot(v, p)) # (5) fixing the parameter values
 
     v = copy(v_iv) # copy to prevent v_iv modification
     v_next = similar(v)
     i = 0
     error = Inf
     while i < max_iter && error > tol
-        v_next .= T(v)
+        v_next .= T(v) # (4)
         error = norm(v_next - v)
         i += 1
         v .= v_next  # copy contents into v
     end
     # now compute the reservation wage
-    return (1 - beta) * (c + beta * dot(v, p))
+    return (1 - beta) * (c + beta * dot(v, p)) # (2)
 end
 ```
 
@@ -417,7 +423,7 @@ function compute_reservation_wage(params;
     prob = NonlinearProblem((v, params) -> T(v, params) .- v, v_iv, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    return (1 - beta) * (c + beta * dot(sol.u, p))
+    return (1 - beta) * (c + beta * dot(sol.u, p)) # (3)
 end
 ```
 
@@ -574,7 +580,7 @@ Once again, one can use the Banach contraction mapping theorem to show that this
 
 The big difference here, however, is that we're iterating on a single number, rather than an $n$-vector.
 
-As before, rather than coding this iteration by hand, we use a package to solve $T_{\psi}(\psi) - \psi = 0$ directly
+Here's an implementation:
 
 ```{code-cell} julia
 T_psi(psi, params) = params.c + params.beta * dot(
@@ -589,14 +595,16 @@ function compute_reservation_wage_psi(params;
                             psi_iv, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    return (1 - params.beta) * sol.u
+    return (1 - params.beta) * sol.u # (2)
 end
 compute_reservation_wage_psi(mccall_model())
 ```
 
 You can use this code to solve the exercise below.
 
-Another option is to solve the same equation with a bracketing method
+Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
+
+This is possible in this particular case because we have reduced the problem to one dimension, so a bracketing method can be used.
 
 ```{code-cell} julia
 function compute_reservation_wage_psi2(params; alg = ModAB(),
@@ -607,7 +615,7 @@ function compute_reservation_wage_psi2(params; alg = ModAB(),
                                     span, params)
     sol = solve(prob, alg; abstol, maxiters)
     successful_retcode(sol) || error("Failed to converge")
-    return (1 - beta) * sol.u
+    return (1 - beta) * sol.u # (2)
 end
 compute_reservation_wage_psi2(mccall_model())
 ```

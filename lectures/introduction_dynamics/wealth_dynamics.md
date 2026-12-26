@@ -252,8 +252,11 @@ L = similar(v) # preallocate of same type, size
 @btime lorenz!($L, $v);
 ```
 
-Depending on your system, this may only be slightly faster, but it has no allocations.
+Depending on your system, this should be perhaps twice as fast but have no allocations.
 
+On the other hand, if we use a smaller vector such as `n=1000` above, then the performance difference is much smaller - perhaps only 30% improvement.
+
+Furthermore, this benefit is only felt if we are reusing the same `L` in repeated calls.  If we need to allocate (e.g. a `L = similar(v)`) each time, then there is no benefit.
 % ```{code-cell} julia
 % n = 1000
 % a = 2
@@ -346,15 +349,15 @@ function wealth_dynamics_model(; # all named arguments
                                c_r = 0.05, # rate of return parameter
                                mu_r = 0.1, # rate of return parameter
                                sigma_r = 0.5, # rate of return parameter
-                               a = 0.5, # persistent state parameter
-                               b = 0.0, # persistent state parameter
+                               a = 0.5, # aggregate shock parameter
+                               b = 0.0, # aggregate shock parameter
                                sigma_z = 0.1)
     z_mean = b / (1 - a)
     z_var = sigma_z^2 / (1 - a^2)
     exp_z_mean = exp(z_mean + z_var / 2)
     R_mean = c_r * exp_z_mean + exp(mu_r + sigma_r^2 / 2)
     y_mean = c_y * exp_z_mean + exp(mu_y + sigma_y^2 / 2)
-    alpha = R_mean * s_0 # wealth does not diverge if alpha < 1
+    alpha = R_mean * s_0
 
     # Distributions
     z_stationary_dist = Normal(z_mean, sqrt(z_var))
@@ -366,7 +369,7 @@ end
 
 ## Simulating Wealth Dynamics
 
-To implement this process, we will write a function which simulates an entire path for an agent.
+To implement this process, we will write a function which simulates an entire path for an agent or the wealth distribution.
 
 The `p` argument is a named-tuple or struct consistent with the `wealth_dynamics_model` function above.
 
@@ -400,7 +403,7 @@ z_0 = rand(p.z_stationary_dist)
 T = 200
 w, z = simulate_wealth_dynamics(y_0, z_0, T, p)
 
-plot(0:T, w, title = "Wealth simulation", xlabel = "t", label = L"w(t)")
+plot(w, title = "Wealth simulation", xlabel = "t", label = L"w(t)")
 ```
 
 Notice the large spikes in wealth over time.
@@ -413,7 +416,7 @@ Let's look at how inequality varies with returns on financial assets
 
 The code above could be used to simulate a number of different households, but it would be relatively slow if the number of households becomes large.
 
-We can replace the check on `w >= w_hat` with the [ternary operator](https://docs.julialang.org/en/v1/manual/control-flow/#man-conditional-evaluation).
+One change which will help with efficiency is to replace the check on `w >= w_hat` with the [ternary operator](https://docs.julialang.org/en/v1/manual/control-flow/#man-conditional-evaluation).
 
 The syntax is `a ? b : c` where if the expression `a` is true it returns the evaluation of expression `b`, and it returns `c` if false.
 
@@ -470,9 +473,10 @@ function simulate_panel(N, T, p)
 end
 ```
 
-We have used a loop with a few modifications.  To summarize, we have
+We have used a loop with a few modifications to help with efficiency.  To summarize, we have
+  - replaced the `if` with the ternary interface
   - preallocated a `zp, wp, R` to store intermediate values for the calculations.
-  - copied `wp, zp` into `w, z` to step forward each period rather than saving all of the simulation paths.  This is sufficient since we will only plot statistics of the terminal distribution rather than in the transition.
+  - swapped the `w, z` and `wp, zp` to step forward each period rather than saving all of the simulation paths.  This is sufficient since we will only plot statistics of the terminal distribution rather than in the transition.
   - annotated the inner loop with the `@inbounds` macro, which skips bounds checking.  This is discussed in more detail below.
 
 To use this function, we pass in parameters and can access the resulting wealth distribution and inequality measures.
@@ -505,7 +509,7 @@ The code below simulates the wealth distribution, Lorenz curve, and gini for mul
 
 ```{code-cell} julia
 Random.seed!(42)
-mu_r_vals = [0.0, 0.025, 0.05]
+mu_r_vals = range(0.0, 0.075, 5)
 results = map(mu_r -> simulate_panel(N, T, wealth_dynamics_model(; mu_r)),
               mu_r_vals);
 ```
@@ -535,19 +539,19 @@ tags: [remove-cell]
 ---
 @testset "Inequality vs mu_r" begin
     @test ginis[1] ≈ 0.46200813479639036
-    @test ginis[end] ≈ 0.5685142669585054
+    @test ginis[end] ≈ 0.6515290417066548
     @test issorted(ginis) # inequality increases with mu_r
 end
 ```
 
-Once again, we see that inequality increases as returns on financial income rise.
+Once again, we see that inequality increases as returns on financial income rise, and the relationship is roughly linear.
 
 Let's finish this section by investigating what happens when we change the
 volatility term $\sigma_r$ in financial returns.
 
 ```{code-cell} julia
 Random.seed!(42)
-sigma_r_vals = [0.35, 0.45, 0.52]
+sigma_r_vals = range(0.35, 0.53, 5)
 results = map(sigma_r -> simulate_panel(N, T, wealth_dynamics_model(; sigma_r)),
               sigma_r_vals);
 plt = plot(results[1].F, results[1].F, label = "equality", legend = :topleft,
@@ -570,24 +574,27 @@ tags: [remove-cell]
 ---
 @testset "Inequality vs sigma_r" begin
     @test ginis[1] ≈ 0.40587075776236364
-    @test ginis[end] ≈ 0.8055874779082642
+    @test ginis[end] ≈ 0.9663881383349857
     @test issorted(ginis) # inequality increases with sigma_r
 end
 ```
 
-Similarly, the Gini coefficient shows that greater volatility increases inequality.
+Similarly, the Gini coefficient shows that greater volatility increases inequality and approaches a Gini of 1 (i.e., perfect inequality) as the volatility increases where a $\sigma_r \approx 0.53$ is close to the maximum value fixing the other parameters at their default values.
 
-### Loops and Vectorization
+In this case, the divergence occurs as the $\alpha < 1$ condition begins to fail because high volatility increases mean rate of return, leading to explosive savings behavior.
+
+### Parallelization and Vectorization
 
 Note that the simulation above is written in a loop rather than vectorized in a Matlab or Python style.  Loops are perfectly fine, and often have higher-performance, in Julia and other compiled languages.
 
 One advantage of loops in these cases is that it can exploit different sorts of parallelization and is amenable to compiler optimizations.
 
 ```{admonition} Caution with loop optimizations
-The `@inbounds` macro can give a small increase in speed but is not essential otherwise.  Only use it after ensuring correctness of your methods without it.  By skipping bounds checking you may corrupt memory and crash Julia if there are bugs in your code - whereas otherwise it would simply report back an error to help with debugging. 
+The `@inbounds` and other macros can be useful but can lead to subtle bugs - so only use after ensuring correctness of your methods without the accelerations.  In addition, by skipping bounds checking you may corrupt memory and crash Julia if there are bugs in your code - whereas otherwise it would simply report back an error to help with debugging. 
 ```
+The `@inbounds` macro ignores bounds checking to gain a few percent increase in speed but is not essential otherwise.
 
-To see the comparison to a vectorized approach in the style of matlab or numpy,
+Finally, to see the comparison to a vectorized approach in the style of matlab or numpy,
     
 ```{code-cell} julia
 function step_wealth_vectorized(w, z, p)
@@ -622,8 +629,133 @@ We can then compare the performance of these versions.
 ```{code-cell} julia
 N = 100_000
 T = 200
-@btime simulate_panel($N, $T, $p)
-@btime simulate_panel_vectorized($N, $T, $p);
+@btime simulate_panel(N, T, $p)
+@btime simulate_panel_vectorized(N, T, $p);
 ```
 
-The results displayed above are done with the server compiling these notes, and may not be representative.
+The results displayed above are done with the server compiling these notes, and may not be representative.  The performance will depend on the availability of [SIMD](https://en.wikipedia.org/wiki/Single_instruction,_multiple_data) and [AVX512](https://en.wikipedia.org/wiki/AVX-512) on your processor.
+
+% # DECIDED AGAINST INCLUSION AFTER SEEING PERFORMANCE OF LOOPVECTORIZATION VERSION
+%
+% ### (Premature) Performance Optimizations of the Simulation
+% Before asking how we can make our simulations faster, we should ask whether it is already fast enough for our needs - which it seems to be in this case for the above figures.
+%
+% That said, lets consider if we had a compelling need to handle much larger panels or variations on simulating for many more parameters.
+%
+% First, a vectorized version of our original code is
+%
+% ```{code-cell} julia
+% function step_wealth(w, z, params)
+%     N = length(w) # panel size
+%     (; w_hat, s_0, c_y, mu_y, sigma_y, c_r, mu_r, sigma_r, a, b, sigma_z) = params
+%     zp = a * z .+ b .+ sigma_z * randn(N) # vectorized
+%     y = c_y * exp.(zp) .+ exp.(mu_y .+ sigma_y * randn(N))
+%
+%     # return set to zero if no savings, simplifies vectorization
+%     R = (w .> w_hat) .* (c_r * exp.(zp) .+ exp.(mu_r .+ sigma_r * randn(N)))
+%     wp = y .+ s_0 * R .* w # note R = 0 if not saving since w < w_hat
+%     return wp, zp
+% end
+% function simulate_panel(N, T, params)
+%     y_0 = params.y_mean * ones(N) # start at the mean
+%     z_0 = rand(params.z_stationary_dist, N)
+%
+%     # iterate forward from initial condition
+%     w = y_0 # start at mean of income process
+%     z = z_0
+%     for t in 1:T
+%         w, z = step_wealth(w, z, params) # steps forward, discarding results
+%     end
+%     sort!(w) # sorts the wealth so we can calculate gini/lorenz
+%     F, L = lorenz(w)
+%     return (; w, F, L, gini = gini(w))
+% end
+% ```
+%
+% Minimizing allocations and doing calculations in-place can lead to faster code - though usually in the case of {doc}`numerical methods for linear algebra <../tools_and_techniques/numerical_linear_algebra>` and  In {doc}`iterative methods  <../tools_and_techniques/iterative_methods_sparsity>`.
+%
+% Example operations for this are the in-place versions of existing functions (e.g., `lmul!(v, 2.0)` for inplace scalar multiplication or `mul!(y, A, x)` for inplace matrix-multiplication).
+%
+% Using these operations, we can carefully rewrite our functions to be in-place and modify `w` and `z` rather than return new vectors each time.
+%
+% In addition, a standard trick is to pass in a pre-allocated buffer which is replaced in each iteration, which we provide for the `y` and `R`.
+%
+% ```{code-cell} julia
+% function step_wealth!(w, z, y, R, params)
+%     N = length(w) # panel size
+%     (; w_hat, s_0, c_y, mu_y, sigma_y, c_r, mu_r, sigma_r, a, b, sigma_z) = params
+%
+%     # Splitting up old: zp = a*z .+ b .+ sigma_z * randn(N) # vectorized
+%     shock_z = randn(N)
+%     lmul!(sigma_z, shock_z) # sigma_z * randn(N)
+%     shock_z .+= b # b .+ sigma_z * randn(N)
+%     lmul!(a, z) # a*z
+%     z .+= shock_z # zp = a*z .+ b .+ sigma_z * randn(N)
+%
+%     # Splitting up old: y = c_y*exp.(zp) .+ exp.(mu_y .+ sigma_y*randn(N))
+%     exp_zp = exp.(z)
+%     copy!(y, exp_zp) # y = exp.(zp)
+%     lmul!(c_y, y) # y = c_y*exp.(zp)
+%     shock_y = randn(N)
+%     lmul!(sigma_y, shock_y) # sigma_y*randn(N)
+%     shock_y .+= mu_y # mu_y .+ sigma_y*randn(N)
+%     y .+= exp.(shock_y) # y = c_y*exp.(zp) .+ exp.(mu_y .+ sigma_y*randn(N))
+%
+%     # Split up the: R .= (w .> w_hat).*(c_r*exp.(zp) .+ exp.(mu_r .+ sigma_r*randn(N)))
+%     shock_R = randn(N)
+%     lmul!(sigma_r, shock_R) # sigma_r*randn(N)
+%     shock_R .+= mu_r # mu_r .+ sigma_y*randn(N)
+%     copy!(R, exp_zp) # exp.(zp)
+%     lmul!(c_r, R) # c_r*exp.(zp)
+%     R .+= exp.(shock_R) # c_r*exp.(zp) .+ exp.(mu_r .+ sigma_r*randn(N))
+%     R .*= (w .> w_hat) # (w .> w_hat).*(c_r*exp.(zp) .+ exp.(mu_r .+ sigma_r*randn(N)))
+%
+%     # Split up the: wp = y .+ s_0*R.*w
+%     lmul!(s_0, w) # s_0*w
+%     w .*= R # s_0*R.*w
+%     w .+= y # wp = y .+ s_0*R.*w
+%     return w, z
+% end
+% function simulate_panel!(N, T, params)
+%     y_0 = params.y_mean * ones(N) # start at the mean
+%     z_0 = rand(params.z_stationary_dist, N)
+%
+%     # iterate forward from initial condition
+%     w = y_0 # start at mean of income process
+%     z = z_0
+%     y = similar(z)
+%     R = similar(z)
+%     for t in 1:T
+%         step_wealth!(w, z, y, R, params) # steps forward in-place
+%     end
+%     sort!(w) # sorts the wealth so we can calculate gini/lorenz
+%     F, L = lorenz(w)
+%     return (; w, F, L, gini = gini(w))
+% end
+% ```
+% As you can see, this was a lot of work, most of which was attempting to eliminate temporary values.
+%
+% We can identify those temporaries because of the assignment (i.e., `wp = ` typically allocates where `wp .= ` overwrites).
+%
+% Was all of this trouble worthwhile?  Let's first benchmark the old version
+%
+% ```{code-cell} julia
+% p = wealth_dynamics_model()
+% N = 100_000
+% T = 200
+% @btime simulate_panel(N, T, $p);
+% ```
+%
+% Then compare,
+%
+% ```{code-cell} julia
+% @btime simulate_panel!(N, T, $p);
+% ```
+%
+% All of that work led to only a modest speedup of less than a factor of 50% on most systems.
+%
+% The allocations decrease more substantially (e.g., a factor of 4) but that does not seem to be the key bottleneck.
+%
+% This is a common of with a lot of performance tweaking of code - a lot of work with very little gain.  Don't optimize code unless you can justify the risk that hours of work leading to only modest speedups.
+%
+% As discussed above, cases with more significant linear algebra can be much more amenable to in-place operations and lead to more significant speedups as discussed in {doc}`iterative methods  <../tools_and_techniques/iterative_methods_sparsity>` and related lectures.

@@ -122,7 +122,7 @@ In particular, a stationary Markov policy is a map $\sigma$ from states to actio
 
 It is known that, for any arbitrary policy, there exists a stationary Markov policy that dominates it at least weakly.
 
-* See sections 5.5 and 6.2 of {cite}`puterman2005` for discussion and proofs.
+* See section 5.5 of {cite}`puterman2005` for discussion and proofs.
 
 In what follows, stationary Markov policies are referred to simply as policies.
 
@@ -426,10 +426,10 @@ using Test
 ```
 
 ```{code-cell} julia
-SimpleOG(; B = 10, M = 5, alpha = 0.5, beta = 0.9) = (; B, M, alpha, beta)
+simple_og(; B = 10, M = 5, alpha = 0.5, beta = 0.9) = (; B, M, alpha, beta)
 
 function transition_matrices(g)
-    (; B, M, alpha) = g
+    (; B, M, alpha, beta) = g
     u(c) = c^alpha
     n = B + M + 1
     m = M + 1
@@ -448,10 +448,10 @@ function transition_matrices(g)
 end
 ```
 
-Let's run this code and create an instance of `SimpleOG`
+Let's run this code and create an instance of `simple_og`
 
 ```{code-cell} julia
-g = SimpleOG();
+g = simple_og();
 Q, R = transition_matrices(g);
 ```
 
@@ -462,7 +462,7 @@ In case the preceding code was too concise, we can see a more verbose form
 tags: [output_scroll]
 ---
 function verbose_matrices(g)
-    (; B, M, alpha) = g
+    (;B, M, alpha, beta) = g
     u(c) = c^alpha
 
     #Matrix dimensions. The +1 is due to the 0 state.
@@ -491,6 +491,7 @@ function verbose_matrices(g)
                     Q[s + 1, a + 1, sp + 1] = 1 / (B + 1) # Same prob of all
                 end
             end
+            @assert sum(Q[s + 1, a + 1, :]) ≈ 1 #Optional check that matrix is stochastic
          end
     end
 return (;Q,R)
@@ -696,7 +697,7 @@ Here's the same information in a bar graph
 What happens if the agent is more patient?
 
 ```{code-cell} julia
-g_2 = SimpleOG(beta = 0.99);
+g_2 = simple_og(beta = 0.99);
 Q_2, R_2 = transition_matrices(g_2);
 
 ddp_2 = (; ddp..., R = vec(R_2), Q = reshape(Q_2, n * m, n), beta = g_2.beta)
@@ -717,7 +718,7 @@ end
 ```
 
 ```{code-cell} julia
-bar(0:(n - 1), std_2, label = "stationary dist")
+bar(std_2, label = "stationary dist")
 ```
 
 We can see the rightward shift in probability mass.
@@ -786,7 +787,7 @@ end
 In the {doc}`stochastic optimal growth lecture <../dynamic_programming/optgrowth>`, we solve a
 {ref}`benchmark model <benchmark_growth_mod>` that has an analytical solution to check we could replicate it numerically.
 
-The exercise is to replicate this solution in the special case without shocks, using the discrete DP methods above.
+The exercise is to replicate this solution using the discrete DP methods above.
 
 ## Solutions
 
@@ -794,8 +795,9 @@ These were written jointly by Max Huber and Daisuke Oyama.
 
 ### Setup
 
-This is the model of {doc}`the lecture <optgrowth>` without shocks, with capital $k$ as the state, so that output is $y = f(k)$.
-We let $f(k) = k^{\alpha}$ with $\alpha = 0.65$,
+Details of the model can be found in {doc}`the
+lecture <optgrowth>`. As in the lecture,
+we let $f(k) = k^{\alpha}$ with $\alpha = 0.65$,
 $u(c) = \log c$, and $\beta = 0.95$.
 
 ```{code-cell} julia
@@ -1065,12 +1067,12 @@ lecture.
 
 ```{code-cell} julia
 w_init = 5log.(grid) .- 25  # Initial condition
-n = 35
+n = 50
 
 ws = []
 colors = []
 w = w_init
-for i in 1:n
+for i in 0:(n - 1)
     w = bellman_operator(ddp, w).v
     push!(ws, w)
     push!(colors, RGBA(0, 0, 0, i / n))
@@ -1151,7 +1153,7 @@ end
 
 ### Dynamics of the capital stock
 
-Finally, let us
+Finally, as in {ref}`Exercise 1 of the optimal growth lecture <og_ex1>`, let us
 plot the trajectories of the capital stock for three different discount
 factors, $0.9$, $0.94$, and $0.98$, with initial
 condition $k_0 = 0.1$.
@@ -1180,7 +1182,7 @@ for beta in discount_factors
     push!(labels, L"\beta = %$beta")
 end
 
-plot(0:(sample_size - 1), k_paths,
+plot(k_paths,
      xlabel = "time",
      ylabel = "capital",
      ylim = (0.1, 0.3),

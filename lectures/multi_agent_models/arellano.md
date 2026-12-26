@@ -270,7 +270,7 @@ We'll use our code to replicate Arellano's results.
 
 After that we'll perform some additional simulations.
 
-We use a slightly modified version of the algorithm recommended by Arellano.
+It uses a slightly modified version of the algorithm recommended by Arellano.
 
 * The appendix to {cite}`arellano2008default` recommends
   value function iteration until convergence, updating the price, and then repeating.
@@ -342,14 +342,14 @@ end
 ```
 
 ```{code-cell} julia
-function ArellanoEconomy(; beta = 0.953,
-                         gamma = 2.0,
-                         r = 0.017,
-                         rho = 0.945,
-                         eta = 0.025,
-                         theta = 0.282,
-                         ny = 21,
-                         nB = 251)
+function arellano_economy(; beta = 0.953,
+                          gamma = 2.0,
+                          r = 0.017,
+                          rho = 0.945,
+                          eta = 0.025,
+                          theta = 0.282,
+                          ny = 21,
+                          nB = 251)
 
     # create grids
     Bgrid = collect(range(-0.4, 0.4, length = nB))
@@ -358,6 +358,8 @@ function ArellanoEconomy(; beta = 0.953,
     ydefgrid = min.(0.969 * mean(ygrid), ygrid)
 
     # define value functions
+    # notice ordered different than Python to take
+    # advantage of column major layout of Julia
     vf = zeros(nB, ny)
     vd = zeros(1, ny)
     vc = zeros(nB, ny)
@@ -466,7 +468,10 @@ function vfi!(ae; tol = 1e-8, maxit = 10000)
     end
 end
 
-function simulate(ae, capT = 5000; y_init = mean(ae.ygrid), B_init = 0.0)
+function simulate(ae,
+                            capT = 5000;
+                            y_init = mean(ae.ygrid),
+                            B_init = mean(ae.Bgrid),)
 
     # get initial indices
     zero_index = searchsortedfirst(ae.Bgrid, 0.0)
@@ -485,7 +490,7 @@ function simulate(ae, capT = 5000; y_init = mean(ae.ygrid), B_init = 0.0)
 
     for t in 1:capT
         # get today's indexes
-        yi, Bi = y_sim_indices[t], B_sim_indices[t]
+    yi, Bi = y_sim_indices[t], B_sim_indices[t]
         defstat = default_status[t]
 
         # if you are not in default
@@ -496,7 +501,7 @@ function simulate(ae, capT = 5000; y_init = mean(ae.ygrid), B_init = 0.0)
                 # default values
                 default_status[t] = true
                 default_status[t + 1] = rand() >= ae.theta
-                y_sim_val[t] = ae.ygrid[y_sim_indices[t]]
+                y_sim_val[t] = ae.ydefgrid[y_sim_indices[t]]
                 B_sim_indices[t + 1] = zero_index
                 B_sim_val[t + 1] = 0.0
                 q_sim_val[t] = ae.q[zero_index, y_sim_indices[t]]
@@ -512,7 +517,7 @@ function simulate(ae, capT = 5000; y_init = mean(ae.ygrid), B_init = 0.0)
         else
             B_sim_indices[t + 1] = zero_index
             B_sim_val[t + 1] = 0.0
-            y_sim_val[t] = ae.ygrid[y_sim_indices[t]]
+            y_sim_val[t] = ae.ydefgrid[y_sim_indices[t]]
             q_sim_val[t] = ae.q[zero_index, y_sim_indices[t]]
 
             # with probability theta exit default status
@@ -531,11 +536,10 @@ Let's start by trying to replicate the results obtained in {cite}`arellano2008de
 
 In what follows, all results are computed using Arellano's parameter values.
 
-The values can be seen in the function ArellanoEconomy shown above.
+The values can be seen in the function `arellano_economy` shown above.
 
 * For example, r=0.017 matches the average quarterly rate on a 5 year US treasury
   over the period 1983--2001.
-* Output in default is capped at 0.969 times the mean of the $y$ grid values, which approximates Arellano's cap of 0.969 times mean output.
 
 Details on how to compute the figures are reported as solutions to the exercises.
 
@@ -545,8 +549,8 @@ The first figure shows the bond price schedule and replicates Figure 3 of Arella
 
 ```
 
-* $y_L$ is the first grid point above 95% of the mean of the $y$ grid values
-* $y_H$ is the first grid point above 105% of the mean of the $y$ grid values
+* $y_L$ is 5% below the mean of the $y$ grid values
+* $y_H$ is 5% above  the mean of the $y$ grid values
 
 The grid used to compute this figure was relatively coarse (ny, nB = 21, 251) in order to match Arellano's findings.
 
@@ -599,7 +603,7 @@ Periods of relative stability are followed by sharp spikes in the discount rate 
 
 To the extent that you can, replicate the figures shown above
 
-* Use the parameter values listed as defaults in the function ArellanoEconomy.
+* Use the parameter values listed as defaults in the function `arellano_economy`.
 * The time series will of course vary depending on the shock draws.
 
 ## Solutions
@@ -607,14 +611,14 @@ To the extent that you can, replicate the figures shown above
 Compute the value function, policy and equilibrium prices
 
 ```{code-cell} julia
-ae = ArellanoEconomy(beta = 0.953,      # time discount factor
-                     gamma = 2.0,       # risk aversion
-                     r = 0.017,        # international interest rate
-                     rho = 0.945,       # persistence in output
-                     eta = 0.025,      # st dev of output shock
-                     theta = 0.282,    # prob of regaining access
-                     ny = 21,          # number of points in y grid
-                     nB = 251)         # number of points in B grid
+ae = arellano_economy(beta = 0.953,      # time discount rate
+                      gamma = 2.0,       # risk aversion
+                      r = 0.017,        # international interest rate
+                      rho = 0.945,       # persistence in output
+                      eta = 0.025,      # st dev of output shock
+                      theta = 0.282,    # prob of regaining access
+                      ny = 21,          # number of points in y grid
+                      nB = 251)         # number of points in B grid
 
 # now solve the model on the grid.
 vfi!(ae)
@@ -633,7 +637,7 @@ end
 Compute the bond price schedule as seen in figure 3 of Arellano (2008)
 
 ```{code-cell} julia
-# "Y High" and "Y Low" are the first grid points above 105% and 95% of the mean
+# create "Y High" and "Y Low" values as 5% devs from mean
 high, low = 1.05 * mean(ae.ygrid), 0.95 * mean(ae.ygrid)
 iy_high, iy_low = map(x -> searchsortedfirst(ae.ygrid, x), (high, low))
 
@@ -653,7 +657,7 @@ end
 # generate plot
 plot(x, q_low, label = "Low")
 plot!(x, q_high, label = "High")
-plot!(title = L"Bond price schedule $q(B^\prime, y)$",
+plot!(title = L"Bond price schedule $q(y, B^\prime)$",
       xlabel = L"B^\prime", ylabel = L"q", legend_title = L"y",
       legend = :topleft)
 ```
@@ -674,7 +678,7 @@ Draw a plot of the value functions
 ```{code-cell} julia
 plot(ae.Bgrid, ae.vf[:, iy_low], label = "Low")
 plot!(ae.Bgrid, ae.vf[:, iy_high], label = "High")
-plot!(xlabel = L"B", ylabel = L"v(B, y)", title = "Value functions",
+plot!(xlabel = L"B", ylabel = L"V(y,B)", title = "Value functions",
       legend_title = L"y", legend = :topleft)
 ```
 
@@ -699,7 +703,7 @@ Random.seed!(348938)
 T = 250
 y_vec, B_vec, q_vec, default_vec = simulate(ae, T)
 
-# find starting and ending periods of default
+# find starting and ending periods of recessions
 defs = findall(default_vec)
 def_breaks = diff(defs) .> 1
 def_start = defs[[true; def_breaks]]

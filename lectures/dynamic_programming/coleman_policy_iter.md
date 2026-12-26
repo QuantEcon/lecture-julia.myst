@@ -329,7 +329,7 @@ $$
 
 Although we omit details, for any $v \in \mathscr V$, the policy $\sigma := M(Tv)$ is actually the unique $v$-greedy policy (and at the fixed point $v^*$, $M v^* = c^*$).
 
-* See proposition 12.1.9 of [EDTC](http://johnstachurski.net/edtc.html)
+* See proposition 12.1.18 of [EDTC](http://johnstachurski.net/edtc.html)
 
 Setting $(Mv)(0) := 0$, it turns out that $M$ is a bijection from $\mathscr V$ onto the set of policies $\sigma \in \mathscr P$ satisfying $\int_0^y u'(\sigma(x)) \, dx < \infty$ for all $y > 0$.
 
@@ -461,19 +461,19 @@ Here's an object containing parameters for the log-linear growth model
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
-function Model(; alpha = 0.65,            # Production function parameter
-               beta = 0.95,             # Discount factor
-               gamma = 1.0,             # Risk aversion
-               mu = 0.0,                # First parameter in lognorm(mu, s)
-               s = 0.1,                 # Second parameter in lognorm(mu, s)
-               grid_min = 1e-6,         # Smallest grid point
-               grid_max = 4.0,          # Largest grid point
-               grid_size = 200,         # Number of grid points
-               grid = range(grid_min, grid_max, length = grid_size),
-               u = c -> isoelastic(c, gamma),  # utility function
-               u_prime = c -> c^(-gamma),  # marginal utility
-               f = k -> k^alpha,        # production function
-               f_prime = k -> alpha * k^(alpha - 1))
+function growth_model(; alpha = 0.65,            # Productivity parameter
+                      beta = 0.95,             # Discount factor
+                      gamma = 1.0,             # Risk aversion
+                      mu = 0.0,                # First parameter in lognorm(mu, s)
+                      s = 0.1,                 # Second parameter in lognorm(mu, s)
+                      grid_min = 1e-6,         # Smallest grid point
+                      grid_max = 4.0,          # Largest grid point
+                      grid_size = 200,         # Number of grid points
+                      grid = range(grid_min, grid_max, length = grid_size),
+                      u = c -> isoelastic(c, gamma),  # utility function
+                      u_prime = c -> c^(-gamma),  # marginal utility
+                      f = k -> k^alpha,        # production function
+                      f_prime = k -> alpha * k^(alpha - 1))
     return (; alpha, beta, gamma, mu, s, grid_min, grid_max, grid_size, grid,
             u, u_prime, f, f_prime)
 end
@@ -482,7 +482,7 @@ end
 Next we generate an instance
 
 ```{code-cell} julia
-m = Model();
+m = growth_model();
 ```
 
 We also need some shock draws for Monte Carlo integration
@@ -530,7 +530,7 @@ verify_true_policy(m, shocks, c_star)
 tags: [remove-cell]
 ---
 @testset "Verify True Policy Tests" begin
-    m_test = Model(grid_size = 50, grid_max = 2.0)
+    m_test = growth_model(grid_size = 50, grid_max = 2.0)
     @test length(m_test.grid) == 50
     @test last(m_test.grid) == 2.0
     c_star_new = K(c_star, m.grid, m.beta, m.u_prime, m.f, m.f_prime, shocks)
@@ -538,6 +538,7 @@ tags: [remove-cell]
     @test c_star[4] ≈ 0.023065703366834174
     @test c_star[200] ≈ 1.5300000000000002
     @test length(c_star) == 200
+    # The plot should look like a 45-degree line.
 end
 ```
 
@@ -752,7 +753,7 @@ Here's the code, which will execute if you've run all the code above
 ```{code-cell} julia
 # Model instance with risk aversion = 1.5
 # others are the same as the previous instance
-m_ex = Model(gamma = 1.5);
+m_ex = growth_model(gamma = 1.5);
 ```
 
 ```{code-cell} julia

@@ -60,7 +60,7 @@ using Test # Put this before any code in the lecture.
 
 In addition, we will be exploring the [Ordinary Differential Equations](https://docs.sciml.ai/DiffEqDocs/stable/getting_started/#ode_example) package within the [SciML ecosystem](https://github.com/SciML/).
 
-For a compact overview of the modeling patterns and solver options used in SciML, see the [Scientific Modeling Cheat Sheet](https://sciml.github.io/Scientific_Modeling_Cheatsheet/scientific_modeling_cheatsheet).
+For a compact overview of the modeling patterns, solver options, and callbacks used in SciML, see the [Scientific Modeling Cheat Sheet](https://sciml.github.io/Scientific_Modeling_Cheatsheet/scientific_modeling_cheatsheet).
 
 ```{code-cell} julia
 ---
@@ -140,7 +140,7 @@ Analyzing the system in {eq}`seir_system_big` provides some intuition on the $R_
 * Prolonged interactions occur at rate $\beta$, so a new individual entering the infected state will potentially transmit the virus to an average of $R_0 = \beta \times 1 / \gamma$ others
 * In more complicated models, see {cite}`heffernan2005perspectives` for a formal definition for arbitrary models, and an analysis on the role of $R_0 < 1$.
 
-Note that the notation $R_0$ is standard in the epidemiology literature - though confusing, since $R_0$ is unrelated to $R$, the symbol that represents the removed state.  For the remainder of the lecture, we will avoid using $R$ for the removed state.
+Note that the notation $R_0$ is standard in the epidemiology literature - though confusing, since $R_0$ is unrelated to $R$, the symbol that represents the removed state.  For the remainder of the lecture, we will avoid using $R$ for removed state.
 
 Prior to solving the model directly, we make a few changes to {eq}`seir_system_big`
 
@@ -231,7 +231,7 @@ While maintaining the core system of ODEs in $(s, e, i, r)$, we will extend the 
 
 First, we can consider some additional calculations such as the cumulative caseload (i.e., all those who have or have had the infection) as $c = i + r$.  Differentiating that expression and substituting from the time-derivatives of $i(t)$ and $r(t)$ yields $\frac{d c}{d t} = \sigma e$.
 
-We will assume that the basic reproduction number, $R_0(t)$, follows a process with a reversion to a value $\bar{R}_0(t)$ which could conceivably be influenced by policy.  The intuition is that even if the targeted $\bar{R}_0(t)$ was changed through social distancing/etc., lags in behavior and implementation would smooth out the transition, where $\eta$ governs the speed at which $R_0(t)$ moves towards $\bar{R}_0(t)$.
+We will assume that the transmission rate follows a process with a reversion to a value $\bar{R}_0(t)$ which could conceivably be influenced by policy.  The intuition is that even if the targeted $\bar{R}_0(t)$ was changed through social distancing/etc., lags in behavior and implementation would smooth out the transition, where $\eta$ governs the speed at which $R_0(t)$ moves towards $\bar{R}_0(t)$.
 
 ```{math}
 :label: Rode
@@ -323,7 +323,7 @@ The only confusing part of the notation is the `R_bar_0(t, p)` which evaluates t
 
 ### Parameters
 
-The baseline parameters are put into a named tuple generator with default values discussed above.
+The baseline parameters are put into a named tuple generator (see previous lectures using [Parameters.jl](https://github.com/mauro3/Parameters.jl)) with default values discussed above.
 
 ```{code-cell} julia
 function p_gen(; T = 550.0, gamma = 1.0 / 18, sigma = 1 / 5.2, eta = 1.0 / 20,
@@ -333,7 +333,7 @@ function p_gen(; T = 550.0, gamma = 1.0 / 18, sigma = 1 / 5.2, eta = 1.0 / 20,
 end
 ```
 
-Note that the default $\bar{R}_0(t)$ function always equals $R_{0n}$ -- a parameterizable natural level of $R_0$
+Note that the default $\bar{R}_0(t)$ function always equals $R_{0n}$ -- a parameterizable natural level of $R_0$ used only by the `R_bar_0` function
 
 Setting initial conditions, we choose a fixed $s, i, e, r$, as well as $R_0(0) = R_{0n}$, $c(0) = i(0)$ and $d(0) = 0$
 
@@ -403,9 +403,11 @@ We calculate the time path of infected people under different assumptions of $R_
 
 ```{code-cell} julia
 R_0_n_vals = range(1.6, 3.0, length = 6)
-sols = [solve(ODEProblem(F, [s_0, e_0, i_0, 0.0, R_0_n, i_0, 0.0], tspan,
-                         p_gen(R_0_n = R_0_n)),
-              Tsit5(); saveat = 0.5) for R_0_n in R_0_n_vals];
+sols = map(R_0_n_vals) do R_0_n
+    p = p_gen(; R_0_n)
+    x_0 = [s_0, e_0, i_0, 0.0, p.R_0_n, i_0, 0.0]
+    solve(ODEProblem(F, x_0, tspan, p), Tsit5(); saveat = 0.5)
+end;
 ```
 
 ```{code-cell} julia
@@ -497,7 +499,7 @@ plot(sols[1].t, Rs; label = labels, legend = :topright, lw = 2, xlabel = L"t",
      ylabel = L"R_0(t)", title = "Basic Reproduction Number")
 ```
 
-Now let's plot the proportion of infected persons and the cumulative proportion
+Now let's plot the number of infected persons and the cumulative number
 of infected persons:
 
 ```{code-cell} julia
@@ -591,6 +593,6 @@ if a vaccine is found, or allow health authorities to better smooth the caseload
 
 Despite its richness, the model above is fully deterministic.  The policy $\bar{R}_0(t)$ could change over time, but only in predictable ways.
 
-One way that randomness can lead to aggregate fluctuations is the granularity that comes through the discreteness of individuals.
+One way that randomness can lead to aggregate fluctuations is the granularity that comes through the discreteness of individuals.  This topic, the connection between SDEs and the Langevin equations typically used in the approximation of chemical reactions in well-mixed media is explored in further lectures on continuous time Markov chains.
 
 Instead, in the {doc}`next lecture <covid_sde>`, we will concentrate on randomness that comes from aggregate changes in behavior or policy.

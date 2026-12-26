@@ -35,7 +35,7 @@ This lecture continues our analysis of the linear-quadratic (LQ) permanent incom
 
 As we saw in our {doc}`previous lecture <../dynamic_programming/perm_income>` on this topic, Robert Hall {cite}`Hall1978` used the LQ permanent income model to restrict and interpret intertemporal comovements of nondurable consumption, nonfinancial income, and financial wealth.
 
-For example, we saw how the model asserts that for any covariance stationary process for nonfinancial income whose present value has nonzero innovations
+For example, we saw how the model asserts that for any covariance stationary process for nonfinancial income
 
 - consumption is a random walk
 - financial wealth has a unit root and is cointegrated with consumption
@@ -234,9 +234,9 @@ where $w_{t+1}$ is iid with mean vector zero and $\mathbb E w_t w'_t= I$.
 
 The tildes in $\tilde A, \tilde B, \tilde C$ are to avoid clashing with notation in {eq}`sprob15ab2`.
 
-The value function for this problem is $v(x) = x'Px + d$, where
+The value function for this problem is $v(x) = - x'Px - d$, where
 
-* $P$ is the stabilizing positive semidefinite solution of the {ref}`corresponding matrix Riccati equation <riccati_equation>`.
+* $P$ is the unique positive semidefinite solution of the {ref}`corresponding matrix Riccati equation <riccati_equation>`.
 * The scalar $d$ is given by $d=\beta (1-\beta)^{-1} {\rm trace} ( P \tilde C \tilde C')$.
 
 The optimal policy is $u_t = -Fx_t$, where $F := \beta (Q+\beta \tilde B'P \tilde B)^{-1} \tilde B'P \tilde A$.
@@ -352,7 +352,7 @@ Sigma_z[2:3, 2:3] = lyapd(A[2:3, 2:3], C[2:3] * C[2:3]')
 # Mean vector of state for the savings problem
 mxo = [mu_z; 0.0]
 
-# Create covariance matrix of x with stationary income -- start everyone off at b=0
+# Create stationary covariance matrix of x -- start everyone off at b=0
 a1 = zeros(3, 1)
 aa = hcat(Sigma_z, a1)
 bb = zeros(1, 4)
@@ -407,7 +407,7 @@ Now solve the LQ problem, using `ared` from MatrixEquations.jl for the {ref}`mat
 
 As in our {doc}`lecture on LQ theory <../dynamic_programming/lqcontrol>`, scaling $\tilde A$ and $\tilde B$ by $\sqrt{\beta}$ gives the discounted problem, the third output is the policy $F$, and `ared` takes the control weight $Q$ before the state weight $R$.
 
-We'll soon compare the implied optimal policy function with what we get by
+We'll save the implied optimal policy function soon and compare with what we get by
 employing an alternative solution method.
 
 ```{code-cell} julia
@@ -475,7 +475,7 @@ mu_0 = [1.0, 0.0, 0.0, 0.0]
 Sigma_0 = zeros(4, 4)
 ```
 
-A_LSS calculated as we have here should be close to ABF calculated above using the LQ model
+A_LSS calculated as we have here should equal ABF calculated above using the LQ model
 
 ```{code-cell} julia
 ABF - A_LSS
@@ -487,7 +487,7 @@ Now compare pertinent elements of c_pol and F
 println(c_pol, -F)
 ```
 
-The two methods give the same solution up to the small approximation error induced by the penalty on $b_t^2$.
+We have verified that the two methods give the same solution.
 
 Now let's use the implied linear state space system to do some interesting experiments.
 
@@ -503,7 +503,7 @@ All other parameter values are kept the same in the two examples
 
 - In the first example, all consumers begin with zero nonfinancial income and zero debt.
     * The consumers are thus *ex ante* identical.
-- In the second example, while all begin with zero debt, we draw their initial income levels from the invariant distribution of nonfinancial income.
+- In the second example, while all begin with zero debt, we draw their initial income levels from the invariant distribution of financial income.
     * Consumers are *ex ante* heterogeneous.
 
 In the first example, consumers' nonfinancial income paths  display
@@ -542,13 +542,14 @@ function income_consumption_debt_series(A, C, G, mu_0, Sigma_0, T = 150,
     csim = zeros(npaths, T)
     ysim = zeros(npaths, T)
 
+    # symmetric square root of Sigma_0, which is singular
+    Sigma_0_sqrt = sqrt(Symmetric(Sigma_0))
     x = zeros(4, T)
     for i in 1:npaths
         # draw the initial state from N(mu_0, Sigma_0) and iterate forward
-        x[:, 1] = mu_0 + sqrt(Symmetric(Sigma_0)) * randn(4)
-        w = randn(T - 1)
+        x[:, 1] = mu_0 + Sigma_0_sqrt * randn(4)
         for t in 1:(T - 1)
-            x[:, t + 1] = A * x[:, t] + C * w[t]
+            x[:, t + 1] = A * x[:, t] + C * randn()
         end
         y = G * x
         bsim[i, :] = x[4, :]
@@ -572,19 +573,24 @@ function income_consumption_debt_series(A, C, G, mu_0, Sigma_0, T = 150,
 end
 
 function consumption_income_debt_figure(bsim, csim, ysim)
-    xvals = 0:(size(bsim, 2) - 1)
+
+    # get T
+    T = size(bsim, 2)
+
+    # create first figure
+    xvals = 1:T
 
     # plot consumption and income
-    plt_1 = plot(xvals, csim[1, :], label = L"c", color = :blue, lw = 2)
-    plot!(plt_1, xvals, ysim[1, :], label = L"y", color = :green, lw = 2)
-    plot!(plt_1, xvals, csim', alpha = 0.1, color = :blue, label = "")
-    plot!(plt_1, xvals, ysim', alpha = 0.1, color = :green, label = "")
+    plt_1 = plot(csim[1, :], label = L"c", color = :blue, lw = 2)
+    plot!(plt_1, ysim[1, :], label = L"y", color = :green, lw = 2)
+    plot!(plt_1, csim', alpha = 0.1, color = :blue, label = "")
+    plot!(plt_1, ysim', alpha = 0.1, color = :green, label = "")
     plot!(plt_1, title = "Nonfinancial Income, Consumption, and Debt",
           xlabel = L"t", ylabel = L"$y$ and $c$", legend = :bottomright)
 
     # plot debt
-    plt_2 = plot(xvals, bsim[1, :], label = L"b", color = :red, lw = 2)
-    plot!(plt_2, xvals, bsim', alpha = 0.1, color = :red, label = "")
+    plt_2 = plot(bsim[1, :], label = L"b", color = :red, lw = 2)
+    plot!(plt_2, bsim', alpha = 0.1, color = :red, label = "")
     plot!(plt_2, xlabel = L"t", ylabel = "debt", legend = :bottomright)
 
     plot(plt_1, plt_2, layout = (2, 1), size = (800, 600))
@@ -601,10 +607,11 @@ function consumption_debt_fanchart(csim, cons_mean, cons_var,
     c95 = 1.96 * sqrt.(cons_var)
 
     # create percentiles of cross-section distributions
+    dmean = mean(debt_mean)
     d90 = 1.65 * sqrt.(debt_var)
     d95 = 1.96 * sqrt.(debt_var)
 
-    xvals = 0:(T - 1)
+    xvals = 1:T
 
     # first fanchart
     plt_1 = plot(xvals, cons_mean, color = :black, lw = 2, label = "")
@@ -669,7 +676,7 @@ This tells us that consumption starts at the income that would be paid by an ann
 
 To support that level of consumption, the consumer borrows a lot early and consequently builds up substantial debt.
 
-In fact, he or she incurs so much debt that eventually, on average across consumers, consumption is below nonfinancial income.
+In fact, he or she incurs so much debt that eventually, in the stochastic steady state, he consumes less each period than his nonfinancial income.
 
 He uses the gap between consumption and nonfinancial income mostly to service the interest payments due on his debt.
 
@@ -706,13 +713,10 @@ By altering initial conditions, we shall remove this transient in our second exa
 
 ```{code-cell} julia
 function cointegration_figure(bsim, csim)
-    xvals = 0:(size(bsim, 2) - 1)
-
     # create figure
-    plot(xvals, (1 - beta) * bsim[1, :] + csim[1, :], color = :black, lw = 2,
+    plot((1 - beta) * bsim[1, :] + csim[1, :], color = :black, lw = 2,
          label = "")
-    plot!(xvals, (1 - beta) * bsim' + csim', color = :black, alpha = 0.1,
-          label = "")
+    plot!((1 - beta) * bsim' + csim', color = :black, alpha = 0.1, label = "")
     plot!(title = "Cointegration of Assets and Consumption", xlabel = L"t")
 end
 
@@ -731,10 +735,10 @@ borrows from abroad at the fixed gross interest rate $R = r+1$ in
 anticipation of rising incomes.
 
 So with the economic primitives set as above, the economy converges to a
-steady state in which there is an excess aggregate demand for risk-free
+steady state in which there is an excess aggregate supply of risk-free
 loans at a gross interest rate of $R$.
 
-This excess demand is met by "foreign lenders" willing to make those loans.
+This excess supply is filled by "foreigner lenders" willing to make those loans.
 
 We can use virtually the same code to rig a "poor man's Bewley {cite}`Bewley86` model" in the following way
 
@@ -797,8 +801,8 @@ tags: [remove-cell]
     @test cons_varb[end] ≈ 18.34282495775709
     @test debt_varb[end] ≈ 6636.210094194372
     @test debt_meanb[end] ≈ 0.0 atol = 1e-8 # closed economy
-    @test bsim0[end, end] ≈ 674.1382406037565
-    @test csimb[end, end] ≈ 100.47264449510578
+    @test bsim0[end, end] ≈ 748.2408957270832
+    @test csimb[end, end] ≈ 96.01868466983011
 end
 ```
 

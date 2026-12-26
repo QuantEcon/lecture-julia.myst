@@ -156,11 +156,11 @@ using Plots, LinearAlgebra, Random, Statistics
 ```
 
 ```{code-cell} julia
-Agent(; kind, location = rand(2)) = (; kind, location)
+schelling_agent(; kind, location = rand(2)) = (; kind, location)
 
 draw_location!(a) = a.location .= rand(2)
 
-# distance is just the 2 norm
+# distance is just 2 norm: uses our subtraction function
 get_distance(a, agent) = norm(a.location - agent.location)
 
 function is_happy(a)
@@ -169,6 +169,12 @@ function is_happy(a)
     sort!(distances)
     neighbors = [agent for (d, agent) in distances[1:neighborhood_size]]
     share = mean(isequal(a.kind), other.kind for other in neighbors)
+
+    # can also do
+    # share = mean(isequal(a.kind),
+    #              first(agents[idx]) for idx in
+    #              partialsortperm(get_distance.(Ref(a), agents),
+    #                              1:neighborhood_size))
 
     return share >= preference
 end
@@ -211,8 +217,8 @@ preference = 0.5 # Want their kind to make at least this share of the neighborho
 
 # Create a list of agents
 Random.seed!(42)
-agents = vcat([Agent(kind = 0) for i in 1:num_of_type_0],
-              [Agent(kind = 1) for i in 1:num_of_type_1])
+agents = vcat([schelling_agent(kind = 0) for i in 1:num_of_type_0],
+              [schelling_agent(kind = 1) for i in 1:num_of_type_1])
 
 plot_array = Any[]
 
@@ -235,7 +241,7 @@ n = length(plot_array)
 plot(plot_array...,
      layout = (n, 1),
      size = (600, 400n),
-     title = reshape(["Cycle $(i - 1)" for i in 1:n], 1, n))
+     title = reshape(["Cycle $i" for i in 1:n], 1, n))
 ```
 
 ```{code-cell} julia

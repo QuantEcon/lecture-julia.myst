@@ -327,7 +327,7 @@ end
 
 #### Examples
 
-If $A$ contains only one nonzero vector $a_1 \in \mathbb R ^2$, then its
+If $A$ contains only one vector $a_1 \in \mathbb R ^2$, then its
 span is just the scalar multiples of $a_1$, which is the unique line passing through both $a_1$ and the origin.
 
 If $A = \{e_1, e_2, e_3\}$ consists  of the *canonical basis vectors* of $\mathbb R ^3$, that is
@@ -469,7 +469,7 @@ The matrix formed by replacing $a_{ij}$ by $a_{ji}$ for every $i$ and $j$ is cal
 
 If $A = A'$, then $A$ is called *symmetric*.
 
-For an $n \times n$ matrix $A$, the $n$ elements of the form $a_{ii}$ for $i=1,\ldots,n$ are called the *principal diagonal*.
+For a square matrix $A$, the $n$ elements of the form $a_{ii}$ for $i=1,\ldots,n$ are called the *principal diagonal*.
 
 $A$ is called *diagonal* if the only nonzero entries are on the principal diagonal.
 
@@ -892,7 +892,7 @@ Observe how we can solve for $x = A^{-1} y$ either via `inv(A) * y`, or using `A
 
 The latter method is preferred because it automatically selects the best algorithm for the problem based on the types of `A` and `y`.
 
-If `A` has more rows than columns and full column rank, then `A \ y` returns the least squares solution $\hat x = (A'A)^{-1}A'y$.
+If `A` is not square then  `A \ y` returns the least squares solution $\hat x = (A'A)^{-1}A'y$.
 
 (la_eigen)=
 ## {index}`Eigenvalues <single: Eigenvalues>` and {index}`Eigenvectors <single: Eigenvectors>`
@@ -905,7 +905,7 @@ If `A` has more rows than columns and full column rank, then `A \ y` returns the
 
 Let $A$ be an $n \times n$ square matrix.
 
-If $\lambda$ is scalar and $v$ is a non-zero vector in $\mathbb C ^n$ such that
+If $\lambda$ is scalar and $v$ is a non-zero vector in $\mathbb R ^n$ such that
 
 $$
 A v = \lambda v
@@ -929,14 +929,15 @@ A = [1 2
 evals, evecs = eigen(A)
 
 a1, a2 = evals
-eig_1 = [0 0; evecs[1, :]']  # x coordinates, one column per eigenvector
-eig_2 = [0 0; evecs[2, :]']  # y coordinates
+eig_1 = [0 0; evecs[:,1]']
+eig_2 = [0 0; evecs[:,2]']
 x = range(-5, 5, length = 10)
 y = -x
 
-plot(eig_1 .* evals', eig_2 .* evals', arrow = true, color = :red,
+plot(eig_1[:, 2], a1 * eig_2[:, 2], arrow = true, color = :red,
      legend = :none, xlims = (-3, 3), ylims = (-3, 3), xticks = -3:3, yticks = -3:3,
      framestyle = :origin)
+plot!(a2 * eig_1[:, 2], a2 * eig_2, arrow = true, color = :red)
 plot!(eig_1, eig_2, arrow = true, color = :blue)
 plot!(x, y, color = :blue, lw = 0.4, alpha = 0.6)
 plot!(x, x, color = :blue, lw = 0.4, alpha = 0.6)
@@ -999,8 +1000,8 @@ evecs
 
 Note that the *columns* of `evecs` are the eigenvectors.
 
-Since any nonzero scalar multiple of an eigenvector is an eigenvector with the same
-eigenvalue (check it), the `eigen` routine normalizes the length of each eigenvector
+Since any scalar multiple of an eigenvector is an eigenvector with the same
+eigenvalue (check it), the eig routine normalizes the length of each eigenvector
 to one.
 
 ### Generalized Eigenvalues
@@ -1161,7 +1162,6 @@ Here
 * $P$ is an $n \times n$ matrix and $Q$ is an $m \times m$ matrix
 * $A$ is an $n \times n$ matrix and $B$ is an $n \times m$ matrix
 * both $P$ and $Q$ are symmetric and positive semidefinite
-* $Q + B' P B$ is positive definite
 
 (What must the dimensions of $y$ and $u$ be to make this a well-posed problem?)
 
@@ -1214,7 +1214,6 @@ with primitives
   matrix.
 - $A$ an $n \times n$ matrix.
 - $B$ an $n \times m$ matrix.
-- $Q + B'PB$ is positive definite.
 
 The associated Lagrangian is :
 
@@ -1289,7 +1288,7 @@ Since we know the optimal choice of u satisfies $u = -(Q +
 B'PB)^{-1}B'PAx$, then
 
 $$
-v(x) =  -(Ax+ B u)'P(Ax+B u) - u'Q u  \quad \text{with} \quad u = -(Q + B'PB)^{-1}B'PAx
+v(x) =  -(Ax+ B u)'P(Ax+B u) - u'Q u  \,\,\,\, with \,\,\,\, u = -(Q + B'PB)^{-1}B'PAx
 $$
 
 To evaluate the function

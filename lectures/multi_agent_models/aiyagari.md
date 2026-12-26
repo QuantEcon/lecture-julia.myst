@@ -116,7 +116,7 @@ where
 
 * $A$ and $\alpha$ are parameters with $A > 0$ and $\alpha \in (0, 1)$
 * $K_t$ is aggregate capital
-* $N$ is total labor supply (which is constant in this simple version of the model and equals the mean of $z_t$ across households)
+* $N$ is total labor supply (which is constant in this simple version of the model)
 
 The firm's problem is
 
@@ -156,7 +156,7 @@ In more detail, an SREE lists a set of prices, savings and production policies s
 
 * households want to choose the specified savings policies taking the prices as given
 * firms maximize profits taking the same prices as given
-* the resulting aggregate quantities are consistent with the prices; in particular, the demands for capital and labor equal the supplies
+* the resulting aggregate quantities are consistent with the prices; in particular, the demand for capital equals the supply
 * aggregate quantities (defined as cross-sectional averages) are constant
 
 In practice, once parameter values are set, we can check for an SREE by the following steps
@@ -208,7 +208,7 @@ using Test
 ```
 
 ```{code-cell} julia
-function Household(; r = 0.01,
+function household(; r = 0.01,
                    w = 1.0,
                    sigma = 1.0,
                    beta = 0.96,
@@ -290,8 +290,8 @@ end
 As a first example of what we can do, let's compute and plot an optimal accumulation policy at fixed prices
 
 ```{code-cell} julia
-# Create an instance of Household
-am = Household(; a_max = 20.0, r = 0.01, w = 1.0)
+# Create an instance of household
+am = household(; a_max = 20.0, r = 0.03, w = 0.956)
 
 # Solve using policy function iteration
 results = policy_iteration(am.R, am.Q, am.beta)
@@ -316,11 +316,11 @@ tags: [remove-cell]
 @testset begin
     @test a_vals[4] ≈ 0.3015075377869347
     @test a_star[4] ≈ 0.2010050252246231
-    @test results.v[4] ≈ -27.837343258708515
-    @test results.num_iter == 12
+    @test results.v[4] ≈ -27.48291672016239
+    @test results.num_iter == 14
     @test z_vals ≈ [0.1, 1.0]
-    @test results.v[end] ≈ 0.18860701047634032
-    @test a_star[end, 1] ≈ 18.69346733668995
+    @test results.v[end] ≈ 4.643796227930035
+    @test a_star[end, 1] ≈ 19.29648241206382
 end
 ```
 
@@ -349,12 +349,12 @@ function stationary_distributions(P)
 end
 
 # Calculate supply of capital for a given r
-function prices_to_capital_stock(r; beta, A, alpha, delta, a_max)
-    # Create an instance of Household given the parameters
+function prices_to_capital_stock(r; beta, A, N, alpha, delta, a_max)
+    # Create an instance of household given the parameters
 
     # Calculate the equilibrium wages
     w = A * (1 - alpha) * (A * alpha / (r + delta))^(alpha / (1 - alpha))
-    am = Household(; beta, a_max, w, r)
+    am = household(; beta, a_max, w, r)
 
     # Compute the optimal policy
     results = policy_iteration(am.R, am.Q, am.beta)
@@ -385,10 +385,10 @@ beta = 0.96
 delta = 0.05
 a_max = 20.0
 
-prices_to_capital_stock(r_vals[1]; A, alpha, beta, delta, a_max)
+prices_to_capital_stock(r_vals[1]; A, N, alpha, beta, delta, a_max)
 
 # Compute supply of capital
-k_vals = prices_to_capital_stock.(r_vals; A, alpha, beta, delta, a_max)
+k_vals = prices_to_capital_stock.(r_vals; A, N, alpha, beta, delta, a_max)
 
 r_inverse_demand_vals = r_inverse_demand.(k_vals; A, N, alpha, delta)
 
@@ -397,7 +397,7 @@ labels = ["demand for capital" "supply of capital"]
 plot(k_vals, [r_inverse_demand_vals r_vals], label = labels, lw = 2,
      alpha = 0.6)
 plot!(xlabel = "capital", ylabel = "interest rate", xlim = (2, 14),
-      ylim = (-0.01, 0.1))
+      ylim = (0.0, 0.1))
 ```
 
 ```{code-cell} julia

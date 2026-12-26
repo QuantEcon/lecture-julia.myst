@@ -28,7 +28,7 @@ Co-authored with Chase Coleman
 
 ## Overview
 
-In this lecture, we review the paper [Globalization and Synchronization of Innovation Cycles](https://www.lse.ac.uk/CFM/assets/pdf/CFM-Discussion-Papers-2015/CFMDP2015-27-Paper.pdf) by [Kiminori Matsuyama](http://faculty.wcas.northwestern.edu/~kmatsu/), Iryna Sushko and [Laura Gardini](http://www.mdef.it/index.php?id=32).
+In this lecture, we review the paper [Globalization and Synchronization of Innovation Cycles](https://www.lse.ac.uk/CFM/assets/pdf/CFM-Discussion-Papers-2015/CFMDP2015-27-Paper.pdf) by [Kiminori Matsuyama](http://faculty.wcas.northwestern.edu/~kmatsu/), [Laura Gardini](http://www.mdef.it/index.php?id=32) and Iryna Sushko.
 
 This model helps us understand several interesting stylized facts about the world economy.
 
@@ -46,7 +46,9 @@ In particular, as trade costs fall and international competition increases, inno
 
 The model builds on work by Judd {cite}`Judd1985`, Deneckere and Judd {cite}`Deneckere1992` and Helpman and Krugman {cite}`Helpman1985` by developing a two country model with trade and innovation.
 
-As we will see, [coupled oscillators](https://en.wikipedia.org/wiki/Oscillation#Coupled_oscillations) arise endogenously within the model.
+On the technical side, the paper introduces the concept of [coupled oscillators](https://en.wikipedia.org/wiki/Oscillation#Coupled_oscillations) to economic modeling.
+
+As we will see, coupled oscillators arise endogenously within the model.
 
 Below we review the model and replicate some of the results on synchronization of innovation across countries.
 
@@ -121,7 +123,7 @@ $$
 X_{k, t}^{1 - \frac{1}{\sigma}} = \int_{\Omega_t} \left[ x_{k, t}(\nu) \right]^{1 - \frac{1}{\sigma}} d \nu
 $$
 
-Here $x_{k, t}(\nu)$ is the amount of differentiated good $\nu \in \Omega_t$ used in country $k$.
+Here $x_{k, t}(\nu)$ is the total amount of a differentiated good $\nu \in \Omega_t$ that is produced.
 
 The parameter $\sigma > 1$ is the direct partial elasticity of substitution between a pair of varieties and $\Omega_t$ is the set of varieties available in period
 $t$.
@@ -240,7 +242,7 @@ $$
 
 ### Law of Motion
 
-With $\delta$ as the exogenous probability that a variety survives to the next period,
+With $\delta$ as the exogenous probability of a variety not becoming obsolete,
 the dynamic equation for the measure of firms becomes
 
 $$
@@ -344,7 +346,7 @@ using Plots
 
 ```{code-cell} julia
 function h_j(j, nk, s1, s2, theta, delta, rho)
-    # Find out whose h we are evaluating
+    # Find out who's h we are evaluating
     if j == 1
         sj = s1
         sk = s2
@@ -464,7 +466,7 @@ function create_attraction_basis(s1_rho, s2_rho, s1, s2, theta, delta, rho,
 end
 
 # model
-function MSGSync(s1 = 0.5, theta = 2.5, delta = 0.7, rho = 0.2)
+function msg_sync(s1 = 0.5, theta = 2.5, delta = 0.7, rho = 0.2)
     # Store other cutoffs and parameters we use
     s2 = 1 - s1
     s1_rho = min((s1 - rho * s2) / (1 - rho), 1)
@@ -523,7 +525,7 @@ Here's the function
 ```{code-cell} julia
 function plot_timeseries(n1_0, n2_0, s1 = 0.5, theta = 2.5, delta = 0.7,
                          rho = 0.2)
-    model = MSGSync(s1, theta, delta, rho)
+    model = msg_sync(s1, theta, delta, rho)
     n1, n2 = simulate_n(model, n1_0, n2_0, 25)
     return [n1 n2]
 end
@@ -582,10 +584,9 @@ function plot_attraction_basis(s1 = 0.5, theta = 2.5, delta = 0.7, rho = 0.2;
                                npts = 250)
     # Create attraction basis
     unitrange = range(0, 1, length = npts)
-    model = MSGSync(s1, theta, delta, rho)
+    model = msg_sync(s1, theta, delta, rho)
     ab = create_attraction_basis(model, npts = npts)
-    plt = Plots.heatmap(unitrange, unitrange, ab, legend = false,
-                        title = "rho = $rho")
+    plt = Plots.heatmap(ab, legend = false)
 end
 ```
 
@@ -610,7 +611,7 @@ function plot_attraction_basis(s1 = 0.5,
                             npts = 250)
     # Create attraction basis
     unitrange = range(0,  1, length = npts)
-    model = MSGSync(s1, theta, delta, rho)
+    model = msg_sync(s1, theta, delta, rho)
     ab = create_attraction_basis(model, npts = npts)
 end
 

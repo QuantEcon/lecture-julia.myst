@@ -132,7 +132,7 @@ $$
 c_t + \pi_{t+1} p_t \leq \pi_t y_t + \pi_t p_t
 $$
 
-along with $c_t \geq 0$ and $0 \leq \pi_t \leq \bar \pi$ at each $t$, where $\bar \pi > 1$.
+along with $c_t \geq 0$ and $0 \leq \pi_t \leq 1$ at each $t$.
 
 The decision to hold share $\pi_t$ is actually made at time $t-1$.
 
@@ -317,7 +317,7 @@ This means that we can use fixed point theory to obtain and compute the solution
 
 Let $cb\mathbb{R}_+$ be the set of continuous bounded functions $f \colon \mathbb{R}_+ \to \mathbb{R}_+$.
 
-We now show that, when $h$ is continuous and bounded,
+We now show that
 
 1. $T$ has exactly one fixed point $f^*$ in $cb\mathbb{R}_+$.
 1. For any $f \in cb\mathbb{R}_+$, the sequence $T^k f$ converges
@@ -375,9 +375,7 @@ Let's try this when $\ln y_{t+1} = \alpha \ln y_t + \sigma \epsilon_{t+1}$ where
 
 Utility will take the isoelastic form $u(c) = c^{1-\gamma}/(1-\gamma)$, where $\gamma > 0$ is the coefficient of relative risk aversion.
 
-With $\alpha \neq 0$ and $\gamma \neq 1$ the function $h$ is not bounded on all of $\mathbb{R}_+$, so the result above does not apply directly, but we compute on a bounded grid of strictly positive endowments.
-
-Some code to compute the fixed point of $T$ and recover $p^*$ can be found below:
+Some code to implement the iterative computational procedure can be found below:
 
 
 ```{code-cell} julia
@@ -399,12 +397,12 @@ using SciMLBase: successful_retcode
 ```
 
 ```{code-cell} julia
-function LucasTree(; gamma = 2.0,
-                   beta = 0.95,
-                   alpha = 0.9,
-                   sigma = 0.1,
-                   grid_size = 100,
-                   num_z = 500)
+function lucas_tree(; gamma = 2.0,
+                    beta = 0.95,
+                    alpha = 0.9,
+                    sigma = 0.1,
+                    grid_size = 100,
+                    num_z = 500)
     phi = LogNormal(0.0, sigma)
     z = rand(phi, num_z)
 
@@ -447,7 +445,7 @@ Here is an example of usage
 ```{code-cell} julia
 Random.seed!(42) # For reproducible results.
 
-tree = LucasTree(; gamma = 2.0, beta = 0.95, alpha = 0.90, sigma = 0.1)
+tree = lucas_tree(; gamma = 2.0, beta = 0.95, alpha = 0.90, sigma = 0.1)
 price_vals = solve_lucas_model(tree);
 ```
 
@@ -501,10 +499,9 @@ Replicate {ref}`the figure <mass_lt_cb>` to show how discount factors affect pri
 ## Solutions
 
 ```{code-cell} julia
-Random.seed!(42)
 plot()
 for beta in (0.95, 0.98)
-    tree = LucasTree(; beta)
+    tree = lucas_tree(; beta)
     grid = tree.grid
     price_vals = solve_lucas_model(tree)
     plot!(grid, price_vals, lw = 2, label = L"\beta = %$beta")
@@ -519,7 +516,7 @@ tags: [remove-cell]
 ---
 @testset begin # For the 0.98, since the other one is overwritten.
     Random.seed!(42)
-    price_vals = solve_lucas_model(LucasTree(beta = 0.98))
+    price_vals = solve_lucas_model(lucas_tree(beta = 0.98))
     @test price_vals[20] ≈ 35.037004022187844
     @test price_vals[57] ≈ 124.46814627750875
     @test price_vals[1] ≈ 9.845325904111979 rtol = 1e-5   # canary: low-end price for beta=0.98

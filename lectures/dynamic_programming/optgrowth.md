@@ -32,7 +32,7 @@ The model is a version of the standard one sector infinite horizon growth model 
 
 * {cite}`StokeyLucas1989`, chapter 2
 * {cite}`Ljungqvist2012`, section 3.1
-* [EDTC](http://johnstachurski.net/edtc.html), section 6.2
+* [EDTC](http://johnstachurski.net/edtc.html), chapter 1
 * {cite}`Sundaram1996`, chapter 12
 
 The technique we use to solve the model is dynamic programming.
@@ -149,7 +149,7 @@ For dynamic programming problems such as this one (in fact for any [Markov decis
 In other words, the current state $y_t$ provides a sufficient statistic
 for the history in terms of making an optimal decision today.
 
-This is quite intuitive but if you wish you can find proofs in texts such as {cite}`StokeyLucas1989` (section 9.1).
+This is quite intuitive but if you wish you can find proofs in texts such as {cite}`StokeyLucas1989` (section 4.1).
 
 Hereafter we focus on finding the best Markov policy.
 
@@ -258,7 +258,7 @@ The term $\int w(f(y - c) z) \phi(dz)$ can be understood as the expected next pe
 * the state is $y$
 * consumption is set to $c$
 
-As shown in [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.8 and a range of other texts,
+As shown in [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.11 and a range of other texts,
 
 > *The value function* $v^*$ *satisfies the Bellman equation*
 
@@ -303,7 +303,7 @@ In our setting, we have the following key result
 The intuition is similar to the intuition for the Bellman equation, which was
 provided after {eq}`fpb30`.
 
-See, for example, theorem 10.1.8 of [EDTC](http://johnstachurski.net/edtc.html).
+See, for example, theorem 10.1.11 of [EDTC](http://johnstachurski.net/edtc.html).
 
 Hence, once we have a good approximation to $v^*$, we can compute the (approximately) optimal policy by computing the corresponding greedy policy.
 
@@ -361,7 +361,7 @@ $$
 \rho(g, h) = \sup_{y \geq 0} |g(y) - h(y)|
 $$
 
-See  [EDTC](http://johnstachurski.net/edtc.html), lemma 10.1.13.
+See  [EDTC](http://johnstachurski.net/edtc.html), lemma 10.1.18.
 
 Hence it has exactly one fixed point in this set, which we know is equal to the value function.
 
@@ -374,7 +374,7 @@ This iterative method is called **value function iteration**.
 
 We also know that a feasible policy is optimal if and only if it is $v^*$-greedy.
 
-It's not too hard to show that a $v^*$-greedy policy exists (see  [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.8 if you get stuck).
+It's not too hard to show that a $v^*$-greedy policy exists (see  [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.11 if you get stuck).
 
 Hence at least one optimal policy exists.
 
@@ -583,10 +583,10 @@ In addition to the model parameters, we need a grid and some shock draws for Mon
 Random.seed!(42) # for reproducible results
 u(c; p) = log(c) # utility
 f(k; p) = k^p.alpha # deterministic part of production function
-function OptimalGrowthModel(; alpha = 0.4, beta = 0.96, mu = 0.0, s = 0.1,
-                            u = u, f = f, # defaults defined above
-                            y = range(1e-5, 4.0, length = 200), # grid on y
-                            Xi = exp.(mu .+ s * randn(250)))
+function optimal_growth_model(; alpha = 0.4, beta = 0.96, mu = 0.0, s = 0.1,
+                              u = u, f = f, # defaults defined above
+                              y = range(1e-5, 4.0, length = 200), # grid on y
+                              Xi = exp.(mu .+ s * randn(250)))
     return (; alpha, beta, mu, s, u, f, y, Xi)
 end # named tuples defaults
 
@@ -615,7 +615,7 @@ In theory, the resulting function should again be $v^*$.
 In practice we expect some small numerical error.
 
 ```{code-cell} julia
-p = OptimalGrowthModel() # use all default parameters from named tuple
+p = optimal_growth_model() # use all default parameters from named tuple
 w_star = v_star.(p.y; p)  # evaluate closed form value along grid
 
 w = T(w_star, p).w # evaluate operator, access Tw results
@@ -670,7 +670,7 @@ The sequence of iterates converges towards $v^*$.
 
 We are clearly getting closer.
 
-We can write a function that computes the fixed point
+We can write a function that computes the exact fixed point
 
 ```{code-cell} julia
 function solve_optgrowth(initial_w; p, alg = Broyden(; alpha = -1.0),
@@ -701,7 +701,7 @@ plot!(plt, p.y, v_star.(p.y; p), linewidth = 2, alpha = 0.6,
 plot!(plt, legend = :bottomright)
 ```
 
-The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws).
+The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws, amplified by $1 / (1 - \beta)$).
 
 Note that Broyden's quasi-Newton method converges in far fewer Bellman evaluations than naive value function iteration.
 
@@ -761,8 +761,7 @@ We have also dialed down the shocks a bit.
 ---
 tags: [hide-output]
 ---
-Random.seed!(42)
-p = OptimalGrowthModel(s = 0.05)
+p = optimal_growth_model(s = 0.05)
 p.Xi
 ```
 
@@ -794,7 +793,7 @@ y0 = 0.1
 plt = plot()
 
 for beta in beta_vals
-    p = OptimalGrowthModel(; beta, s = 0.05)
+    p = optimal_growth_model(; beta, s = 0.05)
     initial_w = 5 * log.(p.y)
     sol = solve_optgrowth(initial_w; p)
     sigma_func = linear_interpolation(p.y, sol.sigma; extrapolation_bc = Line())

@@ -511,11 +511,11 @@ s_bar_e = cumsum(s_path) ./ (1:T)
 s_bar_u = 1 .- s_bar_e
 s_bars = [s_bar_u s_bar_e]
 
-plt_unemp = plot(title = "Fraction of time unemployed", 1:T, s_bars[:, 1],
+plt_unemp = plot(title = "Percent of time unemployed", 1:T, s_bars[:, 1],
                  color = :blue, lw = 2, alpha = 0.5, label = "", grid = true)
 plot!(plt_unemp, [u_bar], linetype = :hline, linestyle = :dash, color = :red,
       lw = 2, label = "")
-plt_emp = plot(title = "Fraction of time employed", 1:T, s_bars[:, 2],
+plt_emp = plot(title = "Percent of time employed", 1:T, s_bars[:, 2],
                color = :blue, lw = 2, alpha = 0.5, label = "", grid = true)
 plot!(plt_emp, [e_bar], linetype = :hline, linestyle = :dash, color = :red,
       lw = 2, label = "")
@@ -534,7 +534,7 @@ end
 
 The stationary probabilities are given by the dashed red line.
 
-In this case the two objects are still visibly apart at the end of the sample.
+In this case it takes much of the sample for these two objects to converge.
 
 This is largely due to the high persistence in the Markov chain.
 
@@ -627,7 +627,7 @@ The wage offer distribution will be a discretized version of the lognormal distr
 
 We take a period to be a month.
 
-We set the entry and exit rates, $b$ and $d$, to
+We set $b$ and $d$ to match monthly [birth](https://www.cdc.gov/nchs/fastats/births.htm) and [death rates](https://www.cdc.gov/nchs/fastats/deaths.htm), respectively, in the U.S. population
 
 * $b = 0.0124$
 * $d = 0.00822$
@@ -710,8 +710,6 @@ end
 
 Now let's compute and plot welfare, employment, unemployment, and tax revenue as a
 function of the unemployment compensation rate
-
-In computing $\lambda$ we treat wages as uniform within each bin of the wage grid, so the bin that contains $\bar w$ counts only in part.
 
 ```{code-cell} julia
 # fraction of each uniform wage bin [w_i - dw/2, w_i + dw/2] with w >= w_bar
@@ -1013,8 +1011,8 @@ Let's increase $b$ to the new value and simulate for 20 periods
 
 ```{code-cell} julia
 lm = lake_model(; b = b_hat)
-X_path1 = simulate_linear(lm.A, x0 * N0, T_hat)
-x_path1 = simulate_linear(lm.A_hat, x0, T_hat)
+X_path1 = simulate_linear(lm.A, x0 * N0, T_hat - 1)
+x_path1 = simulate_linear(lm.A_hat, x0, T_hat - 1)
 ```
 
 Now we reset $b$ to the original value and then, using the state
@@ -1023,14 +1021,14 @@ additional 30 periods
 
 ```{code-cell} julia
 lm = lake_model(; b = 0.0124)
-X_path2 = simulate_linear(lm.A, X_path1[:, end], T - T_hat - 1)
-x_path2 = simulate_linear(lm.A_hat, x_path1[:, end], T - T_hat - 1)
+X_path2 = simulate_linear(lm.A, X_path1[:, end], T - T_hat)
+x_path2 = simulate_linear(lm.A_hat, x_path1[:, end], T - T_hat)
 ```
 
 Finally we combine these two paths and plot
 
 ```{code-cell} julia
-x_path = [x_path1 x_path2[:, 2:end]]  # note 2:end to avoid doubling period 21
+x_path = [x_path1 x_path2[:, 2:end]]  # note 2:end to avoid doubling period 20
 X_path = [X_path1 X_path2[:, 2:end]]
 ```
 

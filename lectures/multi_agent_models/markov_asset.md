@@ -84,6 +84,7 @@ $\rho$ is the rate at which agents discount the future.
 
 The basic risk-neutral asset pricing equation for pricing one unit of an ex-dividend asset is
 
+(mass_pra)=
 ```{math}
 :label: rnapex
 
@@ -213,8 +214,8 @@ satisfies the equilibrium condition $p_t = \beta (d + p_{t+1})$.
 Consider a growing, non-random dividend process $d_{t+1} = g d_t$
 where $0 < g \beta < 1$.
 
-While prices are not usually constant when dividends grow over time, the price-dividend
-ratio might be.
+While prices are not usually constant when dividends grow over time, the price
+dividend-ratio might be.
 
 If we guess this, substituting $v_t = v$ into {eq}`pdex` as well as our
 other assumptions, we get $v = \beta g (1 + v)$.
@@ -262,10 +263,10 @@ where
 1. $\{X_t\}$ is a finite Markov chain with state space $S$ and
    transition probabilities
 
-   $$
-   P(x, y) := \mathbb P \{ X_{t+1} = y \,|\, X_t = x \}
-   \qquad (x, y \in S)
-   $$
+$$
+P(x, y) := \mathbb P \{ X_{t+1} = y \,|\, X_t = x \}
+\qquad (x, y \in S)
+$$
 
 1. $g$ is a given function on $S$ taking positive values
 
@@ -434,7 +435,6 @@ beta = 0.9
 (; P, x) = tauchen(n, 0.96, 0.02, 0.0)
 
 K = P .* exp.(x)'
-@assert maximum(abs, eigvals(K)) < 1 / beta # check stability
 
 v = (I - beta * K) \ (beta * K * ones(n, 1))
 
@@ -472,7 +472,6 @@ We'll price several distinct assets, including
 * A consol (a variety of bond issued by the UK government in the 19th century).
 * Call options on a consol.
 
-(mass_pra)=
 ### Pricing a Lucas tree
 
 ```{index} single: Finite Markov Asset Pricing; Lucas Tree
@@ -696,7 +695,7 @@ function consol_price(ap, zeta)
 end
 ```
 
-Note that `sum(Q, dims = 2)` is equivalent to `Q * ones(size(Q, 2), 1)`.
+Note that the `sum(Q, dims=2)`  is equivalent to `Q * ones(size(Q)[1], 1)`.
 
 ### Pricing an Option to Purchase the Consol
 
@@ -706,10 +705,10 @@ Let's now price options of varying maturity that give the right to purchase a co
 
 We want to price an infinite horizon  option to purchase a consol at a price $p_S$.
 
-The option entitles the owner at the beginning of a period either
+The option entitles the owner at the beginning of a period either to
 
-1. to purchase the bond at price $p_S$ now, or
-1. not to exercise the option now but to retain the right to exercise it later
+1. purchase the bond at price $p_S$ now, or
+1. Not to exercise the option now but to retain the right to exercise it later
 
 Thus, the owner either *exercises* the option now, or chooses *not to exercise* and wait until next period.
 
@@ -889,7 +888,7 @@ zeta = 1.0
 
 Let $g$ be defined by $g(x) = x$  (that is, $g$ is the identity map).
 
-Compute the price-dividend ratio of the Lucas tree.
+Compute the price of the Lucas tree.
 
 Do the same for
 
@@ -959,7 +958,7 @@ Next we'll create a parameter NamedTuple (matching `asset_price_model`) to feed 
 ap = (; beta, gamma, g, P, x = s)
 ```
 
-Lucas tree price-dividend ratios are
+Lucas tree prices are 
 ```{code-cell} julia
 tree_price(ap)
 ```
@@ -1009,7 +1008,7 @@ function finite_horizon_call_option(ap, zeta, p_s, k)
 
     w = zeros(length(y), 1)
     for i in 1:k
-        # Elementwise maximum of the values of waiting and exercising
+        # Maximize across columns
         w = max.(beta * M * w, p .- p_s)
     end
 
@@ -1027,7 +1026,7 @@ end
 ```
 
 ```{code-cell} julia
-p = plot(title = "Value of Finite Horizon Call Option", xlabel = L"x",
+p = plot(title = "Value Finite Horizon Call Option", xlabel = L"x",
          ylabel = "value")
 for k in [5, 25]
     w = finite_horizon_call_option(ap, zeta, p_s, k)

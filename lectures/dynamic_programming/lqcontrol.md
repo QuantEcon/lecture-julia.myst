@@ -80,7 +80,7 @@ x_{t+1} = A x_t + B u_t + C w_{t+1},
 Here
 
 * $u_t$ is a "control" vector, incorporating choices available to a decision maker confronting the current state $x_t$.
-* $\{w_t\}$ is an iid zero mean shock process satisfying $\mathbb E w_t w_t' = I$, where the right-hand side is the identity matrix.
+* $\{w_t\}$ is an uncorrelated zero mean shock process satisfying $\mathbb E w_t w_t' = I$, where the right-hand side is the identity matrix.
 
 Regarding the dimensions
 
@@ -702,11 +702,10 @@ c = vec(up .+ c_bar) # c_t
 income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 
 # plot results
-p = plot([0:T, 0:(T - 1), 0:T, 0:(T - 1), 0:(T - 1)],
-         [assets, c, zeros(T + 1), income, cumsum(income .- mu)],
+p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
-         xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
+         xaxis = "Time", layout = (2, 1),
          bottom_margin = 20mm, size = (600, 600))
 ```
 
@@ -729,7 +728,7 @@ As anticipated by the discussion on consumption smoothing, the time path of
 consumption is much smoother than that for income.
 
 (But note that  consumption becomes more irregular towards the end of life,
-when the zero final asset target impinges more on consumption choices).
+when the zero final asset requirement impinges more on consumption choices).
 
 The second panel in the figure shows that the time path of assets $a_t$ is
 closely correlated with cumulative unanticipated income, where the latter is defined as
@@ -741,7 +740,7 @@ $$
 A key message is that unanticipated windfall gains are saved rather
 than consumed, while unanticipated negative shocks are met by reducing assets.
 
-(Again, this relationship breaks down towards the end of life due to the zero final asset target).
+(Again, this relationship breaks down towards the end of life due to the zero final asset requirement).
 
 These results are relatively robust to changes in parameters.
 
@@ -770,11 +769,10 @@ c = vec(up .+ c_bar) # c_t
 income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 
 # plot results
-p = plot([0:T, 0:(T - 1), 0:T, 0:(T - 1), 0:(T - 1)],
-         [assets, c, zeros(T + 1), income, cumsum(income .- mu)],
+p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
-         xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
+         xaxis = "Time", layout = (2, 1),
          bottom_margin = 20mm, size = (600, 600))
 ```
 
@@ -815,7 +813,7 @@ In some LQ problems, preferences include a cross-product term $u_t' N x_t$, so t
 \right\}
 ```
 
-Our results extend to this case in a straightforward way, provided that $R - N' Q^{-1} N$ is nonnegative definite.
+Our results extend to this case in a straightforward way.
 
 The sequence $\{P_t\}$ from {eq}`lq_pr` becomes
 
@@ -839,7 +837,7 @@ u_t  = - F_t x_t
 F_t := (Q + \beta B' P_{t+1} B)^{-1} (\beta B' P_{t+1} A + N)
 ```
 
-The recursion for $\{d_t\}$ is unchanged from {eq}`lq_dd`.
+The sequence $\{d_t\}$ is unchanged from {eq}`lq_dd`.
 
 We leave interested readers to confirm these results (the calculations are long but not overly difficult).
 
@@ -860,8 +858,6 @@ objective function given by
     \sum_{t=0}^{\infty} \beta^t (x_t' R x_t + u_t' Q u_t + 2 u_t' N x_t)
 \right\}
 ```
-
-Here we assume that $\beta < 1$ and that some policy makes this objective finite.
 
 In the infinite horizon case, optimal policies can depend on time
 only if time itself is a component of the  state vector $x_t$.
@@ -1181,9 +1177,9 @@ One way to start thinking about the problem is to consider what would happen
 if $\gamma = 0$.
 
 Without adjustment costs there is no intertemporal trade-off, so the
-monopolist will choose output to maximize expected profit in each period.
+monopolist will choose output to maximize current profit in each period.
 
-It's not difficult to show that, given $d_t$, profit-maximizing output is
+It's not difficult to show that profit-maximizing output is
 
 $$
 \bar q_t := \frac{a_0 - c + d_t}{2 a_1}
@@ -1217,8 +1213,6 @@ To produce these figures we converted the monopolist problem into an LQ problem.
 The key to this conversion is to choose the right state --- which can be a bit of an art.
 
 Here we take $x_t = (\bar q_t \;\, q_t \;\, 1)'$, while the control is chosen as $u_t = q_{t+1} - q_t$.
-
-(Since $q_{t+1}$ is chosen at date $t$, before $d_{t+1}$ is observed, the solution with $\gamma = 0$ is $q_{t+1} = \mathbb E_t \bar q_{t+1}$ rather than $\bar q_{t+1}$ itself.)
 
 We also manipulated the profit function slightly.
 
@@ -1330,10 +1324,6 @@ $p(t) = m_1 t + m_2 t^2$ has an inverted U shape with
 - $p(T) = 0$.
 
 ```{code-cell} julia
-Random.seed!(42);
-```
-
-```{code-cell} julia
 # model parameters
 r = 0.05
 beta = 1 / (1 + r)
@@ -1370,8 +1360,7 @@ time = 0:(T - 1)
 income = sigma * vec(wp[1, 2:end]) + m1 * time + m2 * time .^ 2 # income
 
 # plot results
-p1 = plot([0:(T - 1), 0:T, 0:(T - 1), 0:T],
-          Vector[income, ap, c, zeros(T + 1)],
+p1 = plot(Vector[income, ap, c, zeros(T + 1)],
           lab = ["non-financial income" "assets" "consumption" ""],
           color = [:orange :blue :green :black],
           xaxis = "Time", layout = (2, 1),
@@ -1384,8 +1373,8 @@ tags: [remove-cell]
 ---
 @testset "Exercise 1 Tests" begin
     @test ap[2:end] ≈ (1 + r) * ap[1:(end - 1)] - c + income # budget constraint
-    @test ap[25] ≈ -5.228096988487391 # canary: mid-life assets
-    @test c[end] ≈ 1.1628148999871026 # canary: final consumption
+    @test ap[25] ≈ -5.730863537904958 # canary: mid-life assets
+    @test c[end] ≈ 1.29424473692342 # canary: final consumption
 end
 ```
 
@@ -1395,10 +1384,6 @@ This is a permanent income / life-cycle model with polynomial growth in
 income over working life followed by a fixed retirement income. The
 model is solved by combining two LQ programming problems as described in
 the lecture.
-
-```{code-cell} julia
-Random.seed!(42);
-```
 
 ```{code-cell} julia
 # model parameters
@@ -1465,8 +1450,7 @@ income_r = ones(T - K) * s
 income = [income_w; income_r]
 
 # plot results
-p2 = plot([0:(T - 1), 0:T, 0:(T - 1), 0:T],
-          [income, assets, c, zeros(T + 1)],
+p2 = plot([income, assets, c, zeros(T + 1)],
           lab = ["non-financial income" "assets" "consumption" ""],
           color = [:orange :blue :green :black],
           xaxis = "Time", layout = (2, 1),
@@ -1480,8 +1464,8 @@ tags: [remove-cell]
 @testset "Exercise 2 Tests" begin
     @test assets[2:end] ≈ (1 + r) * assets[1:(end - 1)] - c + income # budget constraint
     @test Rf2[1, 1] ≈ 0.0842544490026082 # canary: value function at retirement
-    @test assets[K + 1] ≈ 12.078124148020988 # canary: assets at retirement
-    @test c[end] ≈ 1.96918637883965
+    @test assets[K + 1] ≈ 12.665462575933724 # canary: assets at retirement
+    @test c[end] ≈ 2.016315784193845
 end
 ```
 
@@ -1514,8 +1498,8 @@ function, which we repeat here for convenience:
 $$
 \min
 \mathbb E \,
-    \sum_{t=0}^{\infty} \beta^t
 \left\{
+    \sum_{t=0}^{\infty} \beta^t
     a_1 ( q_t - \bar q_t)^2 + \gamma u_t^2
 \right\}
 $$
@@ -1535,6 +1519,7 @@ rho = 0.9
 gamma = 1.0
 beta = 0.95
 c = 2.0
+T = 120
 
 # useful constants
 m0 = (a0 - c) / (2 * a1)
@@ -1555,11 +1540,11 @@ P, _, F = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 lq = (; Q, R, A, B, C, beta)
 x0 = [m0, 2, 1]
 xp, up, wp = compute_sequence(lq, x0, fill(F, 150))
-q_bar = vec(xp[1, :])
+q̄ = vec(xp[1, :])
 q = vec(xp[2, :])
 
 # plot simulation results
-p3 = plot(0:(length(q) - 1), [q_bar q],
+p3 = plot(eachindex(q), [q̄ q],
           lab = [L"\overline{q}" L"q"],
           color = [:black :blue],
           xaxis = "Time", title = L"Dynamics with $\gamma = %$gamma$",
@@ -1573,7 +1558,7 @@ tags: [remove-cell]
 ---
 @testset "Monopolist Tests" begin
     @test xp[20] ≈ 3.042478574488359
-    @test q_bar[25] ≈ 3.4037395663905183
+    @test q̄[25] ≈ 3.4037395663905183
     @test P[1, 1] ≈ 0.8516135671263027 # canary: deterministic Riccati solution
     @test F[2] ≈ 0.48286167035535027 # canary: deterministic policy coefficient
 end

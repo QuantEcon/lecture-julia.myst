@@ -26,7 +26,7 @@ kernelspec:
 
 ## Overview
 
-Next we study an optimal savings problem for an infinitely lived consumer---the "common ancestor" described in {cite}`Ljungqvist2012`, sections 1.2 and 1.3.
+Next we study an optimal savings problem for an infinitely lived consumer---the "common ancestor" described in {cite}`Ljungqvist2012`, section 1.3.
 
 This is an essential sub-problem for many representative macroeconomic models
 
@@ -43,12 +43,12 @@ Our presentation of the model will be relatively brief.
 
 ```{only} html
 * For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of mathematical results stated below can be found in <a href="/_static/pdfs/pi2.pdf" download>this paper</a>
+* Proofs of all mathematical results stated below can be found in <a href="/_static/pdfs/pi2.pdf" download>this paper</a>
 ```
 
 ```{only} latex
 * For further details on economic intuition, implication and models, see {cite}`Ljungqvist2012`
-* Proofs of mathematical results stated below can be found in [this paper](https://julia.quantecon.org/_static/pdfs/pi2.pdf)
+* Proofs of all mathematical results stated below can be found in [this paper](https://julia.quantecon.org/_static/pdfs/pi2.pdf)
 ```
 
 To solve the model we will use Euler equation based time iteration, similar to {doc}`this lecture <../dynamic_programming/coleman_policy_iter>`.
@@ -109,7 +109,7 @@ $$
 
 We further assume that
 
-1. $r > 0$, $\beta R < 1$ and $r b < \min Z$
+1. $r > 0$ and $\beta R < 1$
 1. $u$ is smooth, strictly increasing and strictly concave with $\lim_{c \to 0} u'(c) = \infty$ and $\lim_{c \to \infty} u'(c) = 0$
 
 The asset space is $[-b, \infty)$ and the state is the pair $(a,z) \in S := [-b,\infty) \times Z$.
@@ -514,6 +514,8 @@ The following exercises walk you through several applications where policy funct
 
 In exercise 1 you will see that while VFI and TI produce similar results, the latter is much faster.
 
+Intuition behind this fact was provided in {doc}`a previous lecture on time iteration <../dynamic_programming/coleman_policy_iter>`.
+
 ## Exercises
 
 (ifp_ex1)=
@@ -807,7 +809,6 @@ histogram(a, nbins = 20, leg = false, normed = true, xlabel = "assets")
 ### Exercise 4
 
 ```{code-cell} julia
-Random.seed!(42) # for reproducibility
 M = 25
 r_vals = range(0, 0.04, length = M)
 
@@ -836,8 +837,8 @@ plot!(legend = :bottomright)
 tags: [remove-cell]
 ---
 @testset begin
-    @test xs[1][10] ≈ -0.7833222972484064
-    @test xs[2][5] ≈ -2.8579469782715
+    @test xs[1][10] ≈ -0.782767310691749
+    @test xs[2][5] ≈ -2.8572420184701226
     @test ys[1] ≈ 0.0:0.0016666666666666668:0.04
 end
 ```

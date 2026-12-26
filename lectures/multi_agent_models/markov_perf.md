@@ -156,7 +156,7 @@ Imagine constructing the iterates
 :label: game6
 
 v_i^{j+1}(q_i, q_{-i}) = \max_{\hat q_i}
-   \left\{\pi_i (q_i, q_{-i}, \hat q_i) + \beta v^j_i(\hat q_i, f^{j+1}_{-i}(q_{-i}, q_i)) \right\}
+   \left\{\pi_i (q_i, q_{-i}, \hat q_i) + \beta v^j_i(\hat q_i, f_{-i}(q_{-i}, q_i)) \right\}
 ```
 
 These iterations can be challenging to implement computationally.
@@ -180,7 +180,7 @@ We consider a general linear quadratic regulator game with two players.
 
 For convenience, we'll start with a finite horizon formulation, where $t_0$ is the initial date and $t_1$ is the common terminal date.
 
-Player $i$ takes the decision rule of the other player as given and minimizes
+Player $i$ takes $\{u_{-it}\}$ as given and minimizes
 
 ```{math}
 :label: orig-1
@@ -331,8 +331,6 @@ This is the approach we adopt in the next section.
 The function `nnash`, adapted from [QuantEcon.jl's `nnash`](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lqnash.jl), computes a Markov perfect equilibrium of the infinite horizon linear quadratic dynamic game in the manner described above.
 
 Starting from $P_1 = P_2 = 0$, each step solves {eq}`orig-3` and {eq}`orig-5` jointly for the stacked policies and then updates {eq}`orig-4` and {eq}`orig-6`, until the policies settle down.
-
-As the stopping rule uses only the policies, entries of $P_i$ which do not affect them (e.g., the one for the constant in the state) need not have converged, and with $\beta = 1$ that entry grows without bound.
 
 ```{code-cell} julia
 function nnash(A, B1, B2, R1, R2, Q1, Q2, S1, S2, W1, W2, M1, M2;
@@ -511,6 +509,8 @@ tags: [remove-cell]
 end
 ```
 
+Running the code produces the following output.
+
 One way to see that $F_1$ is indeed optimal for firm 1 taking $F_2$ as given is to solve firm 1's problem as a single-agent LQ problem.
 
 In particular, let's take F2 as computed above, plug it into {eq}`eq_mpe_p1p` and {eq}`eq_mpe_p1d` to get firm 1's problem and solve its Riccati equation using `ared` from MatrixEquations.jl, as in {doc}`the LQ lecture <../dynamic_programming/lqcontrol>`.
@@ -568,8 +568,8 @@ q2 = x[3, :]
 q = q1 + q2         # total output, MPE
 p = a0 .- a1 * q     # price, MPE
 
-plt = plot(0:(n - 1), q, color = :blue, lw = 2, alpha = 0.75, label = "total output")
-plot!(plt, 0:(n - 1), p, color = :green, lw = 2, alpha = 0.75, label = "price")
+plt = plot(q, color = :blue, lw = 2, alpha = 0.75, label = "total output")
+plot!(plt, p, color = :green, lw = 2, alpha = 0.75, label = "price")
 plot!(plt, title = "Output and prices, duopoly MPE")
 ```
 
@@ -632,7 +632,7 @@ Relevant variables are defined as follows:
 The firms' cost functions are
 
 * $C_{it} = c_{i1} + c_{i2} I_{it} + 0.5 c_{i3} I_{it}^2$
-* $E_{it} = e_{i1} + e_{i2}q_{it} + 0.5 e_{i3} q_{it}^2$ where $e_{ij}, c_{ij}$ are scalars with $e_{i3}, c_{i3} > 0$
+* $E_{it} = e_{i1} + e_{i2}q_{it} + 0.5 e_{i3} q_{it}^2$ where $e_{ij}, c_{ij}$ are positive scalars
 
 Inventories obey the laws of motion
 
@@ -652,7 +652,7 @@ where
 * $D$ is a $2\times 2$ negative definite matrix and
 * $b$ is a vector of constants
 
-Firm $i$ maximizes the undiscounted long-run average
+Firm $i$ maximizes the undiscounted sum
 
 $$
 \lim_{T \to \infty}\ {1 \over T}\   \sum^T_{t=0}\   \left( p_{it} S_{it} - E_{it} - C_{it} \right)
@@ -675,7 +675,7 @@ x_t =
 \end{bmatrix}
 $$
 
-Decision rules for quantity and price take the form $u_{it} = -F_i  x_t$.
+Decision rules for price and quantity take the form $u_{it} = -F_i  x_t$.
 
 The Markov perfect equilibrium of Judd’s model can be computed by filling in the matrices appropriately.
 
@@ -737,7 +737,7 @@ S1 = S2 = W1 = W2 = M1 = M2 = 0.0
 
 # solve for the Markov perfect equilibrium
 F1, F2, P1, P2 = nnash(A, B1, B2, R1, R2, Q1, Q2, S1, S2, W1, W2, M1, M2,
-                       beta = beta);
+                       beta = beta)
 ```
 
 ```{code-cell} julia
@@ -800,7 +800,7 @@ R = a_1
 Q = \gamma
 $$
 
-in the loss function $x_t' R x_t + u_t' Q u_t$, which is the negative of the payoff up to a constant when $\bar q = a_0 / (2 a_1)$, and
+in the payoff function $x_t' R x_t + u_t' Q u_t$ and
 
 $$
 A = B = 1
@@ -819,14 +819,14 @@ R = a1
 Q = gamma
 A = B = 1
 P, _, F = ared(sqrt(beta) * [A;;], sqrt(beta) * [B;;], Q, [R;;])  # as 1x1 matrices
-q_bar = a0 / (2.0 * a1)
+q̄ = a0 / (2.0 * a1)
 qm = zeros(n)
 qm[1] = 2
-x0 = qm[1]-q_bar
+x0 = qm[1]-q̄
 x = x0
 for i in 2:n
     x = A * x - B * F[1] * x
-    qm[i] = float(x) + q_bar
+    qm[i] = float(x) + q̄
 end
 pm = a0 .- a1 * qm
 ```
@@ -847,17 +847,16 @@ end
 Let's have a look at the different time paths
 
 ```{code-cell} julia
-plt_q = plot(0:(n - 1), qm, color = :blue, lw = 2, alpha = 0.75,
+plt_q = plot(qm, color = :blue, lw = 2, alpha = 0.75,
              label = "monopolist output")
-plot!(plt_q, 0:(n - 1), q, color = :green, lw = 2, alpha = 0.75,
+plot!(plt_q, q, color = :green, lw = 2, alpha = 0.75,
       label = "MPE total output")
 plot!(plt_q, xlabel = "time", ylabel = "output", ylim = (2, 4),
-      legend = :topleft)
+      legend = :topright)
 
-plt_p = plot(0:(n - 1), pm, color = :blue, lw = 2, alpha = 0.75,
+plt_p = plot(pm, color = :blue, lw = 2, alpha = 0.75,
              label = "monopolist price")
-plot!(plt_p, 0:(n - 1), p, color = :green, lw = 2, alpha = 0.75,
-      label = "MPE price")
+plot!(plt_p, p, color = :green, lw = 2, alpha = 0.75, label = "MPE price")
 plot!(plt_p, xlabel = "time", ylabel = "price", legend = :topright)
 
 plot(plt_q, plt_p, layout = (2, 1), size = (700, 600))
@@ -894,7 +893,7 @@ x_t =
 \end{bmatrix}
 $$
 
-we set up the matrices as follows, so that {eq}`orig-1` is the negative of the payoff:
+we set up the matrices as follows:
 
 ```{code-cell} julia
 # create matrices needed to compute the Nash feedback equilibrium
@@ -949,7 +948,7 @@ tags: [remove-cell]
 end
 ```
 
-We can now compute the equilibrium using `nnash` with its default `beta = 1`, which gives the limit of the finite horizon policies without discounting
+We can now compute the equilibrium using `nnash`
 
 ```{code-cell} julia
 F1, F2, P1, P2 = nnash(A, B1, B2, R1, R2, Q1, Q2, S1, S2, W1, W2, M1, M2)
@@ -988,10 +987,8 @@ end
 I1 = x[1, :]
 I2 = x[2, :]
 
-plot(0:(n - 1), I1, color = :blue, lw = 2, alpha = 0.75,
-     label = "inventories, firm 1")
-plot!(0:(n - 1), I2, color = :green, lw = 2, alpha = 0.75,
-      label = "inventories, firm 2")
+plot(I1, color = :blue, lw = 2, alpha = 0.75, label = "inventories, firm 1")
+plot!(I2, color = :green, lw = 2, alpha = 0.75, label = "inventories, firm 2")
 plot!(title = L"\delta = 0.02")
 ```
 
