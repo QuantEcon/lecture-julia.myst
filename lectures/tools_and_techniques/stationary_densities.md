@@ -817,7 +817,7 @@ n = 1000
 
 for i in 1:4
     # .... some code
-    rand_draws = (rand(psi_0, n) .+ 2.5i) ./ 2
+    rand_draws = rand(psi_0, n) ./ 2 .+ 2 * (i - 1)
 ```
 
 (statd_ex3)=
@@ -971,7 +971,7 @@ for i in 1:4
 
     # Draw first column from initial distribution
     # match scale = 0.5 and loc = 2i in julia version
-    k[:, 1] = (rand(psi_0, n) .+ 2.5i) ./ 2
+    k[:, 1] = rand(psi_0, n) ./ 2 .+ 2 * (i - 1)
     for t in 1:(T - 1)
         k[:, t + 1] = s * A[:, t] .* k[:, t] .^ alpha + (1 - delta) .* k[:, t]
     end
@@ -996,9 +996,9 @@ plot(ygrid, laes_plot, layout = (2, 2), color = colors,
 tags: [remove-cell]
 ---
 @testset "Solution 2 Tests" begin
-    @test laes[3][4] ≈ 4.169746537170415
+    @test laes[3][4] ≈ 4.259020978203649
     @test length(ygrid) == 150 && ygrid[end] ≈ 6.5 && ygrid[1] ≈ 0.01
-    @test laes_plot[75, 80] ≈ 0.13447135471412228
+    @test laes_plot[75, 80] ≈ 0.015508811892083066
 end
 ```
 
