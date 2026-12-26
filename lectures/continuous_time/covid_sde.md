@@ -33,7 +33,7 @@ This lecture continues the analysis of the COVID-19 pandemic established in {doc
 As before, the model is inspired by
 *  Notes from [Andrew Atkeson](https://sites.google.com/site/andyatkeson/) and [NBER Working Paper No. 26867](https://www.nber.org/papers/w26867)
 * [Estimating and Forecasting Disease Scenarios for COVID-19 with an SIR Model](https://www.nber.org/papers/w27335) by Andrew Atkeson, Karen Kopecky and Tao Zha
-* [Estimating and Simulating a SIRD Model of COVID-19 for Many Countries, States, and Cities](https://www.nber.org/papers/w27128) by Jesús Fernández-Villaverde and Charles I. Jones
+* [Estimating and Simulating a SIRD Model of COVID-19 for Many Countries, States, and Cities](https://doi.org/10.1016/j.jedc.2022.104318) by Jesús Fernández-Villaverde and Charles I. Jones
 * Further variations on the classic SIR model in Julia  [here](https://github.com/epirecipes/sir-julia).
 
 Here we extend the model to include policy-relevant aggregate shocks.
@@ -150,7 +150,7 @@ where $W$ is standard Brownian motion (i.e. a [Wiener Process](https://en.wikipe
 
 Heuristically, if $\sigma = 0$, divide this equation by $dt$ and it nests the original ODE used in the previous lecture.
 
-While we do not consider any calibration for the $\sigma$ parameter, empirical studies such as [Estimating and Simulating a SIRD Model of COVID-19 for Many Countries, States, and Cities](https://www.nber.org/papers/w27128) (Figure 6) show highly volatile $R_0(t)$ estimates over time.
+While we do not consider any calibration for the $\sigma$ parameter, empirical studies such as [Estimating and Simulating a SIRD Model of COVID-19 for Many Countries, States, and Cities](https://doi.org/10.1016/j.jedc.2022.104318) (Figure 6) show highly volatile $R_0(t)$ estimates over time.
 
 Even after lockdowns are first implemented, we see variation between 0.5 and 1.5.  Since countries are made of interconnecting cities with such variable contact rates, a high $\sigma$ seems reasonable both intuitively and empirically.
 

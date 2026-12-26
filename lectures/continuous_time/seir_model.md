@@ -40,7 +40,7 @@ equations where the number of agents is large and there are no exogenous stochas
 The first part of the model is inspired by
 *  Notes from [Andrew Atkeson](https://sites.google.com/site/andyatkeson/) and [NBER Working Paper No. 26867](https://www.nber.org/papers/w26867)
 * [Estimating and Forecasting Disease Scenarios for COVID-19 with an SIR Model](https://www.nber.org/papers/w27335) by Andrew Atkeson, Karen Kopecky and Tao Zha
-* [Estimating and Simulating a SIRD Model of COVID-19 for Many Countries, States, and Cities](https://www.nber.org/papers/w27128) by Jesús Fernández-Villaverde and Charles I. Jones
+* [Estimating and Simulating a SIRD Model of COVID-19 for Many Countries, States, and Cities](https://doi.org/10.1016/j.jedc.2022.104318) by Jesús Fernández-Villaverde and Charles I. Jones
 * Further variations on the classic SIR model in Julia  [here](https://github.com/epirecipes/sir-julia).
 
 We then extend this deterministic model in {doc}`this lecture <covid_sde>` which builds on this model, adding in aggregate shocks and policy tradeoffs.
