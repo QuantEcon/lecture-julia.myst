@@ -705,7 +705,7 @@ income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
-         xaxis = "Time", layout = (2, 1),
+         xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
          bottom_margin = 20mm, size = (600, 600))
 ```
 
@@ -772,7 +772,7 @@ income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
-         xaxis = "Time", layout = (2, 1),
+         xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
          bottom_margin = 20mm, size = (600, 600))
 ```
 

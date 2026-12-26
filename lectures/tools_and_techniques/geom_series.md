@@ -602,7 +602,7 @@ one-period interest rate is $r$ and when $r > g$.
 
 We can also extend the asset pricing formula so that it applies to finite leases.
 
-Let the payment stream on the lease now be $x_t$ for $t= 1,2, \dots,T$, where again
+Let the payment stream on the lease now be $x_t$ for $t= 0,1, \dots,T$, where again
 
 $$
 x_t = G^t x_0
@@ -730,12 +730,12 @@ T = 0:10
 
 plt = plot(title = L"Value of lease of length $T$", legend = :topleft,
            xlabel = L"$T$ periods ahead", ylabel = L"Present Value, $p_0$")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.9, x_0),
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.9, x_0),
       label = L"r=0.9 \gg 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.5, x_0), label = L"r=0.5 > 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.4, 0.4001, x_0),
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.5, x_0), label = L"r=0.5 > 0.4 = g")
+plot!(plt, T, finite_lease_pv_true.(T, 0.4, 0.4001, x_0),
       label = L"r=0.4001 \approx 0.4 = g")
-plot!(plt, finite_lease_pv_true.(T, 0.5, 0.4, x_0), label = L"r=0.4 < 0.5 = g")
+plot!(plt, T, finite_lease_pv_true.(T, 0.5, 0.4, x_0), label = L"r=0.4 < 0.5 = g")
 ```
 
 This graph gives a big hint for why the condition $r > g$ is
