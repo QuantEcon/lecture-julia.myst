@@ -214,7 +214,7 @@ F(x,t;p) := \begin{bmatrix}
 
 Here, it is convenient but not necessary for $d W$ to have the same dimension as $x$.  If so, then we can use a square matrix $G(x,t;p)$ to associate the shocks with the appropriate $x$ (e.g. diagonal noise, or using a covariance matrix).
 
-As the two independent sources of Brownian motion only affect the $d R_0$ and $d \delta$ terms (i.e. the 5th and 6th equations), define the covariance matrix as
+As the two independent sources of Brownian motion only affect the $d R_0$ and $d \delta$ terms (i.e. the 5th and 6th equations), define the diffusion matrix as
 
 ```{math}
 :label: dG

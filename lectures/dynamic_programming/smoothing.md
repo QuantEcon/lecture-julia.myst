@@ -378,10 +378,10 @@ function consumption_complete(cp)
     b1 = b0                                 # b1 is known to be equal to b0
     Q = beta * P                               # assumed price system
 
-    # Using equation (7) calculate b2
+    # Using equation (8) calculate b2
     b2 = (y2 - y1 - (Q[1, 1] - Q[2, 1] - 1) * b1) / (Q[1, 2] + 1 - Q[2, 2])
 
-    # Using equation (5) calculate c_bar
+    # Using equation (6) calculate c_bar
     c_bar = y1 - b0 + ([b1 b2] * Q[1, :])[1]
 
     return c_bar, b1, b2
@@ -415,7 +415,7 @@ function consumption_incomplete(cp; N_simul = 150)
     b_path, c_path = ones(N_simul + 1), ones(N_simul)
     b_path[1] = b0
 
-    # optimal decisions from (12) and (13)
+    # optimal decisions from (13) and (14)
     db = ((1 - beta) * v - y) / beta
 
     for (i, s) in enumerate(s_path)

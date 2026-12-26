@@ -503,7 +503,7 @@ All other parameter values are kept the same in the two examples
 
 - In the first example, all consumers begin with zero nonfinancial income and zero debt.
     * The consumers are thus *ex ante* identical.
-- In the second example, while all begin with zero debt, we draw their initial income levels from the invariant distribution of financial income.
+- In the second example, while all begin with zero debt, we draw their initial income levels from the invariant distribution of nonfinancial income.
     * Consumers are *ex ante* heterogeneous.
 
 In the first example, consumers' nonfinancial income paths  display
@@ -542,7 +542,8 @@ function income_consumption_debt_series(A, C, G, mu_0, Sigma_0, T = 150,
     csim = zeros(npaths, T)
     ysim = zeros(npaths, T)
 
-    # symmetric square root of Sigma_0, which is singular
+    # Sigma_0 is singular, so in place of a Cholesky factor use the matrix
+    # square root, which satisfies Sigma_0_sqrt * Sigma_0_sqrt' = Sigma_0
     Sigma_0_sqrt = sqrt(Symmetric(Sigma_0))
     x = zeros(4, T)
     for i in 1:npaths
