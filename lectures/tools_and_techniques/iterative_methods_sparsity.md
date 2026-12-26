@@ -36,10 +36,11 @@ ill-conditioned matrices.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["AlgebraicMultigrid", "ArnoldiMethod", "BenchmarkTools", "ExponentialUtilities", "ForwardDiff", "IncompleteLU", "LaTeXStrings", "LinearSolve", "Plots", "SciMLBase", "SciMLOperators"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["AlgebraicMultigrid", "ArnoldiMethod", "BenchmarkTools", "DifferentiationInterface", "ExponentialUtilities", "ForwardDiff", "IncompleteLU", "LaTeXStrings", "LinearSolve", "Plots", "SciMLBase", "SciMLOperators"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics, BenchmarkTools, Random
 using AlgebraicMultigrid, ArnoldiMethod, ExponentialUtilities, ForwardDiff
 using IncompleteLU, LaTeXStrings, LinearSolve, Plots, SciMLOperators, SparseArrays
+using DifferentiationInterface: AutoForwardDiff, Constant, gradient
 using SciMLBase: successful_retcode
 Random.seed!(42);  # seed random numbers for reproducibility
 ```
@@ -443,175 +444,29 @@ the characteristics of convergence and how they relate to matrix conditioning.
 
 ### Stationary Methods
 
-First, we will solve with a direct method, which will give the solution to machine precision.
-
-```{code-cell} julia
-alpha = 0.1
-N = 100
-Q = Tridiagonal(fill(alpha, N - 1), [-alpha; fill(-2alpha, N - 2); -alpha],
-                fill(alpha, N - 1))
-
-r = range(0.0, 10.0, length = N)
-rho = 0.05
-
-A = rho * I - Q
-v_direct = A \ r
-mean(v_direct)
-```
-
-Without proof, consider that given the discount rate of $\rho > 0$, this problem could be set up as a contraction for solving the Bellman
-equation through methods such as value-function iteration.
-
-The condition we will examine here is called [**diagonal dominance**](https://en.wikipedia.org/wiki/Diagonally_dominant_matrix).
+Stationary methods split the matrix as $A = M - K$, where systems with $M$ are easy to solve, and iterate on
 
 $$
-|A_{ii}| \geq \sum_{j\neq i} |A_{ij}| \quad\text{for all } i = 1, \ldots N
+M x^{k+1} = b + K x^k
 $$
 
-That is, in every row, the diagonal element is weakly greater in absolute value than the sum of all of the other elements in the row.  In cases
-where it is strictly greater, we say that the matrix is strictly diagonally dominant.
+starting from a guess $x^0$.  The iteration converges for every $x^0$ if and only if the spectral radius of $M^{-1} K$ is less than one.
 
-With our example, given that $Q$ is the infinitesimal generator of a Markov chain, we know that each row sums to 0, and hence
-it is weakly diagonally dominant.
+The classic examples are
 
-However, notice that when $\rho > 0$, and since the diagonal of $Q$ is negative,  $A = \rho I - Q$ makes the matrix strictly diagonally dominant.
+* [Jacobi iteration](https://en.wikipedia.org/wiki/Jacobi_method), where $M$ is the diagonal of $A$
+* [Gauss-Seidel](https://en.wikipedia.org/wiki/Gauss%E2%80%93Seidel_method), where $M$ is the lower triangle of $A$ including the diagonal
+* [Successive Over-relaxation (SOR)](https://en.wikipedia.org/wiki/Successive_over-relaxation), which adds a relaxation parameter $\omega$ to Gauss-Seidel
 
-### Jacobi Iteration
-
-For matrices that are **strictly diagonally dominant**, you can prove that a simple decomposition and iteration procedure
-will converge.
-
-To solve a system $A x = b$, split the matrix $A$ into its diagonal and off-diagonal elements.  That is,
+Both Jacobi and Gauss-Seidel converge if the matrix is strictly [diagonally dominant](https://en.wikipedia.org/wiki/Diagonally_dominant_matrix), i.e.,
 
 $$
-A = D + R
+|A_{ii}| > \sum_{j\neq i} |A_{ij}| \quad\text{for all } i = 1, \ldots N
 $$
 
-where
+With our example, given that $Q$ is the infinitesimal generator of a Markov chain, we know that each row sums to 0 and the diagonal of $Q$ is negative.  Hence $A = \rho I - Q$ is strictly diagonally dominant when $\rho > 0$.
 
-$$
-D = \begin{bmatrix} A_{11} & 0 & \ldots & 0\\
-                    0    & A_{22} & \ldots & 0\\
-                    \vdots & \vdots & \vdots & \vdots\\
-                    0 & 0 &  \ldots & A_{NN}
-    \end{bmatrix}
-$$
-
-and
-
-$$
-R = \begin{bmatrix} 0 & A_{12}  & \ldots & A_{1N} \\
-                    A_{21}    & 0 & \ldots & A_{2N} \\
-                    \vdots & \vdots & \vdots & \vdots\\
-                    A_{N1}  & A_{N2}  &  \ldots & 0
-    \end{bmatrix}
-$$
-
-Rearrange the $(D + R)x = b$ as
-
-$$
-\begin{aligned}
-D x &= b - R x\\
-x &= D^{-1} (b - R x)
-\end{aligned}
-$$
-
-where, since $D$ is diagonal, its inverse is trivial to calculate with $O(N)$ complexity.
-
-To solve, take an iteration $x^k$, starting from $x^0$, and then form a new guess with
-
-$$
-x^{k+1} = D^{-1}(b - R x^k)
-$$
-
-The complexity here is $O(N^2)$ for the matrix-vector product, and $O(N)$ for the vector subtraction and division.
-
-For our example, we start with a guess and solve for the value function and iterate
-
-```{code-cell} julia
-D = Diagonal(A)
-R = A - D
-v_jac = zeros(N)
-for k in 1:40
-    v_jac = D \ (r - R * v_jac)
-end
-@show norm(v_jac - v_direct, Inf)
-```
-
-With this, after 40 iterations we see that the error is in the order of `1E-2`
-
-### Other Stationary Methods
-
-In practice, there are many methods that are better than Jacobi iteration. One example is [Gauss-Seidel](https://en.wikipedia.org/wiki/Gauss%E2%80%93Seidel_method), which
-splits the matrix $A = L + U$ into a lower-triangular matrix $L$ and an upper-triangular matrix $U$ without the diagonal.
-
-The iteration becomes
-
-$$
-L x^{k+1} = b - U x^k
-$$
-
-In that case, since the $L$ matrix is triangular, the system can be solved in $O(N^2)$ operations after $b - U x^k$ is formed
-
-```{code-cell} julia
-L = LowerTriangular(A)
-U = triu(A, 1)  # strictly above the diagonal
-v_gs = zeros(N)
-for k in 1:40
-    v_gs = L \ (r - U * v_gs)
-end
-@show norm(v_gs - v_direct, Inf);
-```
-
-The accuracy increases substantially. After 40 iterations, we see that the error is of the order of `1E-5`
-
-Another example is [Successive Over-relaxation (SOR)](https://en.wikipedia.org/wiki/Successive_over-relaxation), which takes a relaxation parameter $\omega > 1$ and decomposes the matrix as $A = L + D + U$, where $L, U$ are strictly lower- and upper-triangular matrices and $D$ is diagonal.
-
-Decompose the $A$ matrix, multiply the system by $\omega$, and rearrange to find
-
-$$
-(D + \omega L) x^{k+1} = \omega b - \left(\omega U +(\omega - 1)D \right)x^k
-$$
-
-In that case, $D + \omega L$ is a triangular matrix, and hence the linear solution is $O(N^2)$.
-
-```{code-cell} julia
-omega = 1.1
-D = Diagonal(A)
-L = tril(A, -1)
-U = triu(A, 1)
-v_sor = zeros(N)
-for k in 1:40
-    b_k = omega * r - (omega * U + (omega - 1) * D) * v_sor
-    v_sor = LowerTriangular(D + omega * L) \ b_k
-end
-@show norm(v_sor - v_direct, Inf);
-```
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-@testset "Stationary Iterative Methods" begin
-    # v_direct: exact solution for rho*v = r + Q*v with tridiagonal Q
-    @test mean(v_direct) ≈ 100.0 atol = 1e-8
-    @test v_direct[1] ≈ 2.02020202020202
-    @test v_direct[end] ≈ 197.97979797979798
-
-    # Jacobi: ~1E-2 error after 40 iterations
-    @test norm(v_jac - v_direct, Inf) ≈ 0.022858373200932647
-
-    # Gauss-Seidel: ~1E-5 error after 40 iterations
-    @test norm(v_gs - v_direct, Inf) ≈ 1.5616376089155892e-5 rtol = 1e-7
-
-    # SOR (omega=1.1): ~1E-7 error after 40 iterations
-    @test norm(v_sor - v_direct, Inf) ≈ 3.745356593753968e-7 rtol = 1e-6
-end
-```
-
-The accuracy is now `1E-7`.  If we change the parameter to $\omega = 1.2$, the accuracy further increases to `1E-9`.
-
-This technique is common with iterative methods:  Frequently, adding a damping or a relaxation parameter will counterintuitively speed up the convergence process.
+These methods are implemented in packages such as [IterativeSolvers.jl](https://iterativesolvers.julialinearalgebra.org/stable/linear_systems/stationary/).
 
 **Note:** The stationary iterative methods are not always used directly, but are sometimes used as a "smoothing" step (e.g., running 5-10 times) prior to using other Krylov methods.
 
@@ -940,7 +795,7 @@ tags: [remove-cell]
 ---
 @testset "Matrix-Free GMRES" begin
     @test norm(sol.u - v_sol) < 1e-10
-    @test norm(sol.u - v_direct) < 1e-5
+    @test norm(sol.u - A \ r) < 1e-5
 end
 ```
 
@@ -1520,7 +1375,7 @@ function v_first(x, r)
     return sol.u[1]
 end
 r = collect(range(0.0, 10.0, length = 100))
-grad_v = ForwardDiff.gradient(x -> v_first(x, r), [0.1, 0.05])
+grad_v = gradient(v_first, AutoForwardDiff(), [0.1, 0.05], Constant(r))
 ```
 
 ```{code-cell} julia
@@ -1563,7 +1418,8 @@ function mu_2_fixed(x, l, phi, p)
     Q_mul!(Q_phi, phi, merge(p, (; theta = x[1], zeta = x[2])))
     return dot(l, Q_phi) / dot(l, phi)
 end
-grad_mu_2 = ForwardDiff.gradient(x -> mu_2_fixed(x, l, phi, p), [p.theta, p.zeta])
+grad_mu_2 = gradient(mu_2_fixed, AutoForwardDiff(), [p.theta, p.zeta], Constant(l),
+                     Constant(phi), Constant(p))
 @show mu_2
 @show grad_mu_2;
 ```
