@@ -818,6 +818,7 @@ n = 1000
 for i in 1:4
     # .... some code
     rand_draws = rand(psi_0, n) ./ 2 .+ 2 * (i - 1)
+end
 ```
 
 (statd_ex3)=

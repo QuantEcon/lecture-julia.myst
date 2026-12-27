@@ -97,7 +97,7 @@ While we typically insist on having very few packages in the global environment,
 
 While the [Revise.jl](https://github.com/timholy/Revise.jl) package is optional, it is strongly encouraged since it automatically compiling functions in your package as they are changed.  See [below](editing_package_code) for more.
 
-Similarly, [JuliaFormatter.jl](https://github.com/domluna/JuliaFormatter.jl) is optional, but recommended to maintain consistent code style.
+Similarly, [JuliaFormatter.jl](https://github.com/JuliaEditorSupport/JuliaFormatter.jl) is optional, but recommended to maintain consistent code style.
 
 
 (project_setup)=
@@ -878,9 +878,11 @@ Most modern programming languages have software to automatically format code to 
 
 For Python, common choices are [black](https://black.readthedocs.io/en/stable/) or the lightning fast [Ruff](https://github.com/astral-sh/ruff?tab=readme-ov-file#ruff) - which is black compatible.
 
-For Julia, the primary choice is [JuliaFormatter.jl](https://github.com/juliautils/JuliaFormatter.jl) which you would have installed in the global environment above with `] add JuliaFormatter`.  Ensure this is at the global rather than project level since it is a tool run by VS Code rather than within the project itself.
+For Julia, the primary choice is [JuliaFormatter.jl](https://github.com/JuliaEditorSupport/JuliaFormatter.jl) which you would have installed in the global environment above with `] add JuliaFormatter`.  Ensure this is at the global rather than project level since it is a tool run by VS Code rather than within the project itself.
 
-In the generated package above, you will see a `.JuliaFormatter.toml` file which contains only a line to use `style = "sciml"`.  See [here](https://domluna.github.io/JuliaFormatter.jl/stable/config/) for more information on configuration options.
+An alternative is [Runic.jl](https://github.com/fredrikekre/Runic.jl), a formatter with fixed rules and no configuration.
+
+In the generated package above, you will see a `.JuliaFormatter.toml` file which contains only a line to use `style = "sciml"`.  See [here](https://juliaeditorsupport.github.io/JuliaFormatter.jl/stable/config/) for more information on configuration options.
 
 To use the formatter in VS Code with the Julia Extension, open up the `src/MyProject.jl` file, and then use the command palette (`Ctrl+Shift+P` or `Cmd+Shift+P` on Mac) to select `Format Document`.  Choose `Julia (default)` as in
 

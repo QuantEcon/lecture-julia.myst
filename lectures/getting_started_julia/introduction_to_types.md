@@ -697,7 +697,7 @@ Some helpful ways to think about this are
   all variables in the code to reflect it.
 
 
-While variable naming takes discipline, code formatting for a specific style guide can be automated using [JuliaFormatter.jl](https://github.com/domluna/JuliaFormatter.jl) which is built into the Julia VS Code extension.
+While variable naming takes discipline, code formatting for a specific style guide can be automated using [JuliaFormatter.jl](https://github.com/JuliaEditorSupport/JuliaFormatter.jl) which is built into the Julia VS Code extension.
 
 #### Commenting Code
 

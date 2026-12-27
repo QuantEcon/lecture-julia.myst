@@ -1190,7 +1190,7 @@ If we don't care about the Lagrange multipliers, we can substitute the constrain
 
 ## Solutions
 
-Thanks to [Willem Hekman](https://qutech.nl/person/willem-hekman/) and Guanlong Ren
+Thanks to Willem Hekman and Guanlong Ren
 for providing this solution.
 
 ### Exercise 1

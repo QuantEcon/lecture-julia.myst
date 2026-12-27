@@ -45,7 +45,7 @@ We assume that you have followed the {doc}`VS Code <../software_engineering/tool
 1. Make sure you create an account on [GitHub.com](http://github.com/).
     * If you are a student, consider signing up for the GitHub [Student Developer Pack](https://education.github.com/pack/) which gives you free [GitHub Pro](https://docs.github.com/en/get-started/learning-about-github/githubs-products#github-pro)
     * Otherwise, see if you qualify for a free [Research or Educator Plan](https://help.github.com/articles/about-github-education-for-educators-and-researchers/) which gives you free [GitHub Team](https://docs.github.com/en/get-started/learning-about-github/githubs-products#github-team)
-2. Ensure that [git](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git/) is installed (as it likely was in the {doc}`getting started <../getting_started_julia/getting_started>`)
+2. Ensure that [git](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git) is installed (as it likely was in the {doc}`getting started <../getting_started_julia/getting_started>`)
 3. Setup your git username, and change default line-endings if on Windows
     1. Opening a terminal (on Windows you can use a powershell or the new "Git Bash" installed in the previous step)
     2. Running the following, where the first two lines are not required on linux and OS/X, and you should replace the email and name in the final lines
@@ -631,7 +631,7 @@ You may want to go beyond the scope of this tutorial when working with GitHub.
 Here are some resources to help
 
 * Kate Hudson's excellent [git flight rules](https://github.com/k88hudson/git-flight-rules/), which is a near-exhaustive list of situations you could encounter, and command-line fixes.
-* The GitHub [Learning Lab](https://lab.github.com/), an interactive sandbox environment for git.
+* [GitHub Skills](https://skills.github.com/), interactive courses for git and GitHub.
 * The docs for forking on [GitHub Desktop](https://help.github.com/desktop/guides/contributing-to-projects/cloning-a-repository-from-github-to-github-desktop/) and [the GitHub Website](https://guides.github.com/activities/forking/).
 
 (version_control_commandline)=
