@@ -917,6 +917,8 @@ We compute value-entropy correspondences for two policies.
    loss minimizer.
 1. A "moderate" concern for robustness policy $F_b$, with $\theta = 0.02$.
 
+The code plots the penalized objectives $R_\theta(x_0, F)$ and $V_{\tilde \theta}(x_0, F)$ against entropy, without the $\theta \, {\rm ent}$ terms in {eq}`rob_bound` and {eq}`robboundmax`.
+
 The code for producing the graph shown above, with blue being for the robust policy, is as follows
 
 ```{code-cell} julia
