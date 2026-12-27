@@ -586,7 +586,7 @@ function plot_attraction_basis(s1 = 0.5, theta = 2.5, delta = 0.7, rho = 0.2;
     unitrange = range(0, 1, length = npts)
     model = msg_sync(s1, theta, delta, rho)
     ab = create_attraction_basis(model, npts = npts)
-    plt = Plots.heatmap(ab, legend = false)
+    plt = Plots.heatmap(unitrange, unitrange, ab, legend = false)
 end
 ```
 

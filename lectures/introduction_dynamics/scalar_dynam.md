@@ -278,7 +278,7 @@ g(k; p) = p.A * p.s * k^p.alpha + (1 - p.delta) * k
 Here is the 45 degree plot.
 
 ```{code-cell} julia
-plot45(k -> g(k; p), p.xmin, p.xmax, 0, 6)
+plot45(k -> g(k; p), p.xmin, p.xmax, 0, 0)
 ```
 
 The plot shows the function $g$ and the 45 degree line.

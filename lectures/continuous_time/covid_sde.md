@@ -673,7 +673,7 @@ plot!(summ_re_late, idxs = (1, 2, 3, 4), legend = :topleft,
 Finally, we can examine the same early vs. late lockdown histogram
 
 ```{code-cell} julia
-bins_re_1 = range(0.003, 0.010; length = 50)
+bins_re_1 = range(0.002, 0.010; length = 57)
 bins_re_2 = range(0.0085, 0.0102; length = 50)
 hist_re_1 = histogram([ensemble_sol_re_early.u[i](t_1)[4]
                        for i in 1:trajectories],

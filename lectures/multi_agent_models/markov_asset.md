@@ -435,6 +435,7 @@ beta = 0.9
 (; P, x) = tauchen(n, 0.96, 0.02, 0.0)
 
 K = P .* exp.(x)'
+@assert maximum(abs, eigvals(K)) < 1 / beta # spectral radius condition
 
 v = (I - beta * K) \ (beta * K * ones(n, 1))
 

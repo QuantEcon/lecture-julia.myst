@@ -1217,7 +1217,7 @@ Replicate {ref}`this figure <lss_uap_fig>` modulo randomness using the same func
 
 Replicate {ref}`this figure <lss_em_fig>` modulo randomness using the same function.
 
-The state space model and parameters are the same as for the preceding exercise.
+The state space model and parameters are the same as for the preceding exercise, except that $\sigma = 0.1$.
 
 (lss_ex4)=
 ### Exercise 4

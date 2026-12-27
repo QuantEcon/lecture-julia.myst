@@ -435,8 +435,6 @@ Let $\psi$ be the current *cross-sectional* distribution over $\{ 1, 2 \}$.
 
 The cross-sectional distribution records the fractions of workers employed and unemployed at a given moment.
 
-The same distribution also describes the fractions of  a particular worker's career spent being employed and unemployed, respectively.
-
 
 ## {index}`Irreducibility and Aperiodicity <single: Irreducibility and Aperiodicity>`
 

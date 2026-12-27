@@ -1025,7 +1025,7 @@ titles = []
 data = []
 x_labels = []
 for j in 1:J
-    title = L"time series from $t = %$(initial_conditions[j])$"
+    title = L"time series from $X_0 = %$(initial_conditions[j])$"
     push!(titles, title)
 
     X = zeros(k, n)

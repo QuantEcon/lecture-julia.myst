@@ -471,7 +471,7 @@ end
 function simulate(ae,
                             capT = 5000;
                             y_init = mean(ae.ygrid),
-                            B_init = mean(ae.Bgrid),)
+                            B_init = 0.0,)
 
     # get initial indices
     zero_index = searchsortedfirst(ae.Bgrid, 0.0)

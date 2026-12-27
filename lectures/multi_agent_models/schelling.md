@@ -170,12 +170,6 @@ function is_happy(a)
     neighbors = [agent for (d, agent) in distances[1:neighborhood_size]]
     share = mean(isequal(a.kind), other.kind for other in neighbors)
 
-    # can also do
-    # share = mean(isequal(a.kind),
-    #              first(agents[idx]) for idx in
-    #              partialsortperm(get_distance.(Ref(a), agents),
-    #                              1:neighborhood_size))
-
     return share >= preference
 end
 

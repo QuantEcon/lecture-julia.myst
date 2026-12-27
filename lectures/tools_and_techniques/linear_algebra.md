@@ -892,7 +892,7 @@ Observe how we can solve for $x = A^{-1} y$ either via `inv(A) * y`, or using `A
 
 The latter method is preferred because it automatically selects the best algorithm for the problem based on the types of `A` and `y`.
 
-If `A` is not square then  `A \ y` returns the least squares solution $\hat x = (A'A)^{-1}A'y$.
+If `A` has more rows than columns and full column rank, then `A \ y` returns the least squares solution $\hat x = (A'A)^{-1}A'y$.
 
 (la_eigen)=
 ## {index}`Eigenvalues <single: Eigenvalues>` and {index}`Eigenvectors <single: Eigenvectors>`
@@ -1162,6 +1162,7 @@ Here
 * $P$ is an $n \times n$ matrix and $Q$ is an $m \times m$ matrix
 * $A$ is an $n \times n$ matrix and $B$ is an $n \times m$ matrix
 * both $P$ and $Q$ are symmetric and positive semidefinite
+* $Q + B' P B$ is positive definite
 
 (What must the dimensions of $y$ and $u$ be to make this a well-posed problem?)
 
@@ -1214,6 +1215,7 @@ with primitives
   matrix.
 - $A$ an $n \times n$ matrix.
 - $B$ an $n \times m$ matrix.
+- $Q + B'PB$ is positive definite.
 
 The associated Lagrangian is :
 

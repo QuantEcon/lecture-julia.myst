@@ -502,7 +502,7 @@ function simulation2(distribution = Beta(2, 2), n = 5, k = 10_000)
         y[:, col] += rand([-0.5, 0.6, -1.1], k)
     end
     y = (y .- mean(y)) ./ std(y)
-    y = cumsum(y, dims = 2) ./ sqrt.(1:5)' # return grid of data
+    y = cumsum(y, dims = 2) ./ sqrt.(1:n)' # return grid of data
 end
 ```
 
