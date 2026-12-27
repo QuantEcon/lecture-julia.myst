@@ -109,7 +109,7 @@ Let
 
 * $\mathbb M \subset \{1, \ldots, \bar M\}$ denote the set of currently active firms
 * $M := |\mathbb M|$ denote the number of currently active firms
-* $X$ be the average output $\frac{1}{M} \sum_{m \in \mathbb M} x_m$ of the active firms
+* $X$ be the average output $\frac{1}{M} \sum_{m \in \mathbb M} x_m$ of the active firms, with $X = 0$ when $M = 0$
 
 With this notation and primes for next period values, we can write the updating of the mean and precision via
 

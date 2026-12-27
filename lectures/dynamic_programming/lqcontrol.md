@@ -1498,8 +1498,8 @@ function, which we repeat here for convenience:
 $$
 \min
 \mathbb E \,
-\left\{
     \sum_{t=0}^{\infty} \beta^t
+\left\{
     a_1 ( q_t - \bar q_t)^2 + \gamma u_t^2
 \right\}
 $$

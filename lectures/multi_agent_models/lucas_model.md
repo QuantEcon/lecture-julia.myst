@@ -132,7 +132,7 @@ $$
 c_t + \pi_{t+1} p_t \leq \pi_t y_t + \pi_t p_t
 $$
 
-along with $c_t \geq 0$ and $0 \leq \pi_t \leq 1$ at each $t$.
+along with $c_t \geq 0$ and $0 \leq \pi_t \leq \bar \pi$ at each $t$, for some $\bar \pi > 1$.
 
 The decision to hold share $\pi_t$ is actually made at time $t-1$.
 

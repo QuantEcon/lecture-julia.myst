@@ -234,7 +234,7 @@ where $w_{t+1}$ is iid with mean vector zero and $\mathbb E w_t w'_t= I$.
 
 The tildes in $\tilde A, \tilde B, \tilde C$ are to avoid clashing with notation in {eq}`sprob15ab2`.
 
-The value function for this problem is $v(x) = - x'Px - d$, where
+The value function for this problem is $v(x) = x'Px + d$, where
 
 * $P$ is the unique positive semidefinite solution of the {ref}`corresponding matrix Riccati equation <riccati_equation>`.
 * The scalar $d$ is given by $d=\beta (1-\beta)^{-1} {\rm trace} ( P \tilde C \tilde C')$.

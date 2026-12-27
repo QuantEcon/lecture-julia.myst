@@ -604,7 +604,7 @@ A, G, Q, R = 1.0, 1.0, 0.0, 1.0
 # initialize the prior
 x_hat, Sigma = 8.0, 1.0
 
-Random.seed!(42)
+Random.seed!(6)
 xgrid = range(theta - 5, theta + 2, length = 200)
 densities = zeros(200, 5) # one column per round of updating
 for i in 1:5
@@ -632,7 +632,7 @@ tags: [remove-cell]
 @testset "Solution 1 Tests" begin
     @test length(xgrid) == 200 && xgrid[1] ≈ 5.0 && xgrid[end] ≈ 12.0
     @test densities[4, 1] ≈ 0.006048628905320978
-    @test densities[150, 5] ≈ 0.08048281174920816  # canary: density after four updates
+    @test densities[150, 5] ≈ 0.020200771232882584  # canary: density after four updates
 end
 ```
 
@@ -672,7 +672,7 @@ tags: [remove-cell]
 ---
 @testset "Solution 2 Tests" begin
     @test Sigma ≈ 1 / (T + 2) # posterior variance after T + 1 signals
-    @test z[end] ≈ 0.26391581232527783
+    @test z[end] ≈ 0.015771190033050386
 end
 ```
 
@@ -733,13 +733,13 @@ plot!(1:T, e2, color = :green, linewidth = 2, alpha = 0.6,
 tags: [remove-cell]
 ---
 @testset "Solution 3 Tests" begin
-    @test e1[2] ≈ 2.958358178073837
-    @test e2[19] ≈ 0.3881268136741229
-    @test x[1] ≈ 0.3130726068975318
-    @test x[2] ≈ 1.1430286988501994
+    @test e1[2] ≈ 2.479593060412238
+    @test e2[19] ≈ 0.30470416087330043
+    @test x[1] ≈ 0.321889814001377
+    @test x[2] ≈ 1.4643002460539822
     # canary: cumulative errors depend on entire trajectory
-    @test sum(e1) ≈ 62.27259611779617
-    @test e1[end] ≈ 0.4122159532934962
+    @test sum(e1) ≈ 55.641206720345274
+    @test e1[end] ≈ 3.7464912380812163
     # canary: the recursion converges to the solution of the Riccati equation
     @test Sigma ≈ S
     @test F' ≈ A * S * G' / (G * S * G' + R)
