@@ -252,9 +252,9 @@ L = similar(v) # preallocate of same type, size
 @btime lorenz!($L, $v);
 ```
 
-Depending on your system, this should be perhaps twice as fast but have no allocations.
+Depending on your system, this should be somewhat faster and have no allocations.
 
-On the other hand, if we use a smaller vector such as `n=1000` above, then the performance difference is much smaller - perhaps only 30% improvement.
+On the other hand, if we use a smaller vector such as `n=1000` above, then the performance difference is smaller.
 
 Furthermore, this benefit is only felt if we are reusing the same `L` in repeated calls.  If we need to allocate (e.g. a `L = similar(v)`) each time, then there is no benefit.
 % ```{code-cell} julia

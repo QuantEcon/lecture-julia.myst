@@ -251,7 +251,7 @@ v = sol.u
 plot(linetype = :surface, wp.theta, wp.epsilon, transpose(v),
      xlabel = L"\theta",
      ylabel = L"\epsilon",
-     seriescolor = :plasma, gridalpha = 1)
+     seriescolor = :plasma, gridalpha = 1, zlims = (160, 200))
 ```
 
 The optimal policy can be represented as follows (see {ref}`Exercise 3 <career_ex3>` for code).

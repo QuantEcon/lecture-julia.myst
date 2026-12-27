@@ -199,6 +199,8 @@ jobs:
           QE_SERVICES_PAT: ${{ secrets.QUANTECON_SERVICES_PAT }}
         run: |
           git clone https://quantecon-services:$QE_SERVICES_PAT@github.com/quantecon/lecture-julia.notebooks
+          # notebooks of removed or renamed lectures are not copied back in below
+          find lecture-julia.notebooks -name '*.ipynb' -not -path '*/.git/*' -delete
           cp -r _build/lecture-julia.notebooks/. lecture-julia.notebooks
           cd lecture-julia.notebooks
           git config user.name "QuantEcon Services"
