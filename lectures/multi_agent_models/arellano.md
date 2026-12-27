@@ -549,8 +549,8 @@ The first figure shows the bond price schedule and replicates Figure 3 of Arella
 
 ```
 
-* $y_L$ is 5% below the mean of the $y$ grid values
-* $y_H$ is 5% above  the mean of the $y$ grid values
+* $y_L$ is about 5% below the mean of the $y$ grid values
+* $y_H$ is about 5% above  the mean of the $y$ grid values
 
 The grid used to compute this figure was relatively coarse (ny, nB = 21, 251) in order to match Arellano's findings.
 
