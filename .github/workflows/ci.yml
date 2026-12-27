@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           git fetch origin main --depth=1
-          for f in $(git diff --name-only origin/main -- 'lectures/**/*.md'); do
+          for f in $(git diff --name-only origin/main -- ':(glob)lectures/**/*.md'); do
             base="${f#lectures/}"
             base="${base%.md}"
             rm -f "_build/.doctrees/${base}.doctree"
