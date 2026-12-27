@@ -398,7 +398,7 @@ end
 
 function K(g, grid, beta, u_prime, f, f_prime, shocks;
            opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
-    g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
+    g_func = linear_interpolation(grid, g, extrapolation_bc = Line())
     Kg = similar(g)
 
     # solve for updated consumption value
@@ -428,7 +428,7 @@ end
 
 function T(w, grid, beta, u, f, shocks; opt_lb = 1e-10, xtol_rel = 1e-8)
     # apply linear interpolation to w
-    w_func = LinearInterpolation(grid, w, extrapolation_bc = Line())
+    w_func = linear_interpolation(grid, w, extrapolation_bc = Line())
     Tw = similar(w)
     sigma = similar(w)
 
@@ -461,19 +461,19 @@ Here's an object containing parameters for the log-linear growth model
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
-function Model(; alpha = 0.65,            # Productivity parameter
-               beta = 0.95,             # Discount factor
-               gamma = 1.0,             # Risk aversion
-               mu = 0.0,                # First parameter in lognorm(mu, s)
-               s = 0.1,                 # Second parameter in lognorm(mu, s)
-               grid_min = 1e-6,         # Smallest grid point
-               grid_max = 4.0,          # Largest grid point
-               grid_size = 200,         # Number of grid points
-               grid = range(grid_min, grid_max, length = grid_size),
-               u = c -> isoelastic(c, gamma),  # utility function
-               u_prime = c -> c^(-gamma),  # marginal utility
-               f = k -> k^alpha,        # production function
-               f_prime = k -> alpha * k^(alpha - 1))
+function growth_model(; alpha = 0.65,            # Productivity parameter
+                      beta = 0.95,             # Discount factor
+                      gamma = 1.0,             # Risk aversion
+                      mu = 0.0,                # First parameter in lognorm(mu, s)
+                      s = 0.1,                 # Second parameter in lognorm(mu, s)
+                      grid_min = 1e-6,         # Smallest grid point
+                      grid_max = 4.0,          # Largest grid point
+                      grid_size = 200,         # Number of grid points
+                      grid = range(grid_min, grid_max, length = grid_size),
+                      u = c -> isoelastic(c, gamma),  # utility function
+                      u_prime = c -> c^(-gamma),  # marginal utility
+                      f = k -> k^alpha,        # production function
+                      f_prime = k -> alpha * k^(alpha - 1))
     return (; alpha, beta, gamma, mu, s, grid_min, grid_max, grid_size, grid,
             u, u_prime, f, f_prime)
 end
@@ -482,13 +482,12 @@ end
 Next we generate an instance
 
 ```{code-cell} julia
-m = Model();
+m = growth_model();
 ```
 
 We also need some shock draws for Monte Carlo integration
 
 ```{code-cell} julia
-using Random
 Random.seed!(42) # for reproducible results.
 
 shock_size = 250 # number of shock draws in Monte Carlo integral
@@ -531,7 +530,7 @@ verify_true_policy(m, shocks, c_star)
 tags: [remove-cell]
 ---
 @testset "Verify True Policy Tests" begin
-    m_test = Model(grid_size = 50, grid_max = 2.0)
+    m_test = growth_model(; grid_size = 50, grid_max = 2.0)
     @test length(m_test.grid) == 50
     @test last(m_test.grid) == 2.0
     c_star_new = K(c_star, m.grid, m.beta, m.u_prime, m.f, m.f_prime, shocks)
@@ -600,8 +599,6 @@ end
 
 function compare_error(m, shocks, g_init = m.grid, w_init = m.u.(m.grid);
                        sim_length = 20)
-    @assert isone(m.gamma)
-    @assert sim_length >= 1
     (; alpha, beta, grid, u, u_prime, f, f_prime) = m
     c_star = (1 - alpha * beta) * grid
 
@@ -756,13 +753,12 @@ Here's the code, which will execute if you've run all the code above
 ```{code-cell} julia
 # Model instance with risk aversion = 1.5
 # others are the same as the previous instance
-m_ex = Model(gamma = 1.5);
+m_ex = growth_model(; gamma = 1.5);
 ```
 
 ```{code-cell} julia
 function exercise3(m, shocks, g_init = m.grid, w_init = m.u.(m.grid);
                    sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u, u_prime, f, f_prime) = m
     bellman_single_arg(w) = T(w, grid, beta, u, f, shocks).w
     coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
@@ -792,7 +788,6 @@ It assumes that you've just run the code from the previous exercise
 
 ```{code-cell} julia
 function bellman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u, f) = m
     bellman_single_arg(w) = T(w, grid, beta, u, f, shocks).w
     w = iterate_updating(bellman_single_arg, u.(grid);
@@ -800,7 +795,6 @@ function bellman(m, shocks; sim_length = 20)
     return T(w, grid, beta, u, f, shocks).sigma
 end
 function coleman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     coleman_single_arg(g) = K(g, grid, beta, u_prime, f, f_prime, shocks)
     return iterate_updating(coleman_single_arg, grid; sim_length)

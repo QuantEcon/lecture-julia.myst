@@ -66,9 +66,8 @@ At the same time, all of the techniques discussed here can be plugged into model
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["BenchmarkTools", "Distributions", "LaTeXStrings", "LoopVectorization", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using Distributions, LaTeXStrings, LinearAlgebra, BenchmarkTools, Random
-using LoopVectorization
+using Pkg; pkgs = ["BenchmarkTools", "Distributions", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Distributions, LaTeXStrings, BenchmarkTools, Random
 using Plots
 ```
 
@@ -214,7 +213,7 @@ The simulation shows that the fit is good.
 
 When working with large vectors and matrices, a performance advantage of Julia is its ability to manage allocations and perform in-place operations.
 
-As always, don't prematurely optimize your code - but in cases where the datastructures are large and the code is of equivalent complexity, don't be afraid to use in-place operations.
+As always, don't prematurely optimize your code - but in cases where the data structures are large and the code is of equivalent complexity, don't be afraid to use in-place operations.
 
 To demonstrate this, we will compare an inplace Lorenz calculation with the one above. 
 
@@ -239,7 +238,6 @@ For more detailed results, replace `@btime` with `@benchmark`.
 ```
 
 ```{code-cell} julia
-using BenchmarkTools
 n = 1_000_000
 a = 2
 u = rand(n)
@@ -364,7 +362,6 @@ function wealth_dynamics_model(; # all named arguments
     # Distributions
     z_stationary_dist = Normal(z_mean, sqrt(z_var))
 
-    @assert alpha <= 1 # check stability condition that wealth does not diverge
     return (; w_hat, s_0, c_y, mu_y, sigma_y, c_r, mu_r, sigma_r, a, b, sigma_z,
             z_mean, z_var, z_stationary_dist, exp_z_mean, R_mean, y_mean, alpha)
 end
@@ -445,7 +442,7 @@ f3(x) = 2.0 + ((x >= 0.0) ? x : -x)
 @show f1(1.8), f2(1.8), f3(1.8);
 ```
 
-Using this, lets rewrite our code to simplify the conditional and otherwise simulate multiple agents.
+Using this, let's rewrite our code to simplify the conditional and otherwise simulate multiple agents.
 
 ```{code-cell} julia
 function simulate_panel(N, T, p)
@@ -459,14 +456,11 @@ function simulate_panel(N, T, p)
     R = similar(w)
 
     for t in 1:T
-        z_shock = randn(N)
-        R_shock = randn(N)
-        w_shock = randn(N)
-        @turbo for i in 1:N
-            zp[i] = a * z[i] + b + sigma_z * z_shock[i]
+        @inbounds for i in 1:N
+            zp[i] = a * z[i] + b + sigma_z * randn()
             R[i] = (w[i] >= w_hat) ?
-                   c_r * exp(zp[i]) + exp(mu_r + sigma_r * R_shock[i]) : 0.0
-            wp[i] = c_y * exp(zp[i]) + exp(mu_y + sigma_y * w_shock[i]) +
+                   c_r * exp(zp[i]) + exp(mu_r + sigma_r * randn()) : 0.0
+            wp[i] = c_y * exp(zp[i]) + exp(mu_y + sigma_y * randn()) +
                     R[i] * s_0 * w[i]
         end
         # Step forward
@@ -483,8 +477,7 @@ We have used a loop with a few modifications to help with efficiency.  To summar
   - replaced the `if` with the ternary interface
   - preallocated a `zp, wp, R` to store intermediate values for the calculations.
   - swapped the `w, z` and `wp, zp` to step forward each period rather than saving all of the simulation paths.  This is sufficient since we will only plot statistics of the terminal distribution rather than in the transition.
-  - annotated with the `@turbo` macro  uses a package to speed up the inner loop.  This is discussed in more detail below.
-  - replaced the `randn()` at each simulation step with a draw of random values for all agents, i.e. `z_shock, R_shock, w_shock`.  This will make parallelization with `@turbo` possible.
+  - annotated the inner loop with the `@inbounds` macro, which skips bounds checking.  This is discussed in more detail below.
 
 To use this function, we pass in parameters and can access the resulting wealth distribution and inequality measures.
 
@@ -503,10 +496,10 @@ res = simulate_panel(N, T, p)
 tags: [remove-cell]
 ---
 @testset "Panel simulation: default parameters" begin
-    @test res.gini ≈ 0.7565265082727877
-    @test median(res.w) ≈ 38.75516865291324
-    @test res.L[50_000] ≈ 0.07781920427682903
-    @test res.L[80_000] ≈ 0.2063089323199632
+    @test res.gini ≈ 0.7661437634566779
+    @test median(res.w) ≈ 38.792393383909996
+    @test res.L[50_000] ≈ 0.07496295555532068
+    @test res.L[80_000] ≈ 0.19863887639751093
 end
 ```
 
@@ -545,8 +538,8 @@ plot(mu_r_vals, ginis, label = "Gini coefficient", xlabel = L"\mu_r")
 tags: [remove-cell]
 ---
 @testset "Inequality vs mu_r" begin
-    @test ginis[1] ≈ 0.463815823027959
-    @test ginis[end] ≈ 0.6564492183235681
+    @test ginis[1] ≈ 0.46200813479639036
+    @test ginis[end] ≈ 0.6515290417066548
     @test issorted(ginis) # inequality increases with mu_r
 end
 ```
@@ -580,8 +573,8 @@ plot(sigma_r_vals, ginis, label = "Gini coefficient", xlabel = L"\sigma_r")
 tags: [remove-cell]
 ---
 @testset "Inequality vs sigma_r" begin
-    @test ginis[1] ≈ 0.4076958831277769
-    @test ginis[end] ≈ 0.8628488340344393
+    @test ginis[1] ≈ 0.40587075776236364
+    @test ginis[end] ≈ 0.9663881383349857
     @test issorted(ginis) # inequality increases with sigma_r
 end
 ```
@@ -596,48 +589,8 @@ Note that the simulation above is written in a loop rather than vectorized in a 
 
 One advantage of loops in these cases is that it can exploit different sorts of parallelization and is amenable to compiler optimizations.
 
-A common approach to this is to use macros which transform the code into a form more amenable to parallelization before handing the code off to the compiler.  One of the most standard packages for this is [LoopVectorization.jl](https://github.com/JuliaSIMD/LoopVectorization.jl) - a dependency already included in many high-performance libraries in Julia.
-
-
-Note that in the above version with `@turbo` if we instead of using `randn(N)` to preallocate the shocks before the loop, we left in the `randn()`, the code gives the wrong answer.  The details are subtle, but in all likelihood it is because the macro assumes all functions are pure (i.e., that `randn()` would return the same value within the loop and can then be cached and reused).
-
-
-This is part of a broader caution of using fancy macros to speed up code.
-
 ```{admonition} Caution with loop optimizations
-The `@turbo`, `@inbounds` and other macros can be useful but can lead to subtle bugs - so only use after ensuring correctness of your methods without the accelerations.  See [the warnings](https://github.com/JuliaSIMD/LoopVectorization.jl#warning) associated with the package.  In addition, by skipping bounds checking you may corrupt memory and crash Julia if there are bugs in your code - whereas otherwise it would simply report back an error to help with debugging. 
-```
-
-Lets write a version without the macro.  In that case, we do not need to allocate the entire sequences of shocks beforehand
-
-```{code-cell} julia
-function simulate_panel_no_turbo(N, T, p)
-    (; w_hat, s_0, c_y, mu_y, sigma_y, c_r, mu_r, sigma_r, a, b, sigma_z) = p
-    w = p.y_mean * ones(N) # start at the mean of y
-    z = rand(p.z_stationary_dist, N)
-
-    # Preallocate next period states and R intermediate
-    zp = similar(z)
-    wp = similar(w)
-    R = similar(w)
-
-    for t in 1:T
-        @inbounds for i in 1:N
-            zp[i] = a * z[i] + b + sigma_z * randn()
-            R[i] = (w[i] >= w_hat) ?
-                   c_r * exp(zp[i]) + exp(mu_r + sigma_r * randn()) :
-                   0.0
-            wp[i] = c_y * exp(zp[i]) + exp(mu_y + sigma_y * randn()) +
-                    R[i] * s_0 * w[i]
-        end
-        # Step forward
-        w .= wp
-        z .= zp
-    end
-    sort!(w) # sorts the wealth so we can calculate gini/lorenz        
-    F, L = lorenz(w)
-    return (; w, F, L, gini = gini(w))
-end
+The `@inbounds` and other macros can be useful but can lead to subtle bugs - so only use after ensuring correctness of your methods without the accelerations.  In addition, by skipping bounds checking you may corrupt memory and crash Julia if there are bugs in your code - whereas otherwise it would simply report back an error to help with debugging. 
 ```
 The `@inbounds` macro ignores bounds checking to gain a few percent increase in speed but is not essential otherwise.
 
@@ -677,13 +630,11 @@ We can then compare the performance of these versions.
 N = 100_000
 T = 200
 @btime simulate_panel(N, T, $p)
-@btime simulate_panel_no_turbo(N, T, $p)
 @btime simulate_panel_vectorized(N, T, $p);
 ```
 
 The results displayed above are done with the server compiling these notes, and may not be representative.  The performance will depend on the availability of [SIMD](https://en.wikipedia.org/wiki/Single_instruction,_multiple_data) and [AVX512](https://en.wikipedia.org/wiki/AVX-512) on your processor.
 
-[LoopVectorization.jl](https://github.com/JuliaSIMD/LoopVectorization.jl) can also parallelize over threads and multiple processes by replacing with the [`@tturbo`](https://juliasimd.github.io/LoopVectorization.jl/latest/examples/multithreading/) macro, but this does not seem to significantly improve performance in this case.
 % # DECIDED AGAINST INCLUSION AFTER SEEING PERFORMANCE OF LOOPVECTORIZATION VERSION
 %
 % ### (Premature) Performance Optimizations of the Simulation

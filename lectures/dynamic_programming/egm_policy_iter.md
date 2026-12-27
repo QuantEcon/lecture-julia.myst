@@ -177,7 +177,7 @@ function coleman_egm(g, k_grid, beta, u_prime, u_prime_inv, f, f_prime,
 
     # Update policy function and return
     # Anchor at (0, 0) so linear interpolation on (0, y[1]) stays feasible
-    Kg = LinearInterpolation([zero(eltype(y)); y], [zero(eltype(c)); c],
+    Kg = linear_interpolation([zero(eltype(y)); y], [zero(eltype(c)); c],
                              extrapolation_bc = Line())
     Kg_f(x) = Kg(x)
     return Kg_f
@@ -197,7 +197,7 @@ end
 
 function K(g, grid, beta, u_prime, f, f_prime, shocks;
            opt_lb = 1e-10, alg = ModAB(), abstol = 1e-12, maxiters = 1000)
-    g_func = LinearInterpolation(grid, g, extrapolation_bc = Line())
+    g_func = linear_interpolation(grid, g, extrapolation_bc = Line())
     Kg = similar(g)
 
     # solve for updated consumption value
@@ -223,19 +223,19 @@ The first step is to bring in the model that we used in the {doc}`time iteration
 
 ```{code-cell} julia
 isoelastic(c, gamma) = isone(gamma) ? log(c) : (c^(1 - gamma) - 1) / (1 - gamma)
-function Model(; alpha = 0.65,            # Productivity parameter
-               beta = 0.95,             # Discount factor
-               gamma = 1.0,             # Risk aversion
-               mu = 0.0,                # First parameter in lognorm(mu, s)
-               s = 0.1,                 # Second parameter in lognorm(mu, s)
-               grid_min = 1e-6,         # Smallest grid point
-               grid_max = 4.0,          # Largest grid point
-               grid_size = 200,         # Number of grid points
-               grid = range(grid_min, grid_max, length = grid_size),
-               u = c -> isoelastic(c, gamma),  # utility function
-               u_prime = c -> c^(-gamma),  # marginal utility
-               f = k -> k^alpha,        # production function
-               f_prime = k -> alpha * k^(alpha - 1))
+function growth_model(; alpha = 0.65,            # Productivity parameter
+                      beta = 0.95,             # Discount factor
+                      gamma = 1.0,             # Risk aversion
+                      mu = 0.0,                # First parameter in lognorm(mu, s)
+                      s = 0.1,                 # Second parameter in lognorm(mu, s)
+                      grid_min = 1e-6,         # Smallest grid point
+                      grid_max = 4.0,          # Largest grid point
+                      grid_size = 200,         # Number of grid points
+                      grid = range(grid_min, grid_max, length = grid_size),
+                      u = c -> isoelastic(c, gamma),  # utility function
+                      u_prime = c -> c^(-gamma),  # marginal utility
+                      f = k -> k^alpha,        # production function
+                      f_prime = k -> alpha * k^(alpha - 1))
     return (; alpha, beta, gamma, mu, s, grid_min, grid_max, grid_size, grid,
             u, u_prime, f, f_prime)
 end
@@ -244,7 +244,7 @@ end
 Next we generate an instance
 
 ```{code-cell} julia
-mlog = Model(); # Log Linear model
+mlog = growth_model(); # Log Linear model
 ```
 
 We also need some shock draws for Monte Carlo integration
@@ -392,7 +392,7 @@ We'll do so using the CRRA model adopted in the exercises of the {doc}`Euler equ
 Here's the model and some convenient functions
 
 ```{code-cell} julia
-mcrra = Model(alpha = 0.65, beta = 0.95, gamma = 1.5)
+mcrra = growth_model(; alpha = 0.65, beta = 0.95, gamma = 1.5)
 u_prime_inv(c) = c^(-1 / mcrra.gamma)
 ```
 
@@ -410,7 +410,6 @@ Here's the result
 
 ```{code-cell} julia
 function coleman(m, shocks; sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     g = grid
     for i in 1:sim_length
@@ -420,7 +419,6 @@ function coleman(m, shocks; sim_length = 20)
 end
 function egm(m, shocks, g = identity,
              u_prime_inv = c -> c^(-1 / m.gamma); sim_length = 20)
-    @assert sim_length >= 1
     (; grid, beta, u_prime, f, f_prime) = m
     for i in 1:sim_length
         g = coleman_egm(g, grid, beta, u_prime, u_prime_inv, f, f_prime,

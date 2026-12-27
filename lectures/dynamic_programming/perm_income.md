@@ -51,7 +51,6 @@ Background readings on the linear-quadratic-Gaussian permanent income model are 
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
 using Plots, Random
 ```
 
@@ -496,7 +495,7 @@ function time_path2()
     w[1] = 0.0
     b = zeros(T + 1)
     for t in 2:(T + 1)
-        b[t] = sum(w[1:t])
+        b[t] = sum(w[1:(t - 1)])
     end
     b .*= -sigma
     c = mu .+ (1.0 - beta) .* (sigma .* w .- b)
@@ -505,8 +504,8 @@ end
 
 w, b, c = time_path2()
 p = plot(0:T, mu .+ sigma .* w, color = :green, label = "non-financial income")
-plot!(c, color = :black, label = "consumption")
-plot!(b, color = :blue, label = "debt")
+plot!(0:T, c, color = :black, label = "consumption")
+plot!(0:T, b, color = :blue, label = "debt")
 plot!(xlabel = "Time", linewidth = 2, alpha = 0.7,
       xlims = (0, T), legend = :bottom)
 ```
@@ -517,22 +516,16 @@ tags: [remove-cell]
 ---
 @testset "First Plots Test" begin
   @test w[3] ≈ -0.31498797116895605
-  @test c[4] ≈ 0.995101746012546
-  @test b[5] ≈ -0.06627054120197697
-  @test c[end] ≈ 0.9979946312253974  # canary: end-of-path consumption
+  @test c[4] ≈ 0.9973249774505775
+  @test b[5] ≈ 0.05617547353787213
+  @test c[end] ≈ 1.0048909918469668  # canary: end-of-path consumption
+  @test c ≈ mu .+ (1 - beta) * sigma * cumsum(w)
 end
 ```
 
 Observe that consumption is considerably smoother than income.
 
 The figure below shows the consumption paths of 250 consumers with independent income streams
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
 
 ```{code-cell} julia
 time_paths = []
@@ -542,7 +535,7 @@ for i in 1:n
     push!(time_paths, time_path2()[3])
 end
 
-p = plot(time_paths, linewidth = 0.8, alpha = 0.7, legend = :none)
+p = plot(0:T, time_paths, linewidth = 0.8, alpha = 0.7, legend = :none)
 plot!(xlabel = "Time", ylabel = "Consumption", xlims = (0, T))
 ```
 
@@ -551,9 +544,9 @@ plot!(xlabel = "Time", ylabel = "Consumption", xlims = (0, T))
 tags: [remove-cell]
 ---
 @testset "Second Plot Tests" begin
-  @test time_paths[12][14] ≈ 0.9942292374856675
-  @test time_paths[4][20] ≈ 1.0180319362502217
-  @test time_paths[250][end] ≈ 1.0355818286199148  # canary: last path endpoint
+  @test time_paths[12][14] ≈ 1.0337207827549866
+  @test time_paths[4][20] ≈ 0.993226197987916
+  @test time_paths[250][end] ≈ 0.9710579864457423  # canary: last path endpoint
 end
 ```
 
@@ -815,11 +808,11 @@ c_{t+1} - c_t = \sigma_1 w_{1t+1} + (1-\beta) \sigma_2 w_{2t+1}
 Formula {eq}`consexample1` shows how an increment $\sigma_1 w_{1t+1}$ to the permanent component of income $z_{1t+1}$ leads to
 
 * a permanent one-for-one increase in consumption and
-* no increase in savings $-b_{t+1}$
+* no increase in savings $-b_{t+2}$
 
 But the purely transitory component of income $\sigma_2 w_{2t+1}$ leads to a permanent increment in consumption by a fraction $1-\beta$ of transitory income.
 
-The remaining fraction $\beta$ is saved, leading to a permanent increment in $-b_{t+1}$.
+The remaining fraction $\beta$ is saved, leading to a permanent increment in $-b_{t+2}$.
 
 Application of the formula for debt in {eq}`pi_ssr` to this example shows that
 
@@ -1033,7 +1026,7 @@ Using $\beta R = 1$ gives {eq}`sprob4` in the two period case.
 
 The proof for the general case is similar.
 
-[^f2]: A linear marginal utility is essential for deriving {eq}`sprob5` from {eq}`sprob4`.  Suppose instead that we had imposed the following more standard assumptions on the utility function: $u'(c) >0, u''(c)<0, u'''(c) > 0$ and required that $c \geq 0$.  The Euler equation remains {eq}`sprob4`. But the fact that $u''' <0$ implies via Jensen's inequality that $\mathbb{E}_t [u'(c_{t+1})] >  u'(\mathbb{E}_t [c_{t+1}])$.  This inequality together with {eq}`sprob4` implies that $\mathbb{E}_t [c_{t+1}] > c_t$ (consumption is said to be a 'submartingale'), so that consumption stochastically diverges to $+\infty$.  The consumer's savings also diverge to $+\infty$.
+[^f2]: A linear marginal utility is essential for deriving {eq}`sprob5` from {eq}`sprob4`.  Suppose instead that we had imposed the following more standard assumptions on the utility function: $u'(c) >0, u''(c)<0, u'''(c) > 0$ and required that $c \geq 0$.  The Euler equation remains {eq}`sprob4`. But the fact that $u''' > 0$ implies via Jensen's inequality that $\mathbb{E}_t [u'(c_{t+1})] >  u'(\mathbb{E}_t [c_{t+1}])$.  This inequality together with {eq}`sprob4` implies that $\mathbb{E}_t [c_{t+1}] > c_t$ (consumption is said to be a 'submartingale'), so that consumption stochastically diverges to $+\infty$.  The consumer's savings also diverge to $+\infty$.
 
 [^fod]: An optimal decision rule is a map from current state into current actions---in this case, consumption.
 

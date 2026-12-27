@@ -320,7 +320,6 @@ dist = BetaBinomial(n, 200, 100) # probability distribution
 p = pdf.(dist, support(dist))
 w = range(10.0, 60.0, length = n + 1) # linearly space wages
 
-using StatsPlots
 plt = plot(w, p, xlabel = "wages",
            ylabel = "probabilities", legend = false)
 ```
@@ -408,8 +407,6 @@ To understand why, first recall that `v_iv` is a function argument -- either def
 * The big issue this creates are "side-effects" where you can call a function and strange things can happen outside of the function that you didn't expect.
 * If you intended for the modification to potentially occur, then the Julia style guide says that we should call the function `compute_reservation_wage_direct!` to make the possible side-effects clear.
 
-> 
-
 As usual, we are better off using a package, which may give a better algorithm and is likely to be less error prone.
 
 In this case, we can use `NonlinearProblem` and `solve` from `NonlinearSolve.jl`, as discussed in {doc}`our Julia by Example lecture <../getting_started_julia/julia_by_example>`, to find the fixed point of the $T$ operator.
@@ -488,7 +485,7 @@ tags: [remove-cell]
 ---
 @testset "Comparative Statics Tests" begin
     @test minimum(R) ≈ 40.39579058732559
-    @test maximum(R) ≈ 47.69960582438523
+    @test maximum(R) ≈ 47.699605885148735
     @test R[4, 4] ≈ 41.15851842606614 # arbitrary reservation wage.
     @test grid_size == 25 # grid invariance.
     @test length(c_vals) == grid_size && c_vals[1] ≈ 10.0 && c_vals[end] ≈ 30.0
@@ -607,6 +604,8 @@ You can use this code to solve the exercise below.
 
 Another option is to solve for the root of the  $T_{\psi}(\psi) - \psi$ equation
 
+This is possible in this particular case because we have reduced the problem to one dimension, so a bracketing method can be used.
+
 ```{code-cell} julia
 function compute_reservation_wage_psi2(params; alg = ModAB(),
                                        abstol = 1e-10, maxiters = 500)
@@ -660,8 +659,6 @@ function compute_stopping_time(w_bar; seed = 1234)
     Random.seed!(seed)
     stopping_time = 0
     t = 1
-    # make sure the constraint is sometimes binding
-    @assert (length(w) - 1 in support(dist)) && (w_bar <= w[end])
     while true
         # Generate a wage draw
         w_val = wage(rand(dist)) # the wage dist set up earlier

@@ -134,7 +134,7 @@ Foreign creditors
 
 When a government is expected to default next period with  probability $\delta$,  the expected value of a promise to pay one unit of consumption next period is $1 - \delta$.
 
-Therefore, the discounted expected value of a promise to pay $B$ next period is
+Therefore, the discounted expected value of a promise to pay one unit of consumption next period is
 
 ```{math}
 :label: epc
@@ -300,9 +300,9 @@ The code can be found below:
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["DataFrames", "Distributions", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using LaTeXStrings, DataFrames, Plots, Random
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Statistics
+using LaTeXStrings, Plots, Random
 using Distributions
 ```
 
@@ -342,14 +342,14 @@ end
 ```
 
 ```{code-cell} julia
-function ArellanoEconomy(; beta = 0.953,
-                         gamma = 2.0,
-                         r = 0.017,
-                         rho = 0.945,
-                         eta = 0.025,
-                         theta = 0.282,
-                         ny = 21,
-                         nB = 251)
+function arellano_economy(; beta = 0.953,
+                          gamma = 2.0,
+                          r = 0.017,
+                          rho = 0.945,
+                          eta = 0.025,
+                          theta = 0.282,
+                          ny = 21,
+                          nB = 251)
 
     # create grids
     Bgrid = collect(range(-0.4, 0.4, length = nB))
@@ -471,7 +471,7 @@ end
 function simulate(ae,
                             capT = 5000;
                             y_init = mean(ae.ygrid),
-                            B_init = mean(ae.Bgrid),)
+                            B_init = 0.0,)
 
     # get initial indices
     zero_index = searchsortedfirst(ae.Bgrid, 0.0)
@@ -500,7 +500,7 @@ function simulate(ae,
             if default_today
                 # default values
                 default_status[t] = true
-                default_status[t + 1] = true
+                default_status[t + 1] = rand() >= ae.theta
                 y_sim_val[t] = ae.ydefgrid[y_sim_indices[t]]
                 B_sim_indices[t + 1] = zero_index
                 B_sim_val[t + 1] = 0.0
@@ -536,7 +536,7 @@ Let's start by trying to replicate the results obtained in {cite}`arellano2008de
 
 In what follows, all results are computed using Arellano's parameter values.
 
-The values can be seen in the function ArellanoEconomy shown above.
+The values can be seen in the function `arellano_economy` shown above.
 
 * For example, r=0.017 matches the average quarterly rate on a 5 year US treasury
   over the period 1983--2001.
@@ -549,12 +549,12 @@ The first figure shows the bond price schedule and replicates Figure 3 of Arella
 
 ```
 
-* $y_L$ is 5% below the mean of the $y$ grid values
-* $y_H$ is 5% above  the mean of the $y$ grid values
+* $y_L$ is about 5% below the mean of the $y$ grid values
+* $y_H$ is about 5% above  the mean of the $y$ grid values
 
 The grid used to compute this figure was relatively coarse (ny, nB = 21, 251) in order to match Arellano's findings.
 
-Here's the same relationships computed on a finer grid (ny, nB = 51, 551)
+Here are the same relationships computed on a finer grid (ny, nB = 51, 551)
 
 ```{figure} /_static/figures/arellano_bond_prices_2.png
 
@@ -603,27 +603,22 @@ Periods of relative stability are followed by sharp spikes in the discount rate 
 
 To the extent that you can, replicate the figures shown above
 
-* Use the parameter values listed as defaults in the function ArellanoEconomy.
+* Use the parameter values listed as defaults in the function `arellano_economy`.
 * The time series will of course vary depending on the shock draws.
 
 ## Solutions
 
-```{code-cell} julia
-using DataFrames, Plots
-
-```
-
 Compute the value function, policy and equilibrium prices
 
 ```{code-cell} julia
-ae = ArellanoEconomy(beta = 0.953,      # time discount rate
-                     gamma = 2.0,       # risk aversion
-                     r = 0.017,        # international interest rate
-                     rho = 0.945,       # persistence in output
-                     eta = 0.025,      # st dev of output shock
-                     theta = 0.282,    # prob of regaining access
-                     ny = 21,          # number of points in y grid
-                     nB = 251)         # number of points in B grid
+ae = arellano_economy(; beta = 0.953,    # time discount rate
+                      gamma = 2.0,       # risk aversion
+                      r = 0.017,        # international interest rate
+                      rho = 0.945,       # persistence in output
+                      eta = 0.025,      # st dev of output shock
+                      theta = 0.282,    # prob of regaining access
+                      ny = 21,          # number of points in y grid
+                      nB = 251)         # number of points in B grid
 
 # now solve the model on the grid.
 vfi!(ae)
@@ -701,7 +696,6 @@ plot!(xlabel = L"B^\prime", ylabel = L"y", title = "Probability of default",
 Plot a time series of major variables simulated from the model
 
 ```{code-cell} julia
-using Random
 # set random seed for consistent result
 Random.seed!(348938)
 
@@ -739,16 +733,16 @@ plot(plots)
 tags: [remove-cell]
 ---
 @testset "Simulation Tests" begin
-    @test def_end == [17, 53, 197]
+    @test def_end == [16, 52, 196]
     @test def_start == [14, 50, 193]
-    @test def_breaks == Bool[false, false, false, true, false, false, false, true, false, false, false, false]
-    @test defs == [14, 15, 16, 17, 50, 51, 52, 53, 193, 194, 195, 196, 197]
+    @test def_breaks == Bool[false, false, true, false, false, true, false, false, false]
+    @test defs == [14, 15, 16, 50, 51, 52, 193, 194, 195, 196]
     @test y_vec[4] ≈ 1.1214856057385236
     @test B_vec[40] ≈ -0.1408
     @test q_vec[140] ≈ 0.9819935238430755
     @test default_vec[240] == false
     # canary tests: depend on full simulation path
-    @test length(defs) == 13
+    @test length(defs) == 10
     @test q_vec[end] ≈ 0.9710323321533535
 end
 ```

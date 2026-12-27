@@ -225,7 +225,7 @@ tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "LaTeXStrings", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using LaTeXStrings, Distributions, Random, Statistics
+using LaTeXStrings, Distributions, Random
 using StatsPlots
 ```
 
@@ -255,7 +255,7 @@ distributions = [TDist(10), Beta(2, 2), Gamma(5, 2), Poisson(4), LogNormal(0.5),
     Exponential(1)]
 ```
 
-Here is in an example for the standard normal distribution
+Here is an example for the standard normal distribution
 
 ```{code-cell} julia
 ksl(Normal())
@@ -371,7 +371,7 @@ $\mu$ and common variance $\sigma^2 \in (0, \infty)$, then
 n \to \infty
 ```
 
-Here $\stackrel { d } {\to} N(0, \sigma^2)$ indicates [convergence in distribution](https://en.wikipedia.org/wiki/Convergence_of_random_variables#Convergence_in_distribution) to a centered (i.e, zero mean) normal with standard deviation $\sigma$.
+Here $\stackrel { d } {\to} N(0, \sigma^2)$ indicates [convergence in distribution](https://en.wikipedia.org/wiki/Convergence_of_random_variables#Convergence_in_distribution) to a centered (i.e., zero mean) normal with standard deviation $\sigma$.
 
 ### Intuition
 
@@ -455,8 +455,6 @@ $F(x) = 1 - e^{- \lambda x}$.
 (Please experiment with other choices of $F$, but remember that, to conform with the conditions of the CLT, the distribution must have finite second moment)
 
 ```{code-cell} julia
-using StatsPlots
-
 function simulation1(distribution, n = 250, k = 10_000)
     sigma = std(distribution)
     y = rand(distribution, n, k)
@@ -503,8 +501,8 @@ function simulation2(distribution = Beta(2, 2), n = 5, k = 10_000)
     for col in 1:n
         y[:, col] += rand([-0.5, 0.6, -1.1], k)
     end
-    y = (y .- mean(distribution)) ./ std(distribution)
-    y = cumsum(y, dims = 2) ./ sqrt.(1:5)' # return grid of data
+    y = (y .- mean(y)) ./ std(y)
+    y = cumsum(y, dims = 2) ./ sqrt.(1:n)' # return grid of data
 end
 ```
 
@@ -669,7 +667,7 @@ The proof is based on a Taylor expansion of $g$ around the point $\mu$.
 
 Taking the result as given, let the distribution $F$ of each $X_i$ be uniform on $[0, \pi / 2]$ and let $g(x) = \sin(x)$.
 
-Derive the asymptotic distribution of $\sqrt{n} \{ g(\bar X_n) - g(\mu) \}$ and illustrate convergence in the same spirit as the program `illustrate_clt.jl` discussed above.
+Derive the asymptotic distribution of $\sqrt{n} \{ g(\bar X_n) - g(\mu) \}$ and illustrate convergence in the same spirit as the program `simulation1` discussed above.
 
 What happens when you replace $[0, \pi / 2]$ with $[0, \pi]$?
 
@@ -780,20 +778,13 @@ where
 Hints:
 
 1. `sqrt(A::AbstractMatrix{<:Number})` computes the square root of `A`.  You still need to invert it.
-1. You should be able to work out $\Sigma$ from the proceeding information.
+1. You should be able to work out $\Sigma$ from the preceding information.
 
 ## Solutions
 
 ### Exercise 1
 
 Here is one solution
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(0);
-```
 
 ```{code-cell} julia
 function exercise1(distribution = Uniform(0, π / 2); n = 250, k = 10_000, g = sin,
@@ -887,13 +878,6 @@ which is what we aimed to show.
 Now we turn to the simulation exercise.
 
 Our solution is as follows
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(0);
-```
 
 ```{code-cell} julia
 function exercise2(; n = 250, k = 50_000, dw = Uniform(-1, 1), du = Uniform(-2, 2))

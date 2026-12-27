@@ -126,7 +126,7 @@ While the converse is not true, a kind of partial converse holds, as we'll {ref}
 
 What vector within a linear subspace of $\mathbb{R}^n$  best approximates a given vector in $\mathbb{R}^n$?
 
-The next theorem provides answers this question.
+The next theorem answers this question.
 
 **Theorem** (OPT) Given $y \in \mathbb{R}^n$ and linear subspace $S \subset \mathbb{R}^n$,
 there exists a unique solution to the minimization problem
@@ -298,7 +298,7 @@ Clearly, $P y \in S$.
 
 We claim that $y - P y \perp S$ also holds.
 
-It sufficies to show that $y - P y \perp$ any basis vector $u_i$ (why?).
+It suffices to show that $y - P y \perp$ any basis vector $u_i$ (why?).
 
 This is true because
 
@@ -406,13 +406,13 @@ basis.
 
 ### Application: Overdetermined Systems of Equations
 
-Let $y \in \mathbb{R}^n$ and let $X$ is $n \times k$ with linearly independent columns.
+Let $y \in \mathbb{R}^n$ and let $X$ be $n \times k$ with linearly independent columns.
 
 Given $X$ and $y$, we seek $b \in \mathbb{R}^k$ satisfying the system of linear equations $X b = y$.
 
 If $n > k$ (more equations than unknowns), then $b$ is said to be **overdetermined**.
 
-Intuitively, we may not be able find a $b$ that satisfies all $n$ equations.
+Intuitively, we may not be able to find a $b$ that satisfies all $n$ equations.
 
 The best approach here is to
 
@@ -617,7 +617,7 @@ $$
 i = 1, \ldots, k
 $$
 
-The **Gram-Schmidt orthogonalization** procedure constructs an orthogonal set $\{ u_1, u_2, \ldots, u_n\}$.
+The **Gram-Schmidt orthogonalization** procedure constructs an orthogonal set $\{ u_1, u_2, \ldots, u_k\}$.
 
 One description of this procedure is as follows:
 
@@ -743,8 +743,7 @@ algorithm given in the lecture.
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = []; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using LinearAlgebra
 ```
 
 ```{code-cell} julia

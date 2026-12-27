@@ -249,7 +249,7 @@ end
 
 function T(V, p)
     (; choices, x_grid) = p
-    Vf = LinearInterpolation(x_grid, V, extrapolation_bc = Line())
+    Vf = linear_interpolation(x_grid, V, extrapolation_bc = Line())
 
     # Pre-allocate output arrays
     new_V = similar(V)
@@ -334,8 +334,8 @@ tags: [remove-cell]
 @testset "First Plot Tests" begin
   @test [s_policy[4], phi_policy[4]] ≈ [0.0001, 0.9285785714285715]
   # Canary: value function endpoints depend on full convergence
-  @test sol_V[1] ≈ 9.782149056468151
-  @test sol_V[end] ≈ 12.041010496888022
+  @test sol_V[1] ≈ 9.782149119127793
+  @test sol_V[end] ≈ 12.04101056639158
 end
 ```
 
@@ -415,8 +415,8 @@ sol_V2 = sol2.u
 (; s_policy, phi_policy) = T(sol_V2, wp)
 
 # Turn the policy function arrays into linear interpolants
-s = LinearInterpolation(wp.x_grid, s_policy, extrapolation_bc = Line())
-phi = LinearInterpolation(wp.x_grid, phi_policy, extrapolation_bc = Line())
+s = linear_interpolation(wp.x_grid, s_policy, extrapolation_bc = Line())
+phi = linear_interpolation(wp.x_grid, phi_policy, extrapolation_bc = Line())
 
 h_func(x, b, U) = (1 - b) * G(x, phi(x)) + b * max(G(x, phi(x)), U)
 ```
@@ -432,7 +432,6 @@ end
 ```
 
 ```{code-cell} julia
-using Random
 Random.seed!(42)
 K = 50
 
@@ -481,7 +480,6 @@ Looking at the dynamics, we can see that
   $x_t$ converges to a steady state value close to 1
 
 Referring back to the figure {ref}`here <jv_solve>`
-
 we see that $x_t \approx 1$ means that
 $s_t = s(x_t) \approx 0$ and
 $\phi_t = \phi(x_t) \approx 0.6$.

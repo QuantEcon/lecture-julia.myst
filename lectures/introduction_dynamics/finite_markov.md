@@ -44,7 +44,7 @@ Prerequisite knowledge is basic probability and linear algebra.
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "Graphs", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using LinearAlgebra
 using Distributions, Random, Graphs, Plots
 ```
 
@@ -208,10 +208,10 @@ To simulate a Markov chain, we need its stochastic matrix $P$ and either an init
 
 The Markov chain is then constructed as discussed above.  To repeat:
 
-1. At time $t=0$, the $X_0$ is set to some fixed state or chosen from $\psi$.
+1. At time $t=0$, $X_0$ is set to some fixed state or chosen from $\psi$.
 1. At each subsequent time $t$, the new state $X_{t+1}$ is drawn from $P(X_t, \cdot)$.
 
-In order to implement this simulation procedure, we need a method for generating draws from a discrete distributions.
+In order to implement this simulation procedure, we need a method for generating draws from a discrete distribution.
 
 For this task we'll use a Categorical random variable (i.e. a discrete random variable with assigned probabilities)
 
@@ -239,7 +239,6 @@ We'll write our code as a function that takes the following three arguments
 
 ```{code-cell} julia
 function mc_sample_path(P; init = 1, sample_size = 1000)
-    @assert size(P)[1] == size(P)[2] # square required
     N = size(P)[1] # should be square
 
     # create vector of discrete RVs for each row
@@ -276,13 +275,7 @@ As we'll see later, for a long series drawn from `P`, the fraction of the sample
 If you run the following code you should get roughly that answer
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # for result reproducibility
-```
-
-```{code-cell} julia
+Random.seed!(42) # for result reproducibility
 P = [0.4 0.6; 0.2 0.8]
 X = mc_sample_path(P, sample_size = 100_000); # note 100_000 = 100000
 mu_1 = count(X .== 1) / length(X) # .== broadcasts test for equality. Could use mean(X .== 1)
@@ -395,7 +388,7 @@ Inserting this into {eq}`mdfmc2`, we see that, conditional on $X_t = x$, the dis
 In particular
 
 $$
-\mathbb P \{X_{t+m} = y \} = P^m(x, y) = (x, y) \text{-th element of } P^m
+\mathbb P \{X_{t+m} = y \, | \, X_t = x \} = P^m(x, y) = (x, y) \text{-th element of } P^m
 $$
 
 ### Example: Probability of Recession
@@ -442,8 +435,6 @@ Let $\psi$ be the current *cross-sectional* distribution over $\{ 1, 2 \}$.
 
 The cross-sectional distribution records the fractions of workers employed and unemployed at a given moment.
 
-The same distribution also describes the fractions of  a particular worker's career spent being employed and unemployed, respectively.
-
 
 ## {index}`Irreducibility and Aperiodicity <single: Irreducibility and Aperiodicity>`
 
@@ -463,8 +454,7 @@ We rely on [Graphs.jl](https://github.com/JuliaGraphs/Graphs.jl) to expose conne
 
 ```{code-cell} julia
 function transition_graph(P)
-    n, m = size(P)
-    @assert n == m "Transition matrix must be square"
+    n = size(P, 1)
     g = DiGraph(n)
     for i in 1:n, j in 1:n
         if P[i, j] > 0
@@ -483,8 +473,7 @@ end
 is_irreducible(P) = length(communication_classes(P)) == 1
 
 function state_period(P, state; max_iter = 200)
-    n, m = size(P)
-    @assert n == m "Transition matrix must be square"
+    n = size(P, 1)
     T = Matrix{Float64}(P)
     current = Matrix{Float64}(I, n, n)
     g = 0
@@ -498,11 +487,9 @@ function state_period(P, state; max_iter = 200)
 end
 
 function period(P; max_iter = 200)
-    n, m = size(P)
-    @assert n == m "Transition matrix must be square"
-    p = 0
-    for s in 1:n
-        p = gcd(p, state_period(P, s; max_iter = max_iter))
+    p = 1
+    for class in attracting_components(transition_graph(P)) # recurrent classes
+        p = lcm(p, state_period(P, first(class); max_iter = max_iter))
     end
     return p
 end
@@ -510,11 +497,8 @@ end
 is_aperiodic(P) = period(P) == 1
 
 function stationary_distributions(P)
-    n, m = size(P)
-    @assert n == m "Transition matrix must be square"
     ev = eigen(Matrix{Float64}(P'))
     idxs = findall(λ -> isapprox(λ, 1), ev.values)
-    @assert !isempty(idxs) "No unit eigenvalue found for the transition matrix"
     dists = Vector{Vector{Float64}}()
     for idx in idxs
         v = real.(ev.vectors[:, idx])
@@ -524,7 +508,7 @@ function stationary_distributions(P)
 end
 ```
 `transition_graph` converts a transition matrix into a `DiGraph` so that we can use graph connectivity tools; Graphs.jl does not ship a dedicated helper for stochastic matrices, but the conversion is just adding directed edges wherever $P_{ij} > 0$.
-The `state_period` routine returns the greatest common divisor of all return times to a given state (computed up to `max_iter`), mirroring the definition in, e.g., the [periodicity entry on Wikipedia](https://en.wikipedia.org/wiki/Markov_chain#Periodicity).
+The `state_period` routine returns the greatest common divisor of all return times to a given state (computed up to `max_iter`), mirroring the definition in, e.g., the [periodicity entry on Wikipedia](https://en.wikipedia.org/wiki/Markov_chain#Properties).
 By default the period calculation searches up to `max_iter = 200` steps; increase it if your chain mixes slowly.
 
 ### Irreducibility
@@ -634,7 +618,7 @@ We'll come back to this a bit later.
 
 ### Aperiodicity
 
-Loosely speaking, a Markov chain is called periodic if it cycles in a predictible way, and aperiodic otherwise.
+Loosely speaking, a Markov chain is called periodic if it cycles in a predictable way, and aperiodic otherwise.
 
 Here's a trivial example with three states
 
@@ -1192,13 +1176,6 @@ When you solve for the ranking, you will find that the highest ranked node is in
 
 Compute the fraction of time that the worker spends unemployed, and compare it
 to the stationary probability.
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # For reproducibility
-```
 
 ```{code-cell} julia
 alpha = 0.1 # probability of getting hired

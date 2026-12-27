@@ -258,7 +258,7 @@ The term $\int w(f(y - c) z) \phi(dz)$ can be understood as the expected next pe
 * the state is $y$
 * consumption is set to $c$
 
-As shown in [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.11 and a range of other texts.
+As shown in [EDTC](http://johnstachurski.net/edtc.html), theorem 10.1.11 and a range of other texts,
 
 > *The value function* $v^*$ *satisfies the Bellman equation*
 
@@ -331,7 +331,7 @@ Tw(y) := \max_{0 \leq c \leq y}
 ```
 
 In other words, $T$ sends the function $w$ into the new function
-$Tw$ defined {eq}`fcbell20_optgrowth`.
+$Tw$ defined by {eq}`fcbell20_optgrowth`.
 
 By construction, the set of solutions to the Bellman equation {eq}`fpb30` *exactly coincides with* the set of fixed points of $T$.
 
@@ -453,7 +453,7 @@ One good choice from both respects is continuous piecewise linear interpolation 
 ```
 
 ```{only} latex
-One good choice from both respects is continuous piecewise linear interpolation (see [this paper](https://lectures.quantecon.org/_downloads/3ndp.pdf) for further discussion).
+One good choice from both respects is continuous piecewise linear interpolation (see [this paper](https://julia.quantecon.org/_static/pdfs/3ndp.pdf) for further discussion).
 ```
 
 The next figure illustrates piecewise linear interpolation of an arbitrary function on grid points $0, 0.2, 0.4, 0.6, 0.8, 1$.
@@ -464,7 +464,7 @@ The next figure illustrates piecewise linear interpolation of an arbitrary funct
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Interpolations", "LaTeXStrings", "NonlinearSolve", "Optimization", "OptimizationNLopt", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using Statistics
 using LaTeXStrings, Interpolations, NonlinearSolve, Optimization
 using OptimizationNLopt, Random
 using SciMLBase: successful_retcode
@@ -483,7 +483,7 @@ f(x) = 2 .* cos.(6x) .+ sin.(14x) .+ 2.5
 c_grid = 0:0.2:1
 f_grid = range(0, 1, length = 150)
 
-Af = LinearInterpolation(c_grid, f(c_grid))
+Af = linear_interpolation(c_grid, f(c_grid))
 
 plt = plot(xlim = (0, 1), ylim = (0, 6))
 plot!(plt, f, f_grid, color = :blue, lw = 2, alpha = 0.8,
@@ -511,7 +511,7 @@ end
 
 function T(w, p; opt_lb = 1e-10, xtol_rel = 1e-8)
     (; y) = p # unpack parameters
-    w_func = LinearInterpolation(y, w; extrapolation_bc = Line())
+    w_func = linear_interpolation(y, w; extrapolation_bc = Line())
 
     # OptimizationNLopt ignores xtol_rel as a solve kwarg; set it on Opt
     opt = Opt(:LN_BOBYQA, 1)
@@ -583,10 +583,10 @@ In addition to the model parameters, we need a grid and some shock draws for Mon
 Random.seed!(42) # for reproducible results
 u(c; p) = log(c) # utility
 f(k; p) = k^p.alpha # deterministic part of production function
-function OptimalGrowthModel(; alpha = 0.4, beta = 0.96, mu = 0.0, s = 0.1,
-                            u = u, f = f, # defaults defined above
-                            y = range(1e-5, 4.0, length = 200), # grid on y
-                            Xi = exp.(mu .+ s * randn(250)))
+function optimal_growth_model(; alpha = 0.4, beta = 0.96, mu = 0.0, s = 0.1,
+                              u = u, f = f, # defaults defined above
+                              y = range(1e-5, 4.0, length = 200), # grid on y
+                              Xi = exp.(mu .+ s * randn(250)))
     return (; alpha, beta, mu, s, u, f, y, Xi)
 end # named tuples defaults
 
@@ -615,7 +615,7 @@ In theory, the resulting function should again be $v^*$.
 In practice we expect some small numerical error.
 
 ```{code-cell} julia
-p = OptimalGrowthModel() # use all default parameters from named tuple
+p = optimal_growth_model() # use all default parameters from named tuple
 w_star = v_star.(p.y; p)  # evaluate closed form value along grid
 
 w = T(w_star, p).w # evaluate operator, access Tw results
@@ -701,7 +701,7 @@ plot!(plt, p.y, v_star.(p.y; p), linewidth = 2, alpha = 0.6,
 plot!(plt, legend = :bottomright)
 ```
 
-The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws, amplified by $1 / (1 - \beta)$).
+The figure shows that we are pretty much on the money (the small constant vertical offset reflects finite-sample Monte Carlo error in the 250 shock draws, amplified by a factor of order $1 / (1 - \beta)$).
 
 Note that Broyden's quasi-Newton method converges in far fewer Bellman evaluations than naive value function iteration.
 
@@ -730,8 +730,8 @@ tags: [remove-cell]
 ---
 @testset "Policy function and convergence" begin
     @test c_star.(p.y; p)[102] ≈ 1.2505758978894472
-    @test v_star_approx[end] ≈ -25.001919822329
-    @test sol.sigma[end] ≈ 2.4641570099288597
+    @test v_star_approx[end] ≈ -25.00191986592541
+    @test sol.sigma[end] ≈ 2.46415702447412
 end
 ```
 
@@ -759,16 +759,9 @@ We have also dialed down the shocks a bit.
 
 ```{code-cell} julia
 ---
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
----
 tags: [hide-output]
 ---
-p = OptimalGrowthModel(s = 0.05)
+p = optimal_growth_model(; s = 0.05)
 p.Xi
 ```
 
@@ -800,10 +793,10 @@ y0 = 0.1
 plt = plot()
 
 for beta in beta_vals
-    p = OptimalGrowthModel(; beta, s = 0.05)
+    p = optimal_growth_model(; beta, s = 0.05)
     initial_w = 5 * log.(p.y)
     sol = solve_optgrowth(initial_w; p)
-    sigma_func = LinearInterpolation(p.y, sol.sigma; extrapolation_bc = Line())
+    sigma_func = linear_interpolation(p.y, sol.sigma; extrapolation_bc = Line())
     y = simulate_og(sigma_func, p, y0, ts_length)
 
     plot!(plt, 0:(ts_length - 1), y, lw = 2, alpha = 0.6,

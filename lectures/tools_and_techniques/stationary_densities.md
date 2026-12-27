@@ -67,7 +67,7 @@ Markov process.
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "KernelDensity", "LaTeXStrings", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Distributions, LaTeXStrings, StatsPlots, 
+using Statistics, Distributions, LaTeXStrings, StatsPlots, 
       KernelDensity, Random
 ```
 
@@ -264,7 +264,7 @@ p(x, y)
 where $\phi$ is the density of $A_{t+1}$.
 
 (Regarding the state space $S$ for this model, a natural choice is $(0, \infty)$ --- in which case
-$\sigma(x) = s f(x)$ is strictly positive for all $s$ as required)
+$\sigma(x) = s f(x)$ is strictly positive for all $x$ as required)
 
 ### Distribution Dynamics
 
@@ -424,15 +424,16 @@ In fact much stronger convergence results are true (see, for example, <a href=/_
 ```
 
 ```{only} latex
-In fact much stronger convergence results are true (see, for example, [this paper](https://lectures.quantecon.org/_downloads/ECTA6180.pdf)).
+In fact much stronger convergence results are true (see, for example, [this paper](https://julia.quantecon.org/_static/pdfs/ECTA6180.pdf)).
 ```
 
 ### Implementation
 We'll implement a function `lae_est(p, X, ygrid)` that returns the right-hand side of {eq}`statd_lae1`, averaging the kernel $p$ over simulated draws `X` on a grid `ygrid` (see [here](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lae.jl) for the original implementation)
 
+(stoch_growth)=
 ### Example
 
-The following code is example of usage for the stochastic growth model {ref}`described above <solow_swan>`
+The following code is an example of usage for the stochastic growth model {ref}`described above <solow_swan>`
 
 ```{code-cell} julia
 ---
@@ -803,7 +804,7 @@ Replicate the figure on global convergence {ref}`shown above <statd_egs>`.
 
 The densities come from the stochastic growth model treated {ref}`at the start of the lecture <solow_swan>`.
 
-Begin with the code found in [stochasticgrowth.py](https://github.com/QuantEcon/QuantEcon.lectures.code/blob/master/stationary_densities/stochasticgrowth.jl).
+Begin with the code found {ref}`above <stoch_growth>`.
 
 Use the same parameters.
 
@@ -816,7 +817,7 @@ n = 1000
 
 for i in 1:4
     # .... some code
-    rand_draws = (rand(psi_0, n) .+ 2.5i) ./ 2
+    rand_draws = rand(psi_0, n) ./ 2 .+ 2 * (i - 1)
 ```
 
 (statd_ex3)=
@@ -825,13 +826,6 @@ for i in 1:4
 A common way to compare distributions visually is with [boxplots](https://en.wikipedia.org/wiki/Box_plot).
 
 To illustrate, let's generate three artificial data sets and compare them with a boxplot
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42); # For determinism
-```
 
 ```{code-cell} julia
 n = 500
@@ -888,10 +882,6 @@ Use $\theta = 0.9, n = 20, k = 5000, J = 8$.
 
 ## Solutions
 
-```{code-cell} julia
-using KernelDensity
-```
-
 ### Exercise 1
 
 Look ahead estimation of a TAR stationary density, where the TAR model
@@ -903,13 +893,6 @@ $$
 
 and $\xi_t \sim N(0,1)$. Try running at n = 10, 100, 1000, 10000
 to get an idea of the speed of convergence.
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # reproducible results
-```
 
 ```{code-cell} julia
 phi = Normal()
@@ -947,22 +930,15 @@ tags: [remove-cell]
 ---
 @testset "Solution 1 Tests" begin
     @test length(ys) == 200 && ys[1] ≈ -3.0 && ys[end] ≈ 3.0
-    @test X[7] ≈ 0.760849576105531
-    @test Z[3] ≈ -0.31498797116895605
-    @test mean(X) ≈ 0.5983214298825352
+    @test X[7] ≈ 1.513287913449302
+    @test Z[3] ≈ 1.8208860354546756
+    @test mean(X) ≈ 0.5965074096337941
 end
 ```
 
 ### Exercise 2
 
 Here's one program that does the job.
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # reproducible results
-```
 
 ```{code-cell} julia
 s = 0.2
@@ -995,7 +971,7 @@ for i in 1:4
 
     # Draw first column from initial distribution
     # match scale = 0.5 and loc = 2i in julia version
-    k[:, 1] = (rand(psi_0, n) .+ 2.5i) ./ 2
+    k[:, 1] = rand(psi_0, n) ./ 2 .+ 2 * (i - 1)
     for t in 1:(T - 1)
         k[:, t + 1] = s * A[:, t] .* k[:, t] .^ alpha + (1 - delta) .* k[:, t]
     end
@@ -1020,9 +996,9 @@ plot(ygrid, laes_plot, layout = (2, 2), color = colors,
 tags: [remove-cell]
 ---
 @testset "Solution 2 Tests" begin
-    @test laes[3][4] ≈ 3.4544045546418998
+    @test laes[3][4] ≈ 4.259020978203649
     @test length(ygrid) == 150 && ygrid[end] ≈ 6.5 && ygrid[1] ≈ 0.01
-    @test laes_plot[75, 80] ≈ 0.17910393584617842
+    @test laes_plot[75, 80] ≈ 0.015508811892083066
 end
 ```
 
@@ -1034,16 +1010,9 @@ Note the way we use vectorized code to simulate the $k$ time
 series for one boxplot all at once.
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);  # reproducible results
-```
-
-```{code-cell} julia
 n = 20
 k = 5000
-J = 6
+J = 8
 
 theta = 0.9
 d = sqrt(1 - theta^2)
@@ -1056,7 +1025,7 @@ titles = []
 data = []
 x_labels = []
 for j in 1:J
-    title = L"time series from $t = %$(initial_conditions[j])$"
+    title = L"time series from $X_0 = %$(initial_conditions[j])$"
     push!(titles, title)
 
     X = zeros(k, n)

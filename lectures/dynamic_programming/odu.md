@@ -66,7 +66,7 @@ At time $t$, our worker either
 
 The wage sequence $\{W_t\}$ is iid and generated from known density $h$.
 
-The worker aims to maximize the expected discounted sum of earnings $\mathbb{E} \sum_{t=0}^{\infty} \beta^t y_t$
+The worker aims to maximize the expected discounted sum of earnings $\mathbb{E} \sum_{t=0}^{\infty} \beta^t y_t$.
 The function $V$ satisfies the recursion
 
 ```{math}
@@ -218,10 +218,10 @@ The code is as follows.
 
 (odu_vfi_code)=
 ```{code-cell} julia
-function SearchProblem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
-                       G_a = 3, G_b = 1.2, w_max = 2.0,
-                       w_grid_size = 40, pi_grid_size = 40,
-                       pi_min = 1e-3, quad_size = 21)
+function search_problem(; beta = 0.95, c = 0.6, F_a = 1, F_b = 1,
+                        G_a = 3, G_b = 1.2, w_max = 2.0,
+                        w_grid_size = 40, pi_grid_size = 40,
+                        pi_min = 1e-3, quad_size = 21)
     F = Beta(F_a, F_b)
     G = Beta(G_a, G_b)
 
@@ -274,7 +274,7 @@ end
 
 function res_wage_operator(phi, p)
     (; f, g, beta, c, pi_grid, quad_nodes, quad_weights) = p
-    phi_f = LinearInterpolation(pi_grid, phi, extrapolation_bc = Line())
+    phi_f = linear_interpolation(pi_grid, phi, extrapolation_bc = Line())
     out = similar(phi)
 
     for (i, _pi) in enumerate(pi_grid)
@@ -286,7 +286,7 @@ function res_wage_operator(phi, p)
 end
 ```
 
-The function `SearchProblem` constructs a named tuple of parameters and distributions needed to compute optimal actions.
+The function `search_problem` constructs a named tuple of parameters and distributions needed to compute optimal actions.
 
 The Bellman operator is implemented as the method `T(v, p)`, returning `(; v, policy)`.
 
@@ -300,7 +300,7 @@ Here's the value function:
 
 ```{code-cell} julia
 # Set up the problem and initial guess, solve by VFI
-sp = SearchProblem(; w_grid_size = 100, pi_grid_size = 100)
+sp = search_problem(; w_grid_size = 100, pi_grid_size = 100)
 v_init = fill(sp.c / (1 - sp.beta), sp.n_w, sp.n_pi)
 prob = NonlinearProblem((v, p) -> T(v, p).v .- v, v_init, sp)
 sol = solve(prob, FixedPointAccelerationJL(; m = 5); abstol = 1e-8)
@@ -357,11 +357,11 @@ tags: [remove-cell]
 ---
 @testset "VFI Value Function and Policy" begin
     # Canary: mid-grid value depends on entire VFI convergence
-    @test v[50, 50] ≈ 32.13518832831757
+    @test v[50, 50] ≈ 32.13518833416036
     # Corner: highest wage, lowest pi => accept immediately, v = w_max/(1-β) = 40
     @test v[end, 1] ≈ 40.0 atol = 1e-10
     # Canary: low wage, high pi (pessimistic prior)
-    @test v[1, end] ≈ 31.019488537886197
+    @test v[1, end] ≈ 31.019488547003224
     # Policy: total accept cells on 100×100 grid
     @test sum(policy) == 1999
     # Policy spot checks
@@ -467,7 +467,7 @@ Comparing {eq}`odu_mvf4` and {eq}`odu_dq`, we see that the set of fixed points o
 * If $Q \bar w = \bar w$ then $\bar w$ solves {eq}`odu_mvf4` and vice versa.
 
 Moreover, for any $\psi, \phi \in b[0,1]$, basic algebra and the
-triangle inequality for integrals tells us that
+triangle inequality for integrals tell us that
 
 ```{math}
 :label: odu_nt
@@ -547,7 +547,7 @@ a guess of the reservation wage function. You should find that the run
 time is much shorter than that of the value function approach above.
 
 ```{code-cell} julia
-sp = SearchProblem(pi_grid_size = 50)
+sp = search_problem(; pi_grid_size = 50)
 
 phi_init = ones(sp.n_pi)
 prob = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x, phi_init, sp)
@@ -570,18 +570,18 @@ tags: [remove-cell]
 ---
 @testset "Reservation Wage (RWFE)" begin
     # Canary: endpoints and midpoint of w_bar on 50-point pi grid
-    @test w_bar[1] ≈ 1.6621015443934533
-    @test w_bar[25] ≈ 1.6072467334823612
-    @test w_bar[end] ≈ 1.5503726080138507
+    @test w_bar[1] ≈ 1.6621015618143125
+    @test w_bar[25] ≈ 1.6072467434104023
+    @test w_bar[end] ≈ 1.5503726207567714
     # w_bar should be decreasing in pi (higher pi = more weight on worse dist)
     @test all(diff(w_bar) .< 0)
 
     # Non-uniform F regression: quadrature weights and swap symmetry
     let
-        sp_fg = SearchProblem(; F_a = 2, F_b = 4, G_a = 3, G_b = 1.2,
-                              w_grid_size = 20, pi_grid_size = 25)
-        sp_gf = SearchProblem(; F_a = 3, F_b = 1.2, G_a = 2, G_b = 4,
-                              w_grid_size = 20, pi_grid_size = 25)
+        sp_fg = search_problem(; F_a = 2, F_b = 4, G_a = 3, G_b = 1.2,
+                               w_grid_size = 20, pi_grid_size = 25)
+        sp_gf = search_problem(; F_a = 3, F_b = 1.2, G_a = 2, G_b = 4,
+                               w_grid_size = 20, pi_grid_size = 25)
         mass_f = dot(sp_fg.quad_weights, sp_fg.f.(sp_fg.quad_nodes))
         @test sum(sp_fg.quad_weights) ≈ sp_fg.w_max
         @test mass_f ≈ 1.0 atol = 1e-3
@@ -623,7 +623,7 @@ The code below simulates the effect of this regime change.
 Random.seed!(42)
 
 # Set up model and compute the function w_bar
-sp = SearchProblem(pi_grid_size = 50, F_a = 1, F_b = 1)
+sp = search_problem(; pi_grid_size = 50, F_a = 1, F_b = 1)
 phi_init = ones(sp.n_pi)
 prob = NonlinearProblem((x, p) -> res_wage_operator(x, p) .- x, phi_init, sp)
 sol = solve(prob, Broyden(; alpha = -1.0); abstol = 1e-10)
@@ -643,11 +643,10 @@ Agent(_pi = 1e-3) = Agent(_pi, 1)
 function update!(ag, H)
     if ag.employed == 0
         w = rand(H) * sp.w_max   # account for scale in julia
+        ag._pi = 1.0 /
+                 (1 + ((1 - ag._pi) * sp.g(w)) / (ag._pi * sp.f(w)))
         if w >= w_bar(ag._pi)
             ag.employed = 1
-        else
-            ag._pi = 1.0 /
-                     (1 + ((1 - ag._pi) * sp.g(w)) / (ag._pi * sp.f(w)))
         end
     end
     nothing
@@ -698,13 +697,13 @@ tags: [remove-cell]
 ---
 @testset "Unemployment Simulation" begin
     # Pre-change mean unemployment (distribution switches to F at period 200)
-    @test mean(unempl_rate[1:200]) ≈ 0.045484 atol = 1e-6
-    # Post-change mean unemployment (periods 201–600, distribution F is worse)
-    @test mean(unempl_rate[201:600]) ≈ 0.086135 atol = 1e-6
+    @test mean(unempl_rate[1:199]) ≈ 0.04510452261306532
+    # Post-change mean unemployment (periods 200–600, distribution F is worse)
+    @test mean(unempl_rate[200:600]) ≈ 0.08984339152119702
     # Spot checks at specific periods
-    @test unempl_rate[100] ≈ 0.0498
-    @test unempl_rate[300] ≈ 0.0938
+    @test unempl_rate[100] ≈ 0.048
+    @test unempl_rate[300] ≈ 0.0972
     # Post-change unemployment should be higher on average
-    @test mean(unempl_rate[201:600]) > mean(unempl_rate[1:200])
+    @test mean(unempl_rate[200:600]) > mean(unempl_rate[1:199])
 end
 ```

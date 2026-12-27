@@ -48,9 +48,9 @@ Required knowledge: Familiarity with matrix manipulations, multivariate normal d
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "LaTeXStrings", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using Distributions, LaTeXStrings, Plots, QuantEcon, Random
+using Pkg; pkgs = ["Distributions", "LaTeXStrings", "MatrixEquations", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Random
+using Distributions, LaTeXStrings, MatrixEquations, Plots
 ```
 
 ## The Basic Idea
@@ -113,10 +113,6 @@ This density $p(x)$ is shown below as a contour map, with the center of the red 
 tags: [remove-cell]
 ---
 using Test
-```
-
-```{code-cell} julia
-using LaTeXStrings, Plots, Distributions
 ```
 
 ```{code-cell} julia
@@ -466,19 +462,13 @@ In this case, for any initial choice of $\Sigma_0$ that is both nonnegative and 
 ```{index} single: Kalman Filter; Programming Implementation
 ```
 
-The [QuantEcon.jl](http://quantecon.org/quantecon-jl) package is able to implement the Kalman filter by using methods for the type `Kalman`
+The solutions below implement the Kalman filter directly from the equations above
 
-* Instance data consists of:
+* The code keeps track of:
     * The parameters $A, G, Q, R$ of a given model
     * the moments $(\hat x_t, \Sigma_t)$ of the current prior
-* The type `Kalman` from the [QuantEcon.jl](http://quantecon.org/quantecon-jl) package has a number of methods, some that we will wait to use until we study more advanced applications in subsequent lectures.
-* Methods pertinent for this lecture  are:
-    * `prior_to_filtered`, which updates $(\hat x_t, \Sigma_t)$ to $(\hat x_t^F, \Sigma_t^F)$
-    * `filtered_to_forecast`, which updates the filtering distribution to the predictive distribution -- which becomes the new prior $(\hat x_{t+1}, \Sigma_{t+1})$
-    * `update`, which combines the last two methods
-    * a `stationary_values`, which computes the solution to {eq}`kalman_dare` and the corresponding (stationary) Kalman gain
-
-You can view the program [on GitHub](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/kalman.jl).
+* Each observation $y_t$ updates the prior to $(\hat x_{t+1}, \Sigma_{t+1})$ with the Kalman gain $K_{\Sigma_t}$ and {eq}`kalman_lom`.
+* When all eigenvalues of $A$ are less than one in modulus, the solution to {eq}`kalman_dare` is `ared(A', G', R, Q)` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl), which also returns the transpose of the corresponding (stationary) Kalman gain.
 
 ## Exercises
 
@@ -497,7 +487,7 @@ State dynamics are therefore given by {eq}`kl_xdynam` with $A=1$, $Q=0$ and $x_0
 
 The measurement equation is $y_t = \theta + v_t$ where $v_t$ is $N(0,1)$ and iid.
 
-The task of this exercise to simulate the model and, using the code from `kalman.jl`, plot the first five predictive densities $p_t(x) = N(\hat x_t, \Sigma_t)$.
+The task of this exercise is to simulate the model and, using the recursion {eq}`kalman_lom`, plot the first five predictive densities $p_t(x) = N(\hat x_t, \Sigma_t)$.
 
 As shown in {cite}`Ljungqvist2012`, sections 2.9.1--2.9.2, these distributions asymptotically put all mass on the unknown value $\theta$.
 
@@ -523,7 +513,7 @@ $$
 
 for $t = 0, 1, 2, \ldots, T$.
 
-Plot $z_t$ against $T$, setting $\epsilon = 0.1$ and $T = 600$.
+Plot $z_t$ against $t$, setting $\epsilon = 0.1$ and $T = 600$.
 
 Your figure should show error erratically declining something like this
 
@@ -604,37 +594,33 @@ The interpretation is that more randomness in the law of motion for $x_t$ causes
 
 ## Solutions
 
-```{code-cell} julia
-using QuantEcon
-```
-
 ### Exercise 1
 
 ```{code-cell} julia
 # parameters
 theta = 10
 A, G, Q, R = 1.0, 1.0, 0.0, 1.0
-x_hat_0, Sigma_0 = 8.0, 1.0
 
-# initialize Kalman filter
-kalman = Kalman(A, G, Q, R)
-set_state!(kalman, x_hat_0, Sigma_0)
+# initialize the prior
+x_hat, Sigma = 8.0, 1.0
 
+Random.seed!(6)
 xgrid = range(theta - 5, theta + 2, length = 200)
 densities = zeros(200, 5) # one column per round of updating
 for i in 1:5
     # record the current predicted mean and variance, and plot their densities
-    m, v = kalman.cur_x_hat, kalman.cur_sigma
-    densities[:, i] = pdf.(Normal(m, sqrt(v)), xgrid)
+    densities[:, i] = pdf.(Normal(x_hat, sqrt(Sigma)), xgrid)
 
     # generate the noisy signal
     y = theta + randn()
 
     # update the Kalman filter
-    update!(kalman, y)
+    K = A * Sigma * G' / (G * Sigma * G' + R)
+    x_hat = A * x_hat + K * (y - G * x_hat)
+    Sigma = A * Sigma * A' - K * G * Sigma * A' + Q
 end
 
-labels = [L"t=1" L"t=2" L"t=3" L"t=4" L"t=5"]
+labels = [L"t=0" L"t=1" L"t=2" L"t=3" L"t=4"]
 plot(xgrid, densities, label = labels, legend = :topleft, grid = false,
      title = L"First 5 densities when $\theta = %$theta$")
 ```
@@ -646,18 +632,51 @@ tags: [remove-cell]
 @testset "Solution 1 Tests" begin
     @test length(xgrid) == 200 && xgrid[1] ≈ 5.0 && xgrid[end] ≈ 12.0
     @test densities[4, 1] ≈ 0.006048628905320978
+    @test densities[150, 5] ≈ 0.020200771232882584  # canary: density after four updates
 end
 ```
 
-### Exercise 3
+### Exercise 2
+
+The parameters are those of Exercise 1, and the integral in $z_t$ is a difference between two values of the cdf of $N(\hat x_t, \Sigma_t)$.
+
+```{code-cell} julia
+epsilon = 0.1
+T = 600
+
+# initialize the prior
+x_hat, Sigma = 8.0, 1.0
+
+z = zeros(T + 1)
+for t in 0:T
+    # record the probability mass outside the interval around theta
+    prior = Normal(x_hat, sqrt(Sigma))
+    z[t + 1] = 1 - (cdf(prior, theta + epsilon) - cdf(prior, theta - epsilon))
+
+    # generate the noisy signal
+    y = theta + randn()
+
+    # update the Kalman filter
+    K = A * Sigma * G' / (G * Sigma * G' + R)
+    x_hat = A * x_hat + K * (y - G * x_hat)
+    Sigma = A * Sigma * A' - K * G * Sigma * A' + Q
+end
+
+plot(0:T, z, color = :blue, fillrange = 0, fillalpha = 0.2, legend = :none,
+     xlims = (0, T), ylims = (0, 1))
+```
 
 ```{code-cell} julia
 ---
 tags: [remove-cell]
 ---
-using Random
-Random.seed!(42);  # reproducible results
+@testset "Solution 2 Tests" begin
+    @test Sigma ≈ 1 / (T + 2) # posterior variance after T + 1 signals
+    @test z[end] ≈ 0.015771190033050386
+end
 ```
+
+### Exercise 3
 
 ```{code-cell} julia
 # define A, Q, G, R
@@ -672,10 +691,6 @@ Sigma = [0.9 0.3
          0.3 0.9]
 x_hat = [8, 8]
 
-# initialize the Kalman filter
-kn = Kalman(A, G, Q, R)
-set_state!(kn, x_hat, Sigma)
-
 # set the true initial value of the state
 x = zeros(2)
 
@@ -683,7 +698,7 @@ x = zeros(2)
 println("Eigenvalues of A:\n$(eigvals(A))")
 
 # print stationary Sigma
-S, K = stationary_values(kn)
+S, _, F = ared(A', G', R, Q)
 println("Stationary prediction error variance:\n$S")
 
 # generate the plot
@@ -695,12 +710,14 @@ for t in 1:T
     # generate signal and update prediction
     dist = MultivariateNormal(G * x, R)
     y = rand(dist)
-    update!(kn, y)
+    K = A * Sigma * G' / (G * Sigma * G' + R)
+    x_hat = A * x_hat + K * (y - G * x_hat)
+    Sigma = A * Sigma * A' - K * G * Sigma * A' + Q
 
     # update state and record error
     Ax = A * x
     x = rand(MultivariateNormal(Ax, Q))
-    e1[t] = sum((a - b)^2 for (a, b) in zip(x, kn.cur_x_hat))
+    e1[t] = sum((a - b)^2 for (a, b) in zip(x, x_hat))
     e2[t] = sum((a - b)^2 for (a, b) in zip(x, Ax))
 end
 
@@ -716,12 +733,16 @@ plot!(1:T, e2, color = :green, linewidth = 2, alpha = 0.6,
 tags: [remove-cell]
 ---
 @testset "Solution 3 Tests" begin
-    @test e1[2] ≈ 2.356927289084444
-    @test e2[19] ≈ 0.7366590565260244
-    @test x[1] ≈ -0.42022944810307017 && x[2] ≈ -1.268924020803054
+    @test e1[2] ≈ 2.479593060412238
+    @test e2[19] ≈ 0.30470416087330043
+    @test x[1] ≈ 0.321889814001377
+    @test x[2] ≈ 1.4643002460539822
     # canary: cumulative errors depend on entire trajectory
-    @test sum(e1) ≈ 53.64698853548485
-    @test e1[end] ≈ 0.5147066720719895
+    @test sum(e1) ≈ 55.641206720345274
+    @test e1[end] ≈ 3.7464912380812163
+    # canary: the recursion converges to the solution of the Riccati equation
+    @test Sigma ≈ S
+    @test F' ≈ A * S * G' / (G * S * G' + R)
 end
 ```
 

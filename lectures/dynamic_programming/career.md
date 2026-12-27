@@ -185,13 +185,13 @@ Implementation:
 The code for solving the DP problem described above is found below:
 
 ```{code-cell} julia
-function CareerWorkerProblem(; beta = 0.95,
-                             B = 5.0,
-                             N = 50,
-                             F_a = 1.0,
-                             F_b = 1.0,
-                             G_a = 1.0,
-                             G_b = 1.0)
+function career_worker_problem(; beta = 0.95,
+                               B = 5.0,
+                               N = 50,
+                               F_a = 1.0,
+                               F_b = 1.0,
+                               G_a = 1.0,
+                               G_b = 1.0)
     theta = range(0, B, length = N)
     epsilon = copy(theta)
     dist_F = BetaBinomial(N - 1, F_a, F_b)
@@ -225,13 +225,13 @@ end
 
 The code defines
 
-* a function `CareerWorkerProblem` that returns a named tuple encapsulating all the details of a particular parameterization
+* a function `career_worker_problem` that returns a named tuple encapsulating all the details of a particular parameterization
 * the Bellman operator `T(v, p)`
 
 In this model, $T$ is defined by $Tv(\theta, \epsilon) = \max\{I, II, III\}$, where
 $I$, $II$ and $III$ are as given in {eq}`eyes`, replacing $V$ with $v$.
 
-The default probability distributions in `CareerWorkerProblem` correspond to discrete uniform distributions (see {ref}`the Beta-binomial figure <beta-binom>`).
+The default probability distributions in `career_worker_problem` correspond to discrete uniform distributions (see {ref}`the Beta-binomial figure <beta-binom>`).
 
 In fact all our default settings correspond to the version studied in {cite}`Ljungqvist2012`, section 6.5.
 
@@ -241,7 +241,7 @@ value function and optimal policy respectively.
 Here's the value function
 
 ```{code-cell} julia
-wp = CareerWorkerProblem()
+wp = career_worker_problem()
 v_init = fill(100.0, wp.N, wp.N)
 prob = NonlinearProblem((v, p) -> T(v, p).v .- v, v_init, wp)
 sol = solve(prob, NewtonRaphson(; linsolve = KrylovJL_GMRES()); abstol = 1e-8)
@@ -279,7 +279,7 @@ the worker cannot change careers without changing jobs.
 (career_ex1)=
 ### Exercise 1
 
-Using the default parameterization in the `CareerWorkerProblem`,
+Using the default parameterization in the `career_worker_problem`,
 generate and plot typical sample paths for $\theta$ and $\epsilon$
 when the worker follows the optimal policy.
 
@@ -332,7 +332,7 @@ Now set `G_a = G_b = 100` and generate a new figure with these parameters.  Inte
 ### Exercise 1
 
 ```{code-cell} julia
-wp = CareerWorkerProblem()
+wp = career_worker_problem()
 
 function solve_wp(p; v_init = fill(100.0, p.N, p.N),
                   alg = NewtonRaphson(; linsolve = KrylovJL_GMRES()),
@@ -431,12 +431,12 @@ tags: [remove-cell]
 end
 ```
 
-To compute the median with $\beta=0.99$ instead of the default value $\beta=0.95$, replace `wp=CareerWorkerProblem()` with `wp=CareerWorkerProblem(beta=0.99)`.
+To compute the median with $\beta=0.99$ instead of the default value $\beta=0.95$, replace `wp = career_worker_problem()` with `wp = career_worker_problem(; beta = 0.99)`.
 
 The medians are subject to randomness, but should be about 7 and 14 respectively. Not surprisingly, more patient workers will wait longer to settle down to their final job.
 
 ```{code-cell} julia
-wp2 = CareerWorkerProblem(beta = 0.99)
+wp2 = career_worker_problem(; beta = 0.99)
 
 v2, optimal_policy2 = solve_wp(wp2)
 
@@ -462,7 +462,7 @@ end
 Here's the code to reproduce the original figure
 
 ```{code-cell} julia
-wp = CareerWorkerProblem();
+wp = career_worker_problem();
 v, optimal_policy = solve_wp(wp)
 
 lvls = [0.5, 1.5, 2.5, 3.5]
@@ -481,7 +481,7 @@ annotate!([(4.4, 4.55, text("stay put", 14, :center))])
 Now, we need only swap out for the new parameters
 
 ```{code-cell} julia
-wp = CareerWorkerProblem(G_a = 100.0, G_b = 100.0); # use new params
+wp = career_worker_problem(; G_a = 100.0, G_b = 100.0); # use new params
 v, optimal_policy = solve_wp(wp)
 
 lvls = [0.5, 1.5, 2.5, 3.5]

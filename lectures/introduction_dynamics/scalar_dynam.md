@@ -42,7 +42,7 @@ We'll use the following packages:
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["LaTeXStrings", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LaTeXStrings, LinearAlgebra
+using LaTeXStrings
 using Plots
 ```
 
@@ -117,7 +117,7 @@ This is about all we need to know about the linear model.
 We have an exact expression for $x_t$ for all $t$ and hence a full
 understanding of the dynamics.
 
-Notice in particular that $|a| < 1$, then, by {eq}`sdslinmod`, we have
+Notice in particular that if $|a| < 1$, then, by {eq}`sdslinmod`, we have
 
 ```{math}
 :label: sdslinmodc
@@ -278,7 +278,7 @@ g(k; p) = p.A * p.s * k^p.alpha + (1 - p.delta) * k
 Here is the 45 degree plot.
 
 ```{code-cell} julia
-plot45(k -> g(k; p), p.xmin, p.xmax, 0, 6)
+plot45(k -> g(k; p), p.xmin, p.xmax, 0, 0)
 ```
 
 The plot shows the function $g$ and the 45 degree line.
@@ -363,13 +363,13 @@ Let's have a look at the 45 degree diagram.
 xmin, xmax = 0, 1
 g(k) = 4 * k * (1 - k)
 x0 = 0.3
-plot45(g, xmin, xmax, 0.1, 0)
+plot45(g, xmin, xmax, x0, 0)
 ```
 
 Now let's look at a typical trajectory.
 
 ```{code-cell} julia
-plot45(g, xmin, xmax, 0.1, 6)
+plot45(g, xmin, xmax, x0, 6)
 ```
 
 Notice how irregular it is.

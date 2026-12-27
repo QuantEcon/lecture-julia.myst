@@ -33,28 +33,26 @@ In this section we will explore the related concepts of quadrature, interpolatio
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "Plots", "QuadGK", "QuantEcon", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Distributions
+using Pkg; pkgs = ["Distributions", "FastGaussQuadrature", "Interpolations", "Plots", "QuadGK", "SpecialFunctions"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Statistics, Distributions, Random
 using QuadGK, FastGaussQuadrature, SpecialFunctions
 using Interpolations, Plots
-using QuantEcon
 ```
 
 ## Numerical Integration
 
-Many applications require directly calculating a numerical derivative and calculating expectations.
+Many applications require directly calculating a numerical integral and calculating expectations.
 
 ### General Packages
 
-Julia's [Integrals.jl](https://github.com/SciML/Integrals.jl) provides a unified interface to many quadrature backends and is differentiable with common AD systems (e.g. Zygote, ForwardDiff, Enzyme), which can be useful when an integral appears inside an optimization or learning problem.
+Julia's [Integrals.jl](https://github.com/SciML/Integrals.jl) provides a unified interface to many quadrature backends and is differentiable with common AD systems (e.g. Zygote, ForwardDiff), which can be useful when an integral appears inside an optimization or learning problem.
 
 ### Adaptive Quadrature
 
 A high accuracy solution for calculating numerical integrals is [QuadGK](https://github.com/JuliaMath/QuadGK.jl).
 
 ```{code-cell} julia
-using QuadGK
-@show value, tol = quadgk(cos, -2π, 2π);
+@show value, err = quadgk(cos, -2π, 2π);
 ```
 
 This is an adaptive Gauss-Kronrod integration technique that's relatively accurate for smooth functions.
@@ -146,7 +144,7 @@ f(x) = x^2
 
 ## Gauss Laguerre
 
-Another quadrature scheme appropriate integrals defined on $[0,\infty]$ is Gauss Laguerre, which approximates integrals of the form $\int_0^{\infty} f(x) x^{\alpha} \exp(-x) dx \approx \sum_{n=1}^N w_n f(x_n)$.
+Another quadrature scheme appropriate for integrals defined on $[0,\infty)$ is Gauss Laguerre, which approximates integrals of the form $\int_0^{\infty} f(x) x^{\alpha} \exp(-x) dx \approx \sum_{n=1}^N w_n f(x_n)$.
 
 One application is to calculate expectations of exponential variables.  The PDF of an exponential distribution with parameter $\theta$ is $f(x;\theta) = \frac{1}{\theta}\exp(-x/\theta)$.  With a change of variables we can use Gauss Laguerre quadrature
 
@@ -195,37 +193,32 @@ f(x) = x^2 + 1
 ## High-Dimensional Integration and Monte Carlo
 
 Tensor-product Gaussian quadrature over $N$ independent shocks $X \sim \mathcal{N}(0, I_N)$ requires $K^N$ nodes (e.g., $3^N$ for 3-point Gauss–Hermite), making product grids infeasible beyond small $N$ {cite}`Judd1998`.
-For smooth $1/N$-scaled functions $f : \mathbb{R}^N \to \mathbb{R}$, Gaussian concentration of measure implies $\mathrm{Var}(f(X)) = O(1/N)$, so even small-$M$ Monte Carlo avoids the curse of dimensionality ({cite}`vershynin2018high`, Theorem 5.2.2; {cite}`wainwright2019high`, Theorem 2.26).
+For $1/N$-scaled functions $f : \mathbb{R}^N \to \mathbb{R}$, in the sense that $\mathbb{E}\|\nabla f(X)\|_2^2 = O(1/N)$ (e.g., a Lipschitz constant of $O(N^{-1/2})$), the Gaussian Poincaré inequality $\mathrm{Var}(f(X)) \leq \mathbb{E}\|\nabla f(X)\|_2^2$ implies $\mathrm{Var}(f(X)) = O(1/N)$, so even small-$M$ Monte Carlo avoids the curse of dimensionality (see {cite}`vershynin2018high`, Theorem 5.2.2 and {cite}`wainwright2019high`, Theorem 2.26 for concentration in the Lipschitz case).
 
-Choosing between Gaussian draws and discrete cubature stencils introduces a **bias–variance tradeoff**: matching low-order coordinate sample moments cuts estimator variance from $O(N^{-1} M^{-1})$ to $O(N^{-2} M^{-1})$ on smooth integrands, while introducing non-vanishing bias as $M \to \infty$ (especially on non-smooth functions).
+Choosing between Gaussian draws and discrete cubature stencils introduces a **bias–variance tradeoff**: matching low-order coordinate sample moments cuts estimator variance from $O(N^{-1} M^{-1})$ to $O(N^{-2} M^{-1})$ for smooth functions of a coordinate average $\frac{1}{N}\sum_{n=1}^N h(x_n)$, while introducing non-vanishing bias as $M \to \infty$ (especially on non-smooth functions).
 
 To estimate $\mathbb{E}[f(X)]$, stack $M$ draw vectors $X^{(1)}, \dots, X^{(M)} \in \mathbb{R}^N$ as the columns of $W = [X^{(1)} \;\cdots\; X^{(M)}] \in \mathbb{R}^{N \times M}$ (so entry $W_{n,m} = X^{(m)}_n$ is coordinate $n$ of draw $m$) and form the sample average $\hat{\mu}_M = \frac{1}{M}\sum_{m=1}^M f(X^{(m)})$:
 
 * **Raw Monte Carlo (`:raw`):** draws $W_{n,m} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$; unbiased with variance $O(N^{-1} M^{-1})$ {cite}`Rust1997,glasserman2003monte`.
-* **Antithetic variates (`:antithetic`, $2 \mid M$):** draws $Z \in \mathbb{R}^{N \times (M/2)}$ with i.i.d. $\mathcal{N}(0, 1)$ entries and pairs $W = [Z \;\; -Z]$; unbiased, cancels all odd coordinate sample moments identically (exact for linear $f(X)$ even at $M = 2$), and lowers constants while keeping $O(N^{-1} M^{-1})$ variance on general nonlinear $f$ ({cite}`hammersley1956new`; {cite}`glasserman2003monte`, Section 4.2).
-* **Stratified Rademacher (`:rademacher`, $2 \mid M$):** draws $Z \in \{-1, +1\}^{N \times (M/2)}$ uniformly and pairs $W = [Z \;\; -Z]$; fixes coordinate sample moments 1–3 identically ($W_{n,m}^2 \equiv 1$), cutting variance on smooth $1/N$-scaled functions to $O(N^{-2} M^{-1})$ while adding bias from fourth-moment mismatch ($1 \neq 3$) and discrete support ({cite}`hutchinson1990stochastic`, Proposition 1; {cite}`stroud1971approximate`; {cite}`vershynin2018high`, Theorem 6.2.1).
-* **Stratified 3-point Gauss–Hermite (`:hermite3`, $6 \mid M$):** partitions $M$ into $S = M/6$ six-draw blocks over $\{-\sqrt{3}, 0, +\sqrt{3}\}$ with weights $\{1/6, 2/3, 1/6\}$, assigning every coordinate one $+\sqrt{3}$, one $-\sqrt{3}$, and four $0$s per block by placing a random $\pm\sqrt{3}$ in one of 3 slots in $Z$ and pairing $W = [Z \;\; -Z]$. This fixes coordinate sample moments 1–5 identically to $(0, 1, 0, 3, 0)$, achieving $O(N^{-2} M^{-1})$ variance and eliminating fourth-moment bias on smooth functions, though bias persists on non-smooth functions ({cite}`duersch2024projective`, Theorem 3.1; {cite}`golub1969calculation,Judd1998,mckay1979comparison`).
+* **Antithetic variates (`:antithetic`, $2 \mid M$):** draws $Z \in \mathbb{R}^{N \times (M/2)}$ with i.i.d. $\mathcal{N}(0, 1)$ entries and pairs $W = [Z \;\; -Z]$; unbiased, cancels all odd coordinate sample moments identically (exact for linear $f(X)$ even at $M = 2$), and keeps $O(N^{-1} M^{-1})$ variance on general nonlinear $f$ ({cite}`hammersley1956new`; {cite}`glasserman2003monte`, Section 4.2).
+* **Stratified Rademacher (`:rademacher`, $2 \mid M$):** draws $Z \in \{-1, +1\}^{N \times (M/2)}$ uniformly and pairs $W = [Z \;\; -Z]$; fixes coordinate sample moments 1–3 identically ($W_{n,m}^2 \equiv 1$), while adding bias from fourth-moment mismatch ($1 \neq 3$) and discrete support ({cite}`hutchinson1990stochastic`, Proposition 1; {cite}`stroud1971approximate`).
+* **Stratified 3-point Gauss–Hermite (`:hermite3`, $6 \mid M$):** partitions $M$ into $S = M/6$ six-draw blocks over $\{-\sqrt{3}, 0, +\sqrt{3}\}$ with weights $\{1/6, 2/3, 1/6\}$, assigning every coordinate one $+\sqrt{3}$, one $-\sqrt{3}$, and four $0$s per block by placing a random $\pm\sqrt{3}$ in one of 3 slots in $Z$ and pairing $W = [Z \;\; -Z]$. This fixes coordinate sample moments 1–5 identically to $(0, 1, 0, 3, 0)$, eliminating fourth-moment bias, though bias persists when $f$ is not a low-order polynomial in each coordinate ({cite}`duersch2024projective`, Theorem 3.1; {cite}`golub1969calculation,Judd1998,mckay1979comparison`).
 
 Coordinatewise stratification across draws is essential for the $O(N^{-2} M^{-1})$ variance rate.
 Unpaired i.i.d. Rademacher draws leave coordinate sample means $\frac{1}{M}\sum_{m=1}^M W_{n,m}$ random, while i.i.d. draws from $\{-\sqrt{3}, 0, +\sqrt{3}\}$ with probabilities $\{1/6, 2/3, 1/6\}$ (even paired as $[Z \;\; -Z]$) leave the count of zeros per coordinate random so $\frac{1}{M}\sum_{m=1}^M W_{n,m}^2$ fluctuates.
 Both unstratified variants revert to $O(N^{-1} M^{-1})$ variance while still incurring discrete-support bias.
 
 ```{code-cell} julia
-using Random
-
 function draw_samples(N, M, scheme = :raw)
     if scheme == :raw
         return randn(N, M)
     elseif scheme == :antithetic
-        @assert iseven(M)
         Z = randn(N, M ÷ 2)
         return [Z -Z]
     elseif scheme == :rademacher
-        @assert iseven(M)
         Z = rand((-1.0, 1.0), N, M ÷ 2)
         return [Z -Z]
     elseif scheme == :hermite3
-        @assert M % 6 == 0
         S = M ÷ 6
         Z = zeros(N, 3 * S)
         for s in 1:S, n in 1:N
@@ -300,7 +293,6 @@ schemes = (:raw, :antithetic, :rademacher, :hermite3)
 
 M_base = 500_000
 M_chunk = 10_000
-@assert M_base % M_chunk == 0
 n_chunks = M_base ÷ M_chunk
 base_norm = zeros(length(Ns))
 base_gm = zeros(length(Ns))
@@ -368,6 +360,7 @@ plot(p1, p2, p3, p4; layout = (2, 2), size = (920, 680))
 ```
 
 Both `:rademacher` and stratified `:hermite3` cut variance from $O(1/N)$ to $O(1/N^2)$; on the smooth shifted norm `:hermite3` also slashes `:rademacher`'s $O(1/N)$ fourth-moment bias, whereas on the kinked generalized mean both discrete schemes retain a persistent $O(1)$ bias.
+The biases shown for the unbiased `:raw` and `:antithetic` schemes, and for `:hermite3` on the shifted norm, are mostly simulation noise.
 
 Next we fix $N = 256$ and vary sample size $M$ (using multiples of $6$ for `:hermite3`):
 
@@ -404,7 +397,7 @@ plot!(q4, Ms_all, 1.6 * res_M[1][1].rmse_gm .* sqrt.(Ms_all[1] ./ Ms_all);
 plot(q1, q2, q3, q4; layout = (2, 2), size = (920, 680))
 ```
 
-All four schemes reduce variance at $O(1/M)$, but in RMSE the biased discrete schemes plateau at their bias floor—most starkly on the kinked generalized mean—while unbiased `:antithetic` and `:raw` continue converging at $O(1/\sqrt{M})$.
+All four schemes reduce variance at $O(1/M)$, but in RMSE the biased discrete schemes eventually plateau at their bias floor—most starkly on the kinked generalized mean—while unbiased `:antithetic` and `:raw` continue converging at $O(1/\sqrt{M})$.
 
 ```{code-cell} julia
 ---
@@ -529,7 +522,7 @@ plot(r1, r2; layout = (1, 2), size = (920, 400),
      left_margin = 4Plots.mm, bottom_margin = 4Plots.mm)
 ```
 
-Near the binding floor (low $x$ in the left panel), the kink degrades polynomial quadrature so `GH-3`, `GH-5`, and `GH-7` cluster near $10^{-3}$–$10^{-2}$ alongside `Antithetic MC`; once $x$ moves away from the kink—or when the floor is relaxed ($c_0 = 0$)—`GH-5` beats $24$-draw Monte Carlo by $4$–$5$ orders of magnitude at virtually the same evaluation count.
+Near the binding floor (low $x$ in the left panel), the kink degrades polynomial quadrature so `GH-3`, `GH-5`, and `GH-7` cluster near $10^{-3}$–$10^{-2}$ alongside `Antithetic MC`; once $x$ is well away from the kink—or when the floor is relaxed ($c_0 = 0$)—`GH-5` beats $24$-draw Monte Carlo by $4$–$5$ orders of magnitude at virtually the same evaluation count.
 
 ```{code-cell} julia
 ---
@@ -560,10 +553,7 @@ Let's start with the univariate case.
 We begin by creating some data points, using a sine function
 
 ```{code-cell} julia
-using Interpolations
-using Plots
-
-x = -7:7 # x points, coase grid
+x = -7:7 # x points, coarse grid
 y = sin.(x) # corresponding y points
 
 xf = -7:0.1:7        # fine grid
@@ -574,8 +564,8 @@ scatter!(x, y, label = "sampled data", markersize = 4)
 To implement linear and cubic [spline](https://en.wikipedia.org/wiki/Spline_%28mathematics%29) interpolation
 
 ```{code-cell} julia
-li = LinearInterpolation(x, y)
-li_spline = CubicSplineInterpolation(x, y)
+li = linear_interpolation(x, y)
+li_spline = cubic_spline_interpolation(x, y)
 
 @show li(0.3) # evaluate at a single point
 
@@ -586,8 +576,8 @@ plot!(xf, li_spline.(xf), label = "spline")
 
 ### Univariate with Irregular Grid
 
-In the above, the `LinearInterpolation` function uses a specialized function
-for regular grids since `x` is a `Range` type.
+In the above, the `linear_interpolation` function uses a specialized function
+for regular grids since `x` is an `AbstractRange`.
 
 For an arbitrary, irregular grid
 
@@ -595,7 +585,7 @@ For an arbitrary, irregular grid
 x = log.(range(1, exp(4), length = 10)) .+ 1  # uneven grid
 y = log.(x) # corresponding y points
 
-interp = LinearInterpolation(x, y)
+interp = linear_interpolation(x, y)
 
 xf = log.(range(1, exp(4), length = 100)) .+ 1 # finer grid
 
@@ -603,7 +593,7 @@ plot(xf, interp.(xf), label = "linear")
 scatter!(x, y, label = "sampled data", markersize = 4, size = (800, 400))
 ```
 
-At this point, `Interpolations.jl` does not have support for cubic splines with irregular grids, but there are plenty of other packages that do (e.g. [Dierckx.jl](https://github.com/kbarbary/Dierckx.jl)  and [GridInterpolations.jl](https://github.com/sisl/GridInterpolations.jl)).
+At this point, `Interpolations.jl` does not have support for cubic splines with irregular grids, but there are other packages that do (e.g. [Dierckx.jl](https://github.com/kbarbary/Dierckx.jl)).
 
 ### Multivariate Interpolation
 
@@ -616,17 +606,17 @@ ys = 2:0.1:5
 A = [f(x, y) for x in xs, y in ys]
 
 # linear interpolation
-interp_linear = LinearInterpolation((xs, ys), A)
+interp_linear = linear_interpolation((xs, ys), A)
 @show interp_linear(3, 2) # exactly log(3 + 2)
 @show interp_linear(3.1, 2.1) # approximately log(3.1 + 2.1)
 
 # cubic spline interpolation
-interp_cubic = CubicSplineInterpolation((xs, ys), A)
+interp_cubic = cubic_spline_interpolation((xs, ys), A)
 @show interp_cubic(3, 2) # exactly log(3 + 2)
 @show interp_cubic(3.1, 2.1) # approximately log(3.1 + 2.1);
 ```
 
-See [Interpolations.jl documentation](https://github.com/JuliaMath/Interpolations.jl#convenience-notation) for more details on options and settings.
+See [Interpolations.jl documentation](https://juliamath.github.io/Interpolations.jl/stable/convenience-construction/) for more details on options and settings.
 
 
 ## Discretization of Stochastic Processes
@@ -672,7 +662,7 @@ $$
 d = \frac{z_N - z_1}{N-1}
 $$
 
-We associate each state $z_j$ with the interval $[z_j - d/2, z_j + d/2]$. To construct the transition matrix $P$, we calculate the probability of moving from $z_n$ to the interval associated with $z_j$.
+We associate each interior state $z_j$ with the interval $[z_j - d/2, z_j + d/2]$, and the two end states with the remaining tails. To construct the transition matrix $P$, we calculate the probability of moving from $z_n$ to the interval associated with $z_j$.
 
 Let $F$ be the CDF of the standard normal distribution.
 
@@ -702,7 +692,6 @@ The following code implements this procedure using Julia's vectorization syntax.
 
 ```{code-cell} julia
 function tauchen(N, rho, sigma, mu, m = 3)
-    @assert abs(rho) < 1
     mu_X = mu / (1 - rho)
     sigma_X = sigma / sqrt(1 - rho^2)
 
@@ -745,13 +734,19 @@ end
 ---
 tags: [remove-cell]
 ---
-using Test, QuantEcon
-@testset "Tauchen vs QuantEcon" begin
-    mc_qe = QuantEcon.tauchen(N, rho, sigma, mu)
-    P_qe = mc_qe.p
-    x_qe = mc_qe.state_values
-    @test maximum(abs.(P - P_qe)) < 1e-10
-    @test maximum(abs.(x - x_qe)) < 1e-10
+@testset "Tauchen" begin
+    @test x ≈ [1.3117527983883148, 1.6558763991941576, 2.0,
+               2.344123600805843, 2.688247201611686]
+    @test sum(P, dims = 2) ≈ ones(N)
+    # interval probabilities evaluated directly on the grid for X
+    d = x[2] - x[1]
+    F(j, n, s) = cdf(Normal(mu + rho * x[n], sigma), x[j] + s * d / 2)
+    @test P ≈ [j == 1 ? F(1, n, 1) : j == N ? 1 - F(N, n, -1) : F(j, n, 1) - F(j, n, -1)
+               for n in 1:N, j in 1:N]
+    @test P[1, 1] ≈ 0.8490507777857362
+    @test P[2, 3] ≈ 0.08433358344204878
+    @test P[4, 5] ≈ 0.019473727871012647
+    @test P[5, 3] ≈ 3.845555586358665e-6
     @test P[3, 3] ≈ 0.914679835764538  # canary: central transition probability
 end
 ```
@@ -775,8 +770,6 @@ heatmap(x, x, P,
 ```
 
 Note that the transition matrix is highly concentrated close to the diagonal.
-
-The exception are those close to the first and last rows, which are at the boundaries of the truncated state space.
 
 Below we see that the majority of the transition probabilities are close to zero.
 

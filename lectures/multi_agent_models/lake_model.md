@@ -102,7 +102,7 @@ Of the mass of workers $E_t$ who are employed at date $t$,
 * $(1-d)E_t$ will remain in the labor force
 * of these, $(1-\alpha)(1-d)E_t$ will remain employed
 
-Of the mass of workers $U_t$ workers who are currently unemployed,
+Of the mass of workers $U_t$ who are currently unemployed,
 
 * $(1-d)U_t$ will remain in the labor force
 * of these, $(1-d) \lambda U_t$ will become employed
@@ -197,7 +197,7 @@ Here's the code:
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Distributions
+using LinearAlgebra, Distributions
 using NonlinearSolve, Random
 using SciMLBase: successful_retcode
 using Plots
@@ -332,7 +332,7 @@ there exists an $\bar x$  such that
 
 This equation tells us that a steady state level $\bar x$ is an  eigenvector of $\hat A$ associated with a unit eigenvalue.
 
-We also have $x_t \to \bar x$ as $t \to \infty$ provided that the remaining eigenvalue of $\hat A$ has modulus less that 1.
+We also have $x_t \to \bar x$ as $t \to \infty$ provided that the remaining eigenvalue of $\hat A$ has modulus less than 1.
 
 This is the case for our default parameters:
 
@@ -450,7 +450,7 @@ $$
 
 (As usual, $\mathbb 1\{Q\} = 1$ if statement $Q$ is true and 0 otherwise)
 
-These are the fraction of time a worker spends unemployed and employed, respectively, up until period $T$.
+These are the fractions of time a worker spends unemployed and employed, respectively, up until period $T$.
 
 If $\alpha \in (0, 1)$ and $\lambda \in (0, 1)$, then $P$ is {ref}`ergodic <ergodicity>`, and hence we have
 
@@ -627,7 +627,7 @@ The wage offer distribution will be a discretized version of the lognormal distr
 
 We take a period to be a month.
 
-We set $b$ and $d$ to match monthly [birth](https://www.cdc.gov/nchs/fastats/births.htm) and [death rates](https://www.cdc.gov/nchs/fastats/deaths.htm), respectively, in the U.S. population
+We set $b$ and $d$ to match annual [birth](https://www.cdc.gov/nchs/fastats/births.htm) and [death rates](https://www.cdc.gov/nchs/fastats/deaths.htm), respectively, in the U.S. population
 
 * $b = 0.0124$
 * $d = 0.00822$
@@ -658,7 +658,6 @@ function solve_mccall_model(mcm; U_iv = 1.0, V_iv = ones(length(mcm.w)),
                             maxiters = 500)
     (; alpha, beta, c, gamma, w, u, w_probs) = mcm
 
-    @assert c > 0.0
     feasible = w .> 0.0
     if !any(feasible)
         return (; V = fill(-Inf, length(w)), U = u(c) / (1 - beta),

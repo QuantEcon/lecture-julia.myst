@@ -132,7 +132,7 @@ $$
 c_t + \pi_{t+1} p_t \leq \pi_t y_t + \pi_t p_t
 $$
 
-along with $c_t \geq 0$ and $0 \leq \pi_t \leq 1$ at each $t$.
+along with $c_t \geq 0$ and $0 \leq \pi_t \leq \bar \pi$ at each $t$, for some $\bar \pi > 1$.
 
 The decision to hold share $\pi_t$ is actually made at time $t-1$.
 
@@ -367,7 +367,7 @@ on the left hand side gives {eq}`ltbc` with $\alpha := \beta$.
 ```{index} single: Lucas Model; Computation
 ```
 
-The preceding discussion tells that we can compute $f^*$ by picking any arbitrary $f \in cb\mathbb{R}_+$ and then iterating with $T$.
+The preceding discussion tells us that we can compute $f^*$ by picking any arbitrary $f \in cb\mathbb{R}_+$ and then iterating with $T$.
 
 The equilibrium price function $p^*$ can then be recovered by $p^*(y) = f^*(y) / u'(y)$.
 
@@ -383,7 +383,6 @@ Some code to implement the iterative computational procedure can be found below:
 tags: [remove-cell]
 ---
 using Test
-using Plots
 ```
 
 ```{code-cell} julia
@@ -391,19 +390,19 @@ using Plots
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "Interpolations", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Random
+using Statistics, Random
 using Distributions, Interpolations, LaTeXStrings, Plots, NonlinearSolve
 using SciMLBase: successful_retcode
 
 ```
 
 ```{code-cell} julia
-function LucasTree(; gamma = 2.0,
-                   beta = 0.95,
-                   alpha = 0.9,
-                   sigma = 0.1,
-                   grid_size = 100,
-                   num_z = 500)
+function lucas_tree(; gamma = 2.0,
+                    beta = 0.95,
+                    alpha = 0.9,
+                    sigma = 0.1,
+                    grid_size = 100,
+                    num_z = 500)
     phi = LogNormal(0.0, sigma)
     z = rand(phi, num_z)
 
@@ -425,7 +424,7 @@ end
 # approximate Lucas operator, which returns the updated function Tf on the grid
 function T(f, p)
     (; grid, alpha, beta, h, z) = p
-    Af = LinearInterpolation(grid, f; extrapolation_bc = Line())
+    Af = linear_interpolation(grid, f; extrapolation_bc = Line())
     # Using z for monte-carlo integration
     return [h[i] + beta * mean(Af.(grid[i]^alpha .* z))
             for i in eachindex(grid)]
@@ -446,7 +445,7 @@ Here is an example of usage
 ```{code-cell} julia
 Random.seed!(42) # For reproducible results.
 
-tree = LucasTree(; gamma = 2.0, beta = 0.95, alpha = 0.90, sigma = 0.1)
+tree = lucas_tree(; gamma = 2.0, beta = 0.95, alpha = 0.90, sigma = 0.1)
 price_vals = solve_lucas_model(tree);
 ```
 
@@ -455,11 +454,11 @@ price_vals = solve_lucas_model(tree);
 tags: [remove-cell]
 ---
 @testset begin
-    @test price_vals[57] ≈ 44.53930835369383
-    @test price_vals[78] ≈ 68.48080295548888
-    @test price_vals[13] ≈ 9.886241027004147
-    @test price_vals[1] ≈ 4.3962421840468 rtol = 1e-5   # canary: low-end price depends on full fixed-point iteration
-    @test price_vals[end] ≈ 98.37795548258525 rtol = 1e-5  # canary: high-end price depends on full fixed-point iteration
+    @test price_vals[57] ≈ 44.53930838829371
+    @test price_vals[78] ≈ 68.48080293840934
+    @test price_vals[13] ≈ 9.886241030271796
+    @test price_vals[1] ≈ 4.396242185733131 rtol = 1e-5   # canary: low-end price depends on full fixed-point iteration
+    @test price_vals[end] ≈ 98.37795540770354 rtol = 1e-5  # canary: high-end price depends on full fixed-point iteration
 end
 ```
 
@@ -500,16 +499,9 @@ Replicate {ref}`the figure <mass_lt_cb>` to show how discount factors affect pri
 ## Solutions
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
 plot()
 for beta in (0.95, 0.98)
-    tree = LucasTree(; beta)
+    tree = lucas_tree(; beta)
     grid = tree.grid
     price_vals = solve_lucas_model(tree)
     plot!(grid, price_vals, lw = 2, label = L"\beta = %$beta")
@@ -524,11 +516,11 @@ tags: [remove-cell]
 ---
 @testset begin # For the 0.98, since the other one is overwritten.
     Random.seed!(42)
-    price_vals = solve_lucas_model(LucasTree(beta = 0.98))
-    @test price_vals[20] ≈ 35.03700398163009
-    @test price_vals[57] ≈ 124.46814606174088
-    @test price_vals[1] ≈ 9.845325901007191 rtol = 1e-5   # canary: low-end price for beta=0.98
-    @test price_vals[end] ≈ 292.7460603755693 rtol = 1e-5  # canary: high-end price for beta=0.98
+    price_vals = solve_lucas_model(lucas_tree(; beta = 0.98))
+    @test price_vals[20] ≈ 35.037004022187844
+    @test price_vals[57] ≈ 124.46814627750875
+    @test price_vals[1] ≈ 9.845325904111979 rtol = 1e-5   # canary: low-end price for beta=0.98
+    @test price_vals[end] ≈ 292.74606095099864 rtol = 1e-5  # canary: high-end price for beta=0.98
 end
 ```
 

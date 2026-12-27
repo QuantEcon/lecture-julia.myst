@@ -143,8 +143,7 @@ then increase the number of agents.
 ---
 tags: [remove-cell]
 ---
-using Test, Random
-using LinearAlgebra, Plots, Statistics
+using Test
 ```
 
 ```{code-cell} julia
@@ -152,19 +151,12 @@ using LinearAlgebra, Plots, Statistics
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using Plots, LinearAlgebra, Statistics
+using Plots, LinearAlgebra, Random, Statistics
 
 ```
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
-Agent(; kind, location = rand(2)) = (; kind, location)
+schelling_agent(; kind, location = rand(2)) = (; kind, location)
 
 draw_location!(a) = a.location .= rand(2)
 
@@ -172,16 +164,11 @@ draw_location!(a) = a.location .= rand(2)
 get_distance(a, agent) = norm(a.location - agent.location)
 
 function is_happy(a)
-    distances = [(get_distance(a, agent), agent) for agent in agents]
+    distances = [(get_distance(a, agent), agent)
+                 for agent in agents if agent !== a]
     sort!(distances)
     neighbors = [agent for (d, agent) in distances[1:neighborhood_size]]
     share = mean(isequal(a.kind), other.kind for other in neighbors)
-
-    # can also do
-    # share = mean(isequal(a.kind),
-    #              first(agents[idx]) for idx in
-    #              partialsortperm(get_distance.(Ref(a), agents),
-    #                              1:neighborhood_size))
 
     return share >= preference
 end
@@ -223,8 +210,9 @@ neighborhood_size = 10 # Number of agents regarded as neighbors
 preference = 0.5 # Want their kind to make at least this share of the neighborhood
 
 # Create a list of agents
-agents = vcat([Agent(kind = 0) for i in 1:num_of_type_0],
-              [Agent(kind = 1) for i in 1:num_of_type_1])
+Random.seed!(42)
+agents = vcat([schelling_agent(; kind = 0) for i in 1:num_of_type_0],
+              [schelling_agent(; kind = 1) for i in 1:num_of_type_1])
 
 plot_array = Any[]
 
@@ -257,7 +245,7 @@ tags: [remove-cell]
 @test sum(agent.kind for agent in agents) == 250
 @test all(is_happy(a) for a in agents)  # all agents reach happiness
 @test length(plot_array) == 4  # simulation converges in 4 cycles
-@test agents[1].location ≈ [0.2320787147900396, 0.8628736413754278]  # canary: first agent final position
+@test agents[1].location ≈ [0.5187060065489837, 0.7476639843184882]  # canary: first agent final position
 @test agents[300].location ≈ [0.9556195633385127, 0.024356371098195773]  # canary: mid-sim agent final position
 ```
 

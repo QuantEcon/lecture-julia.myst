@@ -36,7 +36,7 @@ See {doc}`auto-differentiation <../more_julia/auto_differentiation>` for more on
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["BenchmarkTools", "DifferentiationInterface", "Enzyme", "FixedPointAcceleration", "ForwardDiff", "LinearSolve", "NonlinearSolve", "Optimization", "OptimizationNLopt", "OptimizationOptimJL", "SciMLBase", "StaticArrays"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, BenchmarkTools
+using LinearAlgebra, BenchmarkTools
 using DifferentiationInterface, LinearSolve, StaticArrays
 import Enzyme, ForwardDiff
 using FixedPointAcceleration, NonlinearSolve
@@ -230,13 +230,13 @@ In general, we suggest using this meta-package where possible as it provides a w
 
 Here we adapt examples directly from the [documentation](https://docs.sciml.ai/NonlinearSolve/stable/).
 
-First we can solve a system of equations as a closure over a constant `c`.
+First we can solve a system of equations with a function that uses a global variable `c`.
 
 ```{code-cell} julia
 c = 2.0
 f(u, p) = u .* u .- c # p ignored
 u0 = [1.0, 1.0]
-prob = NonlinearProblem(f, u0) # defaults to p = nothing
+prob = NonlinearProblem(f, u0)
 sol = solve(prob, NewtonRaphson())
 ```
 In this case, the `p` argument (which can hold parameters) is ignored, but needs to be present in SciML problems.
@@ -282,7 +282,7 @@ Benchmarking this version.
 @btime solve($prob, NewtonRaphson())
 ```
 
-This may or may not have better performance than the previous version which used the closure.
+This may or may not have better performance than the previous version which used the global variable.
 
 Regardless, it will still have many allocations, which can be a significant fraction of the runtime for problems small or large.
 
@@ -333,7 +333,7 @@ Next we can benchmark this version, where we can use a simpler non-allocating so
 @btime solve($prob, SimpleNewtonRaphson())
 ```
 
-Depending on your system, you may find this is 100 to 1000x faster than the original version using closures and allocations.
+Depending on your system, you may find this is 100 to 1000x faster than the original version using a global variable and allocations.
 
 ```{note}
 In principle it should be equivalent to use our previous `f` instead of `f_SA`, but depending on package and compiler versions it may not achieve the full 0 allocations.  Regardless, try the generic function first before porting over to a new function.  The `SimpleNewtonRaphson()` function is also specialized to avoid any internal allocations for small systems, but you will even see some benefits with `NewtonRaphson()`.
@@ -344,7 +344,7 @@ While it has some pre-built solvers, as we used above, it is primarily intended 
 
 For fixed-point problems $T(u, p) = u$, pass the residual $g(u, p) = T(u, p) - u$ to `NonlinearProblem`.  Using `T(u, p) - u` lets derivative-free quasi-Newton, fixed-point acceleration, and derivative-based solvers run on the exact same problem:
 
-* **`Broyden(; alpha = -1.0)`**: default derivative-free solver for small to medium fixed points (setting `alpha = -1.0` matches the negative diagonal of $J_{T-I}$ and makes the first step $u_1 = T(u_0)$).
+* **`Broyden(; alpha = -1.0)`**: default derivative-free solver for small to medium fixed points (setting `alpha = -1.0` makes the first step $u_1 = T(u_0)$).
 * **`FixedPointAccelerationJL(; m = 5)`** (from [FixedPointAcceleration.jl](https://github.com/s-baumann/FixedPointAcceleration.jl)): Anderson acceleration for large derivative-free grids; pass `algorithm = :Simple` for naive iteration $u_{k+1} = u_k + g(u_k, p)$.
 * **`NewtonRaphson()`** / **`NewtonRaphson(; linsolve = KrylovJL_GMRES())`**: derivative-based dense or matrix-free Newton-Krylov methods (via `LinearSolve.jl`) for differentiable operators, using `ForwardDiff.jl` (`AutoForwardDiff()`) by default unless another backend is passed via `autodiff` (such as `AutoEnzyme()` or `AutoFiniteDiff()`).
 

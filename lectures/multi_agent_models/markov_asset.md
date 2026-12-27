@@ -82,7 +82,7 @@ Our first scenario is risk-neutral pricing.
 Let $\beta = 1/(1+\rho)$ be an intertemporal discount factor, where
 $\rho$ is the rate at which agents discount the future.
 
-The basic risk-neutral asset pricing equation for pricing one unit of an ex-dividend asset is.
+The basic risk-neutral asset pricing equation for pricing one unit of an ex-dividend asset is
 
 (mass_pra)=
 ```{math}
@@ -192,7 +192,7 @@ $$
         \\
         & \quad \vdots
         \\
-        & = \beta (d + \beta d + \beta^2 d +  \cdots + \beta^{k-2} d + \beta^{k-1} p_{t+k})
+        & = \beta (d + \beta d + \beta^2 d +  \cdots + \beta^{k-1} d + \beta^{k-1} p_{t+k})
 \end{aligned}
 $$
 
@@ -276,7 +276,7 @@ You can think of
   current state
 * $g$ as a function that maps a given state $X_t$ into a growth
   factor $g_t = g(X_t)$ for the endowment
-* $\ln g_t = \ln (d_{t+1} / d_t)$ is the growth rate of dividends
+* $\ln g_{t+1} = \ln (d_{t+1} / d_t)$ is the growth rate of dividends
 
 (For a refresher on notation and theory for finite Markov chains see {doc}`this lecture <../introduction_dynamics/finite_markov>`)
 
@@ -291,7 +291,6 @@ The next figure shows a simulation, where
 tags: [remove-cell]
 ---
 using Test
-using Plots
 ```
 
 ```{code-cell} julia
@@ -299,7 +298,7 @@ using Plots
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "LaTeXStrings", "NonlinearSolve", "Plots", "SciMLBase"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Random
+using LinearAlgebra, Random
 using LaTeXStrings, Plots, NonlinearSolve
 using SciMLBase: successful_retcode
 using Distributions
@@ -334,13 +333,7 @@ end
 ```
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
+Random.seed!(42)
 n = 25
 (; P, x) = tauchen(n, 0.96, 0.25, 0.0)
 sim_length = 80
@@ -442,6 +435,7 @@ beta = 0.9
 (; P, x) = tauchen(n, 0.96, 0.02, 0.0)
 
 K = P .* exp.(x)'
+@assert maximum(abs, eigvals(K)) < 1 / beta # spectral radius condition
 
 v = (I - beta * K) \ (beta * K * ones(n, 1))
 
@@ -754,7 +748,7 @@ w(x, p_S)
 ```
 
 With $M(x, y) = P(x, y) g(y)^{-\gamma}$ and $w$ as the vector of
-values $(w(x_i), p_S)_{i = 1}^n$, we can express {eq}`FEoption0` as the nonlinear vector equation
+values $(w(x_i, p_S))_{i = 1}^n$, we can express {eq}`FEoption0` as the nonlinear vector equation
 
 ```{math}
 :label: FEoption
@@ -822,7 +816,7 @@ tags: [remove-cell]
 ---
 @testset begin
     @test p[17] ≈ 9.302197030956606
-    @test w[20] ≈ 0.4610168409491948
+    @test w[20] ≈ 0.46101684447152563
     @test sum(p) ≈ 670.2609839405653  # canary: sum across full 25-state consol price solution
 end
 ```
@@ -995,7 +989,7 @@ tags: [remove-cell]
 ---
 @testset begin
     @test consol_price(ap, 1.0)[1] ≈ 753.8710047641985
-    @test w[2] ≈ 176.83933430191294
+    @test w[2] ≈ 176.83933601332484
 end
 ```
 

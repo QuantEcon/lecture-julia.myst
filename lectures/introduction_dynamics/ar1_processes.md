@@ -45,7 +45,7 @@ partly because they help us understand important concepts.
 tags: [hide-output]
 ---
 using Pkg; pkgs = ["Distributions", "LaTeXStrings", "StatsPlots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
+using Statistics
 using Distributions, LaTeXStrings
 using Random, StatsPlots
 ```
@@ -160,8 +160,6 @@ v = 0.6
 Here's the sequence of distributions:
 
 ```{code-cell} julia
-using StatsPlots
-
 sim_length = 10
 x_grid = range(-5, 7, length = 120)
 
@@ -444,8 +442,6 @@ theoretical distribution.
 Here is one solution:
 
 ```{code-cell} julia
-using Random
-
 a = 0.9
 b = 0.1
 c = 0.5

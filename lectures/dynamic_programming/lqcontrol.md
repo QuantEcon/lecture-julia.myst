@@ -538,23 +538,62 @@ for $t = 0, \ldots, T-1$ attains the minimum of {eq}`lq_object` subject to our c
 
 ## Implementation
 
-We will use code from [lqcontrol.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/lqcontrol.jl)
-in [QuantEcon.jl](http://quantecon.org/quantecon-jl)
-to solve finite and infinite horizon linear quadratic control problems.
+We describe a model by a named tuple `lq = (; Q, R, A, B, C, beta)` and use two functions to solve and simulate finite horizon problems
 
-In the module, the various updating, simulation and fixed point methods  act on a type  called `LQ`, which includes
+* `finite_horizon_values` --- starts from $P_T = R_f$ and $d_T = 0$ and iterates backwards on {eq}`lq_pr`, {eq}`lq_dd` and {eq}`lq_oc`, returning $P_0$, $d_0$ and the policies $F_0, \ldots, F_{T-1}$
+* `compute_sequence` --- simulates the dynamics of $x_t, u_t, w_t$ in {eq}`lq_xud` given $x_0$ and a sequence of policies, assuming standard normal shocks
 
-* Instance data:
-    * The required parameters $Q, R, A, B$ and optional parameters $C, \beta, T, R_f, N$ specifying a given LQ model
-        * set $T$ and $R_f$ to `None` in the infinite horizon case
-        * set `C = None` (or zero) in the deterministic case
-    * the value function and policy data
-        * $d_t, P_t, F_t$ in the finite horizon case
-        * $d, P, F$ in the infinite horizon case
-* Methods:
-    * `update_values` --- shifts $d_t, P_t, F_t$ to their $t-1$ values via {eq}`lq_pr`, {eq}`lq_dd` and {eq}`lq_oc`
-    * `stationary_values` --- computes $P, d, F$ in the infinite horizon case
-    * `compute_sequence` ---- simulates the dynamics of $x_t, u_t, w_t$ given $x_0$ and assuming standard normal shocks
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+using Test
+```
+
+```{code-cell} julia
+---
+tags: [hide-output]
+---
+using Pkg; pkgs = ["LaTeXStrings", "MatrixEquations", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra, Random
+using LaTeXStrings, MatrixEquations, Plots, Plots.PlotMeasures
+```
+
+```{code-cell} julia
+function finite_horizon_values(lq, T, Rf)
+    (; Q, R, A, B, C, beta) = lq
+    P, d = Rf, 0.0
+    F = Vector{Matrix{Float64}}(undef, T)
+    for t in T:-1:1
+        # F[t] is the policy for date t - 1, P and d move from date t to t - 1
+        F[t] = (Q + beta * B' * P * B) \ (beta * B' * P * A)
+        d = beta * (d + tr(C' * P * C))
+        P = R - beta * A' * P * B * F[t] + beta * A' * P * A
+    end
+    return (; P, F, d)
+end
+
+function compute_sequence(lq, x0, F)
+    (; A, B, C) = lq
+    T = length(F)
+    xp = zeros(length(x0), T + 1)
+    up = zeros(size(B, 2), T)
+    wp = randn(size(C, 2), T + 1)
+    Cw = C * wp
+    xp[:, 1] = x0
+    for t in 1:T
+        up[:, t] = -F[t] * xp[:, t]
+        xp[:, t + 1] = (A - B * F[t]) * xp[:, t] + Cw[:, t + 1]
+    end
+    return (; xp, up, wp)
+end
+```
+
+For the {ref}`infinite horizon case <lq_ih>` discussed below, `ared` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) solves the discrete algebraic Riccati equation {eq}`lq_pr_ih` with $N = 0$.
+
+Scaling $A$ and $B$ by $\sqrt{\beta}$ gives the discounted problem, so `P, _, F = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)` returns $P$ and the policy $F$ in {eq}`lq_oc_ih`.
+
+Note that `ared` takes the control weight $Q$ before the state weight $R$.
 
 (lq_mfpa)=
 ### An Application
@@ -628,24 +667,6 @@ The following figure was computed using $r = 0.05, \beta = 1 / (1 + r), \bar c =
 
 The shocks $\{w_t\}$ were taken to be iid and standard normal.
 
-
-```{code-cell} julia
----
-tags: [remove-cell]
----
-using Test
-```
-
-```{code-cell} julia
----
-tags: [hide-output]
----
-using Pkg; pkgs = ["LaTeXStrings", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics, Random
-using LaTeXStrings, Plots, Plots.PlotMeasures, QuantEcon
-
-```
-
 ```{code-cell} julia
 Random.seed!(42);
 ```
@@ -670,9 +691,10 @@ B = [-1.0, 0]
 C = [sigma, 0]
 
 # compute solutions and simulate
-lq = QuantEcon.LQ(Q, R, A, B, C; bet = beta, capT = T, rf = Rf)
+lq = (; Q, R, A, B, C, beta)
+(; F) = finite_horizon_values(lq, T, Rf)
 x0 = [0.0, 1]
-xp, up, wp = compute_sequence(lq, x0)
+xp, up, wp = compute_sequence(lq, x0, F)
 
 # convert back to assets, consumption and income
 assets = vec(xp[1, :]) # a_t
@@ -683,7 +705,7 @@ income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
-         xaxis = "Time", layout = (2, 1),
+         xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
          bottom_margin = 20mm, size = (600, 600))
 ```
 
@@ -692,10 +714,11 @@ p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
 tags: [remove-cell]
 ---
 @testset "First Plots Tests" begin
-    @test income[3] ≈ 0.9805467249172237 # test determinism and intermediate calculations
+    @test income[3] ≈ 0.9221868996688949 # test determinism and intermediate calculations
     @test up[4] ≈ -1.0053910031945128 # test downstream invariance
     @test assets[end] ≈ 0.24141396102800722 # canary: terminal assets depend on full path
     @test c[1] ≈ 1.0000000065749655 # canary: initial consumption from LQ policy
+    @test finite_horizon_values(lq, T, Rf).d ≈ 6956.131943243505
 end
 ```
 
@@ -711,7 +734,7 @@ The second panel in the figure shows that the time path of assets $a_t$ is
 closely correlated with cumulative unanticipated income, where the latter is defined as
 
 $$
-z_t := \sum_{j=0}^t \sigma w_t
+z_t := \sum_{j=0}^t \sigma w_{j+1}
 $$
 
 A key message is that unanticipated windfall gains are saved rather
@@ -735,9 +758,10 @@ Random.seed!(42);
 tags: [output_scroll]
 ---
 # compute solutions and simulate
-lq = QuantEcon.LQ(Q, R, A, B, C; bet = 0.96, capT = T, rf = Rf)
+lq = (; Q, R, A, B, C, beta = 0.96)
+(; F) = finite_horizon_values(lq, T, Rf)
 x0 = [0.0, 1]
-xp, up, wp = compute_sequence(lq, x0)
+xp, up, wp = compute_sequence(lq, x0, F)
 
 # convert back to assets, consumption and income
 assets = vec(xp[1, :]) # a_t
@@ -748,7 +772,7 @@ income = vec(sigma * wp[1, 2:end] .+ mu) # y_t
 p = plot([assets, c, zeros(T + 1), income, cumsum(income .- mu)],
          lab = ["assets" "consumption" "" "non-financial income" "cumulative unanticipated income"],
          color = [:blue :green :black :orange :red],
-         xaxis = "Time", layout = (2, 1),
+         xaxis = "Time", layout = (2, 1), subplot = [2 1 2 1 2],
          bottom_margin = 20mm, size = (600, 600))
 ```
 
@@ -765,7 +789,7 @@ Let's now consider a number of standard extensions to the LQ problem treated abo
 
 In some settings it can be desirable to allow $A, B, C, R$ and $Q$ to depend on $t$.
 
-For the sake of simplicity, we've chosen not to treat this extension in our implementation given below.
+For the sake of simplicity, we've chosen not to treat this extension in our implementation given above.
 
 However, the loss of generality is not as large as you might first imagine.
 
@@ -1023,7 +1047,7 @@ q & 0 & 0 & 0 \\
 ```
 
 The next figure shows a simulation of consumption and assets computed using
-the `compute_sequence` method of `lqcontrol.jl` with initial assets set to zero.
+the `compute_sequence` function with initial assets set to zero.
 
 (solution_lqc_ex1_fig)=
 ```{figure} /_static/figures/solution_lqc_ex1.png
@@ -1056,7 +1080,7 @@ by
 
 y_t =
 \begin{cases}
-p(t) + \sigma w_{t+1} & \quad \text{if } t \leq K  \\
+p(t) + \sigma w_{t+1} & \quad \text{if } t < K  \\
 s                     & \quad \text{otherwise }  \\
 \end{cases}
 ```
@@ -1324,14 +1348,15 @@ B = [-1.0, 0.0, 0.0, 0.0]
 C = [sigma, 0.0, 0.0, 0.0]
 
 # compute solutions and simulate
-lq = QuantEcon.LQ(Q, R, A, B, C; bet = beta, capT = T, rf = Rf)
+lq = (; Q, R, A, B, C, beta)
+(; F) = finite_horizon_values(lq, T, Rf)
 x0 = [0.0, 1, 0, 0]
-xp, up, wp = compute_sequence(lq, x0)
+xp, up, wp = compute_sequence(lq, x0, F)
 
 # convert results back to assets, consumption and income
 ap = vec(xp[1, 1:end]) # assets
 c = vec(up .+ c_bar) # consumption
-time = 1:T
+time = 0:(T - 1)
 income = sigma * vec(wp[1, 2:end]) + m1 * time + m2 * time .^ 2 # income
 
 # plot results
@@ -1342,6 +1367,16 @@ p1 = plot(Vector[income, ap, c, zeros(T + 1)],
           bottom_margin = 20mm, size = (600, 600))
 ```
 
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Exercise 1 Tests" begin
+    @test ap[2:end] ≈ (1 + r) * ap[1:(end - 1)] - c + income # budget constraint
+    @test ap[25] ≈ -5.730863537904958 # canary: mid-life assets
+    @test c[end] ≈ 1.29424473692342 # canary: final consumption
+end
+```
 
 ### Exercise 2
 
@@ -1376,19 +1411,10 @@ A = [1+r s-c_bar 0 0;
 B = [-1.0, 0, 0, 0]
 C = zeros(4)
 
-# initialize LQ instance for retired agent
-lq_retired = QuantEcon.LQ(Q, R, A, B, C; bet = beta, capT = T - K, rf = Rf)
-
-# since update_values!() changes its argument in place, we need another identical instance
-# just to get the correct value function
-lq_retired_proxy = QuantEcon.LQ(Q, R, A, B, C; bet = beta, capT = T - K,
-                                rf = Rf)
-
 # iterate back to start of retirement, record final value function
-for i in 1:(T - K)
-    update_values!(lq_retired_proxy)
-end
-Rf2 = lq_retired_proxy.P
+lq_retired = (; Q, R, A, B, C, beta)
+retired = finite_horizon_values(lq_retired, T - K, Rf)
+Rf2 = retired.P
 
 # formulate LQ problem 2 (working life)
 Q = 1.0
@@ -1400,15 +1426,16 @@ A = [1+r -c_bar m1 m2;
 B = [-1.0, 0, 0, 0]
 C = [sigma, 0, 0, 0]
 
-# set up working life LQ instance with terminal Rf from lq_retired
-lq_working = QuantEcon.LQ(Q, R, A, B, C; bet = beta, capT = K, rf = Rf2)
+# solve the working life problem with terminal Rf from lq_retired
+lq_working = (; Q, R, A, B, C, beta)
+working = finite_horizon_values(lq_working, K, Rf2)
 
 # simulate working state / control paths
 x0 = [0.0, 1, 0, 0]
-xp_w, up_w, wp_w = compute_sequence(lq_working, x0)
+xp_w, up_w, wp_w = compute_sequence(lq_working, x0, working.F)
 
 # simulate retirement paths (note the initial condition)
-xp_r, up_r, wp_r = compute_sequence(lq_retired, xp_w[:, end])
+xp_r, up_r, wp_r = compute_sequence(lq_retired, xp_w[:, end], retired.F)
 
 # convert results back to assets, consumption and income
 xp = [xp_w xp_r[:, 2:end]]
@@ -1417,7 +1444,7 @@ assets = vec(xp[1, :]) # assets
 up = [up_w up_r]
 c = vec(up .+ c_bar) # consumption
 
-time = 1:K
+time = 0:(K - 1)
 income_w = sigma * vec(wp_w[1, 2:(K + 1)]) + m1 .* time + m2 .* time .^ 2 # income
 income_r = ones(T - K) * s
 income = [income_w; income_r]
@@ -1428,6 +1455,18 @@ p2 = plot([income, assets, c, zeros(T + 1)],
           color = [:orange :blue :green :black],
           xaxis = "Time", layout = (2, 1),
           bottom_margin = 20mm, size = (600, 600))
+```
+
+```{code-cell} julia
+---
+tags: [remove-cell]
+---
+@testset "Exercise 2 Tests" begin
+    @test assets[2:end] ≈ (1 + r) * assets[1:(end - 1)] - c + income # budget constraint
+    @test Rf2[1, 1] ≈ 0.0842544490026082 # canary: value function at retirement
+    @test assets[K + 1] ≈ 12.665462575933724 # canary: assets at retirement
+    @test c[end] ≈ 2.016315784193845
+end
 ```
 
 ### Exercise 3
@@ -1459,8 +1498,8 @@ function, which we repeat here for convenience:
 $$
 \min
 \mathbb E \,
-\left\{
     \sum_{t=0}^{\infty} \beta^t
+\left\{
     a_1 ( q_t - \bar q_t)^2 + \gamma u_t^2
 \right\}
 $$
@@ -1494,11 +1533,13 @@ A = [rho 0 m0*(1 - rho); 0 1 0; 0 0 1]
 B = [0.0, 1, 0]
 C = [m1 * sigma, 0, 0]
 
-lq = QuantEcon.LQ(Q, R, A, B, C; bet = beta)
+# solve for the stationary policy
+P, _, F = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 
 # simulate state / control paths
+lq = (; Q, R, A, B, C, beta)
 x0 = [m0, 2, 1]
-xp, up, wp = compute_sequence(lq, x0, 150)
+xp, up, wp = compute_sequence(lq, x0, fill(F, 150))
 q̄ = vec(xp[1, :])
 q = vec(xp[2, :])
 
@@ -1515,12 +1556,11 @@ p3 = plot(eachindex(q), [q̄ q],
 ---
 tags: [remove-cell]
 ---
-P_inf, F_inf, d_inf = stationary_values(lq)
 @testset "Monopolist Tests" begin
     @test xp[20] ≈ 3.042478574488359
     @test q̄[25] ≈ 3.4037395663905183
-    @test P_inf[1, 1] ≈ 0.8516135671263027 # canary: deterministic Riccati solution
-    @test F_inf[2] ≈ 0.48286167035535027 # canary: deterministic policy coefficient
+    @test P[1, 1] ≈ 0.8516135671263027 # canary: deterministic Riccati solution
+    @test F[2] ≈ 0.48286167035535027 # canary: deterministic policy coefficient
 end
 ```
 

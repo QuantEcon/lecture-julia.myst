@@ -33,8 +33,8 @@ This lecture describes two types of consumption-smoothing  and tax-smoothing mod
 
 * One is in the **complete markets** tradition of Lucas and Stokey {cite}`LucasStokey1983`.
 * The other is in the **incomplete markets** tradition  of Hall {cite}`Hall1978` and Barro {cite}`Barro1979`.
-* Complete markets* allow a consumer or government to buy or sell claims contingent on all possible states of the world.
-* Incomplete markets* allow a consumer or government to buy or sell only a limited set of securities, often only a single risk-free security.
+* *Complete markets* allow a consumer or government to buy or sell claims contingent on all possible states of the world.
+* *Incomplete markets* allow a consumer or government to buy or sell only a limited set of securities, often only a single risk-free security.
 
 Hall {cite}`Hall1978` and Barro {cite}`Barro1979` both assumed that the only asset that can be traded is a risk-free one period bond.
 
@@ -245,7 +245,7 @@ b_{t+1}(\bar s_j \,|\, s_t = \bar s_i) = b(\bar s_j) ,
         \quad i=1,2; \;\; j= 1,2
 ```
 
-so that the amount borrowed today turns out to depend only on *tomorrow's* Markov state. (Why is this is a plausible guess?).
+so that the amount borrowed today turns out to depend only on *tomorrow's* Markov state. (Why is this a plausible guess?).
 
 To determine $\bar c$, we shall pursue the implications of the consumer's budget constraints in each Markov state today and  our guess {eq}`eq_guess` about the consumer's debt level choices.
 
@@ -355,19 +355,19 @@ using Test
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Distributions", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using Pkg; pkgs = ["Distributions", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
 using LinearAlgebra, Statistics
-using Random, QuantEcon
+using Random
 using Distributions
 using Plots
 ```
 
 ```{code-cell} julia
-function ConsumptionProblem(beta = 0.96,
-                            y = [2.0, 1.5],
-                            b0 = 3.0,
-                            P = [0.8 0.2
-                                 0.4 0.6])
+function consumption_problem(beta = 0.96,
+                             y = [2.0, 1.5],
+                             b0 = 3.0,
+                             P = [0.8 0.2
+                                  0.4 0.6])
     return (; beta, y, b0, P)
 end
 
@@ -378,10 +378,10 @@ function consumption_complete(cp)
     b1 = b0                                 # b1 is known to be equal to b0
     Q = beta * P                               # assumed price system
 
-    # Using equation (7) calculate b2
+    # Using equation (8) calculate b2
     b2 = (y2 - y1 - (Q[1, 1] - Q[2, 1] - 1) * b1) / (Q[1, 2] + 1 - Q[2, 2])
 
-    # Using equation (5) calculate c_bar
+    # Using equation (6) calculate c_bar
     c_bar = y1 - b0 + ([b1 b2] * Q[1, :])[1]
 
     return c_bar, b1, b2
@@ -409,13 +409,13 @@ function consumption_incomplete(cp; N_simul = 150)
     y = y
     v = inv(I - beta * P) * y
 
-  s_path = vec(simulate_markov_chain(P, [1], N_simul))[2:end]
+  s_path = vec(simulate_markov_chain(P, [1], N_simul - 1))
 
     # store consumption and debt path
     b_path, c_path = ones(N_simul + 1), ones(N_simul)
     b_path[1] = b0
 
-    # optimal decisions from (12) and (13)
+    # optimal decisions from (13) and (14)
     db = ((1 - beta) * v - y) / beta
 
     for (i, s) in enumerate(s_path)
@@ -430,7 +430,7 @@ end
 Let's test by checking that $\bar c$ and $b_2$ satisfy the budget constraint
 
 ```{code-cell} julia
-cp = ConsumptionProblem()
+cp = consumption_problem()
 c_bar, b1, b2 = consumption_complete(cp)
 debt_complete = [b1, b2]
 isapprox((c_bar + b2 - cp.y[2] - debt_complete' * (cp.beta * cp.P)[2, :])[1], 0)
@@ -468,7 +468,7 @@ c_t + b_t = y_t + \beta b_{t+1}, \quad t \geq 0
 $$
 
 where $\beta$ is the price at time $t$ of a risk-free claim
-on one unit of time consumption at time $t+1$.
+on one unit of consumption at time $t+1$.
 
 First-order conditions for the consumer's  problem are
 
@@ -589,14 +589,14 @@ markets model
 The code above also contains a function called consumption_incomplete() that uses {eq}`cs_12` and {eq}`cs_13` to
 
 * simulate paths of $y_t, c_t, b_{t+1}$
-* plot these against values of of $\bar c, b(s_1), b(s_2)$ found in a corresponding  complete markets economy
+* plot these against values of $\bar c, b(s_1), b(s_2)$ found in a corresponding  complete markets economy
 
 Let's try this, using the same parameters in both complete and incomplete markets economies
 
 ```{code-cell} julia
 Random.seed!(42)
 N_simul = 150
-cp = ConsumptionProblem()
+cp = consumption_problem()
 
 c_bar, b1, b2 = consumption_complete(cp)
 debt_complete = [b1, b2]
@@ -629,6 +629,9 @@ plot(plt_cons, plt_debt, layout = (1, 2), size = (800, 400))
 tags: [remove-cell]
 ---
 @testset "First Plot Tests" begin
+    # the path starts in the initial state
+    @test consumption_incomplete(consumption_problem(0.96, [2.0, 1.5], 3.0, [0.0 1.0; 1.0 0.0]),
+                                 N_simul = 3)[4] == [1, 2, 1]
     @test c_path[4] ≈ 1.7436363636363648
     @test debt_path[2] ≈ 2.837662337662339
     @test debt_complete ≈ [3.0, 2.188311688311688]
@@ -651,7 +654,7 @@ income $y_t$, notice that
 We can simply relabel variables to acquire tax-smoothing interpretations of our two models
 
 ```{code-cell} julia
-plt_tax = plot(title = "Tax collection paths", x_label = "Periods",
+plt_tax = plot(title = "Tax collection paths", xlabel = "Periods",
                ylim = [1.4, 2.1])
 plot!(plt_tax, 1:N_simul, c_path, label = "incomplete market", lw = 2)
 plot!(plt_tax, 1:N_simul, fill(c_bar, N_simul), label = "complete market",
@@ -660,7 +663,7 @@ plot!(plt_tax, 1:N_simul, y_path, label = "govt expenditures", alpha = 0.6,
       linestyle = :dash,
       lw = 2)
 
-plt_gov = plot(title = "Government assets paths", x_label = "Periods")
+plt_gov = plot(title = "Government assets paths", xlabel = "Periods")
 plot!(plt_gov, 1:N_simul, debt_path, label = "incomplete market", lw = 2)
 plot!(plt_gov, 1:N_simul, debt_complete[s_path], label = "complete market",
       lw = 2)
@@ -725,7 +728,7 @@ b0 = 0.0
 P = [0.8 0.2;
      0.4 0.6]
 
-cp = ConsumptionProblem(beta, y, b0, P)
+cp = consumption_problem(beta, y, b0, P)
 Q = beta * P
 N_simul = 150
 
@@ -790,7 +793,7 @@ end
 
 ### Explanation
 
-In this example, the government always purchase $0$ units of the
+In this example, the government always purchases $0$ units of the
 Arrow security that pays off in peace time (Markov state $1$).
 
 But it purchases a positive amount of the security that pays off in war
@@ -939,28 +942,15 @@ Here's an example that shows how in this setting the availability of insurance a
 allows the consumer completely to smooth consumption across time and across states of the world.
 
 ```{code-cell} julia
----
-tags: [remove-cell]
----
-Random.seed!(42);
-```
-
-```{code-cell} julia
 function complete_ss(beta, b0, x0, A, C, S_y, T = 12)
 
-    # Create a linear state space for simulation purposes
-    # This adds "b" as a state to the linear state space system
-    # so that setting the seed places shocks in same place for
-    # both the complete and incomplete markets economy
-    # Atilde = vcat(hcat(A, zeros(size(A,1), 1)),
-    #               zeros(1, size(A,2) + 1))
-    # Ctilde = vcat(C, zeros(1, 1))
-    # S_ytilde = hcat(S_y, zeros(1, 1))
-
-    lss = LSS(A, C, S_y, mu_0 = x0)
-
-    # Add extra state to initial condition
-    # x0 = hcat(x0, 0)
+    # Simulate the linear state space system
+    x_hist = zeros(length(x0), T)
+    x_hist[:, 1] = x0
+    for t in 1:(T - 1)
+        x_hist[:, t + 1] = A * x_hist[:, t] + C * randn()
+    end
+    y_hist = S_y * x_hist
 
     # Compute the (I - beta*A)^{-1}
     rm = inv(I - beta * A)
@@ -970,7 +960,6 @@ function complete_ss(beta, b0, x0, A, C, S_y, T = 12)
     c_hist = ones(T) * cbar[1]
 
     # Debt
-    x_hist, y_hist = simulate(lss, T)
     b_hist = (S_y * rm * x_hist .- cbar[1] / (1.0 - beta))
 
     return c_hist, vec(b_hist), vec(y_hist), x_hist
@@ -1017,11 +1006,11 @@ plot!(legend = :bottomleft)
 tags: [remove-cell]
 ---
 @testset "Final Plot Tests" begin
-    @test y_hist_com[3] ≈ 101.53617960374036
+    @test y_hist_com[3] ≈ 101.98571324101898
     @test c_hist_com[3] ≈ 101.50000000000003
-    @test b_hist_com[3] ≈ -6.3022096293768755
+    @test b_hist_com[3] ≈ -3.2019776481452027
     @test x_hist_com[3] ≈ 100.00000000000003
-    @test b_hist_com[end] ≈ -2.214816359101178  # canary: endpoint debt
+    @test b_hist_com[end] ≈ 14.615383446409169  # canary: endpoint debt
 end
 ```
 

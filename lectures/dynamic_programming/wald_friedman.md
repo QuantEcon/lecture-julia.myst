@@ -78,9 +78,9 @@ regarded as superior; if the percentage is between 47% and 53%, neither
 can be so regarded.
 
 "When Allen Wallis was discussing such a problem with (Navy) Captain
-Garret L. Schyler, the captain objected that such a test, to quote from
+Garret L. Schuyler, the captain objected that such a test, to quote from
 Allen's account, may prove wasteful. If a wise and seasoned ordnance
-officer like Schyler were on the premises, he would see after the first
+officer like Schuyler were on the premises, he would see after the first
 few thousand or even few hundred [rounds] that the experiment need not
 be completed either because the new method is obviously inferior or
 because it is obviously superior beyond what was hoped for
@@ -95,7 +95,7 @@ We'll formulate the problem using dynamic programming.
 
 ## A dynamic programming approach
 
-The following presentation of the problem closely follows Dmitri
+The following presentation of the problem closely follows Dimitri
 Bertsekas's treatment in **Dynamic Programming and Stochastic Control** {cite}`Bertekas75`.
 
 A decision maker observes iid draws of a random variable $z$.
@@ -411,7 +411,7 @@ function and the associated decision rule.
 ```{code-cell} julia
 function T(v, params)
     (; belief_grid, L0, L1) = params
-    vf = LinearInterpolation(belief_grid, v, extrapolation_bc = Flat())
+    vf = linear_interpolation(belief_grid, v, extrapolation_bc = Flat())
     out = similar(v)
 
     for (i, p) in enumerate(belief_grid)
@@ -436,7 +436,7 @@ function decision_rule(params; alg = Broyden(; alpha = -1.0),
                        verbose = false)
     values = value_iteration(params; alg, abstol, maxiters)
     (; belief_grid, L0, L1) = params
-    vf = LinearInterpolation(belief_grid, values, extrapolation_bc = Flat())
+    vf = linear_interpolation(belief_grid, values, extrapolation_bc = Flat())
     actions = similar(belief_grid, Int)
 
     for (i, p) in enumerate(belief_grid)
@@ -539,7 +539,7 @@ tags: [remove-cell]
     @test choices[2] == 3
     @test choices[3] == 1
     # Canary: value function at p=0.5 depends on entire Bellman solution
-    @test rule.values[div(length(model.belief_grid) + 1, 2)] ≈ 0.6002908019548725
+    @test rule.values[div(length(model.belief_grid) + 1, 2)] ≈ 0.6002908004615448
 end
 ```
 
@@ -601,7 +601,7 @@ This leads to him having a higher expected loss when he puts equal weight on bot
 ## Comparison with Neyman-Pearson formulation
 
 For several reasons, it is useful to describe the theory underlying the test
-that Navy Captain G. S. Schuyler had been told to use and that led him
+that Navy Captain G. L. Schuyler had been told to use and that led him
 to approach Milton Friedman and Allan Wallis to convey his conjecture
 that superior practical procedures existed.
 
@@ -610,7 +610,7 @@ state-of-the-art Neyman-Pearson test.
 
 We'll rely on Abraham Wald's {cite}`Wald47` elegant summary of Neyman-Pearson theory.
 
-For our purposes, watch for three features of the setup:
+For our purposes, watch for these features of the setup:
 
 - the assumption of a *fixed* sample size $n$
 - the application of laws of large numbers, conditioned on alternative
@@ -682,7 +682,7 @@ Let's listen to Wald longer:
   included in the critical region $W$. The probability of
   committing an error of the second kind is equal to the probability,
   determined on the assumption that $H_1$ is true, that the
-  probability will fall outside the critical region $W$. For any
+  observed sample will fall outside the critical region $W$. For any
   given critical region $W$ we shall denote the probability of an
   error of the first kind by $\alpha$ and the probability of an
   error of the second kind by $\beta$.

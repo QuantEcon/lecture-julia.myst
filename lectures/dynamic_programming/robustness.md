@@ -132,7 +132,7 @@ This will involve crafting a *skinnier* set at the cost of  a lower *level* (at 
 
 ### Inspiring Video
 
-If you want to understand more about why one serious quantitative researcher is interested in this approach, we recommend [Lars Peter Hansen's Nobel lecture](http://www.nobelprize.org/mediaplayer/index.php?id=1994).
+If you want to understand more about why one serious quantitative researcher is interested in this approach, we recommend [Lars Peter Hansen's Nobel lecture](https://www.nobelprize.org/prizes/economic-sciences/2013/hansen/lecture/).
 
 ### Other References
 
@@ -146,9 +146,9 @@ Our discussion in this lecture is based on
 ---
 tags: [hide-output]
 ---
-using Pkg; pkgs = ["Interpolations", "Plots", "QuantEcon"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
-using LinearAlgebra, Statistics
-using Interpolations, Plots, QuantEcon
+using Pkg; pkgs = ["Interpolations", "MatrixEquations", "Plots"]; all(haskey.(Ref(Pkg.project().dependencies), pkgs)) || Pkg.add(pkgs)
+using LinearAlgebra
+using Interpolations, MatrixEquations, Plots
 ```
 
 ## The Model
@@ -820,22 +820,11 @@ computations.
 
 ## Implementation
 
-The [QuantEcon.jl](http://quantecon.org/quantecon-jl) package provides a type called `RBLQ` for implementation of robust LQ optimal control.
+The code below follows the `RBLQ` type in [QuantEcon.jl](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/robustlq.jl), with each LQ problem solved by `ared` from [MatrixEquations.jl](https://github.com/andreasvarga/MatrixEquations.jl) as in {doc}`our earlier lecture on LQ control <../dynamic_programming/lqcontrol>`.
 
-The code can be found [on GitHub](https://github.com/QuantEcon/QuantEcon.jl/blob/master/src/robustlq.jl).
-
-Here is a brief description of the methods of the type
-
-* `d_operator()` and `b_operator()` implement $\mathcal D$
-  and $\mathcal B$ respectively
-* `robust_rule()` and `robust_rule_simple()` both solve for the
-  triple $\hat F, \hat K, \hat P$, as described in equations {eq}`rb_oc_ih` -- {eq}`rb_kd` and the surrounding discussion
-    * `robust_rule()` is more efficient
-    * `robust_rule_simple()` is more transparent and easier to follow
-* `K_to_F()` and `F_to_K()` solve the decision problems
-  of {ref}`agent 1 <rb_a1>` and {ref}`agent 2 <rb_a2>` respectively
-* `compute_deterministic_entropy()` computes the left-hand side of {eq}`rb_pdt`
-* `evaluate_F()` computes the loss and entropy associated with a given
+* The triple $\hat F, \hat K, \hat P$, as described in equations {eq}`rb_oc_ih` -- {eq}`rb_kd` and the surrounding discussion, solves an LQ problem with the stacked control $(u_t, w_{t+1})$
+* Given a policy $F$, the decision problem of {ref}`agent 2 <rb_a2>` is an LQ problem with control $w_{t+1}$
+* `evaluate_policy()` computes the loss and entropy associated with a given
   policy --- see {ref}`this discussion <rb_coq>`
 
 ## Application
@@ -928,6 +917,8 @@ We compute value-entropy correspondences for two policies.
    loss minimizer.
 1. A "moderate" concern for robustness policy $F_b$, with $\theta = 0.02$.
 
+The code plots the penalized objectives $R_\theta(x_0, F)$ and $V_{\tilde \theta}(x_0, F)$ against entropy, without the $\theta \, {\rm ent}$ terms in {eq}`rob_bound` and {eq}`robboundmax`.
+
 The code for producing the graph shown above, with blue being for the robust policy, is as follows
 
 ```{code-cell} julia
@@ -938,8 +929,6 @@ using Test
 ```
 
 ```{code-cell} julia
-using QuantEcon, Plots, LinearAlgebra, Interpolations
-
 # model parameters
 a_0 = 100
 a_1 = 0.5
@@ -948,7 +937,7 @@ sigma_d = 0.05
 beta = 0.95
 c = 2
 gamma = 50.0
-theta = 0.002
+theta = 0.02
 ac = (a_0 - c) / 2.0
 
 # Define LQ matrices
@@ -966,8 +955,17 @@ C = [0.0 0.0 sigma_d]'
 ## Functions
 
 function evaluate_policy(theta, F)
-    rlq = RBLQ(Q, R, A, B, C, beta, theta)
-    K_F, P_F, d_F, O_F, o_F = evaluate_F(rlq, F)
+    # agent 2's problem given F
+    neg_P, _, neg_K = ared(sqrt(beta) * (A - B * F), sqrt(beta) * C, beta * theta * I,
+                           Symmetric(-R - F' * Q * F))
+    K_F, P_F = -neg_K, -neg_P
+    H = inv(I - C' * P_F * C / theta)
+    d_F = log(det(H))
+
+    # entropy x' * O_F * x + o_F
+    O_F = lyapd(sqrt(beta) * (A - B * F + C * K_F)', beta * K_F' * K_F)
+    o_F = ((tr(H - I) - d_F) / 2 + beta * tr(O_F * C * H * C')) / (1 - beta)
+
     x0 = [1.0 0.0 0.0]'
     value = -x0' * P_F * x0 .- d_F
     entropy = x0' * O_F * x0 .+ o_F
@@ -996,12 +994,11 @@ end
 ## Main
 
 # compute optimal rule
-optimal_lq = QuantEcon.LQ(Q, R, A, B, C, zero(B'A), bet = beta)
-Po, Fo, Do = stationary_values(optimal_lq)
+Po, _, Fo = ared(sqrt(beta) * A, sqrt(beta) * B, Q, R)
 
-# compute robust rule for our theta
-baseline_robust = RBLQ(Q, R, A, B, C, beta, theta)
-Fb, Kb, Pb = robust_rule(baseline_robust)
+# compute robust rule for our theta, with the stacked control [u; w]
+Pb, _, f = ared(sqrt(beta) * A, sqrt(beta) * [B C], [Q 0; 0 -beta*theta], R)
+Fb, Kb = f[1:1, :], -f[2:2, :]
 
 # Check the positive definiteness of worst-case covariance matrix to
 # ensure that theta exceeds the breakdown point
@@ -1026,7 +1023,7 @@ egrid_data = []
 for data_pair in data_pairs
     for data in data_pair
         x, y = data[:, 2], data[:, 1]
-        curve = LinearInterpolation(x, y, extrapolation_bc = Line())
+        curve = linear_interpolation(x, y, extrapolation_bc = Line())
         push!(egrid_data, curve.(egrid))
     end
 end
@@ -1045,12 +1042,12 @@ tags: [remove-cell]
 @testset begin
     @test egrid_data[1][5] ≈ 80419.75094815007
     @test egrid_data[2][5] ≈ 49167.71218127703
-    @test egrid_data[3][5] ≈ 24507.292661112777
-    @test egrid_data[4][5] ≈ 16270.141967201153
+    @test egrid_data[3][5] ≈ 58152.51091107751
+    @test egrid_data[4][5] ≈ 38322.54403795056
     # Canary: worst-case shock depends on full robust Riccati solve and policy
-    @test Kb[1] ≈ -391.8748067167833
-    # Canary: robust best-case at midpoint covers policy, evaluate_F, and interpolation
-    @test egrid_data[3][50] ≈ 34695.14617533909
+    @test Kb[1] ≈ -155.98927609768987
+    # Canary: robust best-case at midpoint covers policy, evaluate_policy, and interpolation
+    @test egrid_data[3][50] ≈ 82772.45808095443
 end
 ```
 
